@@ -2016,7 +2016,7 @@ document.getElementById("copyAuthorJsonBtn")?.addEventListener("click",async()=>
     const dispatchBytes=new TextEncoder().encode(dispatchBody).length;
     await navigator.clipboard.writeText(jsonText);
     if(status)status.textContent="作者"+authors.length+"人分の最新JSONを準備しました。アップロード用ショートカットを起動します…";
-    window.location.href="shortcuts://run-shortcut?name="+encodeURIComponent("JSON データコピー");
+    window.location.href="shortcuts://run-shortcut?name="+encodeURIComponent("とよむ_JSON更新");
   }catch(e){if(status)status.textContent="JSONコピー失敗："+e.message+"。クリップボードの許可を確認してください。";}
   finally{btn.disabled=false;}
 });
