@@ -1993,7 +1993,7 @@ document.getElementById("copyAuthorJsonBtn")?.addEventListener("click",async()=>
     try{
       workRows=await new Promise((resolve,reject)=>{
         const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();
-        req.onsuccess=()=>resolve((req.result||[]).filter(v=>v.site==="narou"));
+        req.onsuccess=()=>resolve((req.result||[]).filter(v=>v.site==="narou"&&!v.deletedAt));
         req.onerror=()=>reject(req.error||new Error("新DB作品一覧を読み込めません"));
         tx.onerror=()=>reject(tx.error||new Error("新DB作品読込に失敗しました"));
       });
