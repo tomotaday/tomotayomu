@@ -90,7 +90,7 @@ async function diagnose(){
   const unknown=discovered.filter(name=>!BACKUP_DB_NAMES.includes(name)&&!KNOWN_NON_BACKUP_DB_NAMES.includes(name));
   const total=results.reduce((n,x)=>n+(x.rows||[]).reduce((m,r)=>m+r.count,0),0);
   $('dbStatus').textContent='確認したDB：'+results.filter(x=>!x.missing).length+'｜全ストア合計レコード：'+total+'｜'+new Date().toLocaleString('ja-JP');
-  report.push('■ IndexedDB','確認したDB：'+results.filter(x=>!x.missing).length,'全ストア合計レコード：'+total+'件','通常バックアップ対象DB：'+BACKUP_DB_NAMES.join('／'),'通常対象外DB：'+KNOWN_NON_BACKUP_DB_NAMES.join('／'),'未知のDB：'+(listed?unknown.join('／')||'なし':'一覧取得API非対応のため確認不可'),');
+  report.push('■ IndexedDB','確認したDB：'+results.filter(x=>!x.missing).length,'全ストア合計レコード：'+total+'件','通常バックアップ対象DB：'+BACKUP_DB_NAMES.join('／'),'通常対象外DB：'+KNOWN_NON_BACKUP_DB_NAMES.join('／'),'未知のDB：'+(listed?(unknown.join('／')||'なし'):'一覧取得API非対応のため確認不可'));
   for(const result of results){
    report.push(result.name+(result.missing?'：未作成':'：version '+result.version));
    if(result.rows)result.rows.forEach(r=>report.push('  '+r.name+'：'+r.count+'件（keyPath：'+r.keyPath+'／自動採番：'+(r.autoIncrement?'はい':'いいえ')+'）'));else report.push('  ストア情報なし');
