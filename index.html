@@ -1007,7 +1007,6 @@ async function refreshNarouWorkFromApi(card){
         Object.assign(siteData,{
           noveltype:novelType,end,keyword:typeof raw.keyword==="string"?raw.keyword:"",
           genre:raw.genre??null,biggenre:raw.biggenre??null,nocgenre:raw.nocgenre??null,
-          isstop:raw.isstop??0,novelupdated_at:raw.novelupdated_at??"",
           api_fetched_at:new Date().toISOString(),userid_source:raw.userid??0,
           authorType:isR18?"r18":"normal",isR18
         });
@@ -1459,8 +1458,7 @@ async function updateInfo(){
                 keyword:api.keyword??record.siteData?.keyword,
                 genre:api.genre??record.siteData?.genre,
                 userid:api.userid??record.siteData?.userid,
-                noveltype:api.noveltype??record.siteData?.noveltype,
-                isstop:api.isstop??record.siteData?.isstop
+                noveltype:api.noveltype??record.siteData?.noveltype
               }
             };
             store.put(next);
