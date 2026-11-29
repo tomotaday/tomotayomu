@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.1.10【2026/11/29】ごみばこ作品URL表示</title>
+<title>ともたよむ v4.1.11【2026/11/29】作者JSONコピー共通化</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -145,7 +145,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<h1 style="font-size:18px;margin:-4px 0 4px;white-space:nowrap;font-size:clamp(15px,4.4vw,18px)">ともたよむ v4.1.10【2026/11/29】</h1><p style="font-size:14px;margin:0 0 4px;color:var(--muted)">ごみばこ作品URL表示</p>
+<h1 style="font-size:18px;margin:-4px 0 4px;white-space:nowrap;font-size:clamp(15px,4.4vw,18px)">ともたよむ v4.1.11【2026/11/29】</h1><p style="font-size:14px;margin:0 0 4px;color:var(--muted)">作者JSONコピー共通化</p>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button">🔄 本棚更新</button>
@@ -209,6 +209,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 </main>
+<script src="app/author/author-sync.js"></script>
 <script>
 const API_URL = "https://api.syosetu.com/novelapi/api/";
 const R18_API_URL = "https://api.syosetu.com/novel18api/api/";
@@ -1983,43 +1984,12 @@ document.getElementById("apiSupplementBtn")?.addEventListener("click",supplement
 document.getElementById("dateAuditBtn")?.addEventListener("click",auditNarouLastPublishedAt);
 document.getElementById("r18AuditBtn")?.addEventListener("click",auditNarouR18Flag);
 document.getElementById("reverseOrderBtn")?.addEventListener("click",()=>{workOrderReversed=!workOrderReversed;buildShelfFolders();});
-document.getElementById("copyAuthorJsonBtn")?.addEventListener("click",async()=>{
+document.getElementById("copyAuthorJsonBtn")?.addEventListener("click",()=>{
   const btn=document.getElementById("copyAuthorJsonBtn");
-  const status=document.getElementById("apiStatus")||document.getElementById("authorAtomStatus");
-  btn.disabled=true;
-  try{
-    const db=await openExistingWorksDB();
-    let workRows;
-    try{
-      workRows=await new Promise((resolve,reject)=>{
-        const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();
-        req.onsuccess=()=>resolve((req.result||[]).filter(v=>v.site==="narou"&&!v.deletedAt));
-        req.onerror=()=>reject(req.error||new Error("新DB作品一覧を読み込めません"));
-        tx.onerror=()=>reject(tx.error||new Error("新DB作品読込に失敗しました"));
-      });
-    }finally{db.close()}
-    const rows=workRows.map(v=>({authorId:v.authorId,authorType:v.siteData?.isR18===true?"r18":"normal",authorName:v.authorName,writer:v.authorName,authorUrl:v.siteData?.authorUrl||""}));
-    const byKey=new Map();
-    for(const a of rows){
-      if(!a||!String(a.authorId||"").trim())continue;
-      const id=String(a.authorId).trim(),type=a.authorType==="r18"?"r18":"normal";
-      byKey.set(type+":"+id,{author_id:id,author_type:type});
-    }
-    const authors=[...byKey.values()].sort((a,b)=>a.author_type.localeCompare(b.author_type)||a.author_id.localeCompare(b.author_id,undefined,{numeric:true}));
-    if(!authors.length)throw new Error("コピー対象の作者が0人です");
-    const payload={schema_version:1,exported_at:new Date().toISOString(),source:"tomotaYomuWorksDB.works",author_count:authors.length,authors};
-    const jsonText=JSON.stringify(payload);
-    const jsonChars=Array.from(jsonText).length;
-    const jsonBytes=new TextEncoder().encode(jsonText).length;
-    const dispatchBody=JSON.stringify({ref:"main",inputs:{author_list_json:jsonText}});
-    const dispatchChars=Array.from(dispatchBody).length;
-    const dispatchBytes=new TextEncoder().encode(dispatchBody).length;
-    await navigator.clipboard.writeText(jsonText);
-    if(status)status.textContent="作者"+authors.length+"人分の最新JSONを準備しました。アップロード用ショートカットを起動します…";
-    window.location.href="shortcuts://run-shortcut?name="+encodeURIComponent("とよむ_JSON更新");
-  }catch(e){if(status)status.textContent="JSONコピー失敗："+e.message+"。クリップボードの許可を確認してください。";}
-  finally{btn.disabled=false;}
+  const status=document.getElementById("apiStatus");
+  window.TomotaAuthorSync.copyCompactJson(btn,status).catch(()=>{});
 });
+
 document.addEventListener("click",async e=>{
   const btn=e.target.closest("#importAuthorAtomLink");
   if(!btn)return;
