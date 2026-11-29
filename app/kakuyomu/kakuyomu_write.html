@@ -177,12 +177,9 @@ $("saveButton").addEventListener("click",async()=>{
    episodeCount:toc.episodes.length,
    reading:{position:null,isRead:null},
    bookmark:{url:"",episodeId:"",position:0},
-   siteData:{synopsis:$("synopsis").value.trim(),tags,characterCount:Number($("characterCount").value)||0,
-    kakuyomuToc:{workId:toc.work_id,publicEpisodeCount:toc.episodes.length,extractedCount:toc.episodes.length},
-    legacyFields:{id:draft.workId,title,author,authorHandle:$("authorHandle").value.trim(),url:draft.url,
-     synopsis:$("synopsis").value.trim(),tags,status:$("status").value.trim(),
-     episodeCount:toc.episodes.length,characterCount:Number($("characterCount").value)||0,
-     updatedAt:$("updatedAt").value.trim(),shelfId:String(targetShelf?.shelf_id||""),site:"kakuyomu",createdAt:now}
+   synopsis:$("synopsis").value.trim(),
+   siteData:{tags,characterCount:Number($("characterCount").value)||0,
+    kakuyomuToc:{workId:toc.work_id,publicEpisodeCount:toc.episodes.length,extractedCount:toc.episodes.length}
    },
    registeredAt:new Date().toISOString(),registeredAtType:"actual"
   };
