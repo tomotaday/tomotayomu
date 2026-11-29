@@ -17,9 +17,10 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <p class="lead">保存領域のバックアップ作成と、専用領域への復元・全件照合の手順、および過去の検証結果を記録する。</p>
 
 <section class="card current">
-<strong>現行の保存構成｜2026/11/14</strong>
-<p>作品・棚の正本は <code>tomotaYomuWorksDB</code> version 2（<code>works</code> / <code>shelves</code>）。作者Atom DB・ともためもDB・localStorageも用途別に存在する。バックアップは診断ページに登録された既知のIndexedDB（Works・旧DB・Atom・Memo・rebuild）とlocalStorage全キーを対象に作成し、復元テストは専用名のIndexedDBと専用接頭辞のlocalStorageキーへ復元する。</p>
-<p class="small">以下の2026/11/08の数値と検証は旧DB時代の履歴であり、現行DBの件数・完全復旧を示すものではない。</p>
+<strong>現行の保存構成｜2026/11/29 コード確認</strong>
+<p>作品・棚の正本は <code>tomotaYomuWorksDB</code> version 2（<code>works</code> / <code>shelves</code>）。作者Atom DB <code>tomotaYomuAtomDB</code>、ともためもDB <code>tomotaMemoDB</code>、localStorageも用途別に存在する。</p>
+<p>通常バックアップ対象は、現役3 DB（Works・Atom・Memo）の全ストア・全レコードとlocalStorage全キー・全値。旧DB <code>tomotaYomuDB</code> と再構築用DB <code>tomotaYomu_rebuild</code> は保持したまま通常バックアップ対象から除外する。未知のDBも自動で取り込まず、保存領域調査画面で存在を報告する。localStorageは旧キーを含め全件を保存する。</p>
+<p class="small">この範囲はGitHub mainのコード確認に基づく。iPhone実機でのバックアップ実行・保存完了・復元試験は別途確認が必要。以下の過去の数値と検証は当時の履歴であり、現行DBの件数・完全復旧を示すものではない。</p>
 </section>
 <section class="card">
 <strong>過去の復元検証｜2026/11/08</strong>
@@ -34,7 +35,7 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <tr><td><code>tools/diagnostic/restore_test.html</code></td><td>バックアップJSONを検査し、専用の検証用DBへ復元して読み戻し照合するページ。</td></tr>
 
 </table>
-<p><code>storage_inventory.html</code> は保存領域を調査してバックアップJSONを作成する。<code>restore_test.html</code> はバックアップ内の全IndexedDBとlocalStorageを専用領域へ復元し、全件照合する。復元した専用DBで本体アプリを起動する機能とは異なるため、アプリ全体の起動・表示まで確認したとは扱わない。</p>
+<p><code>storage_inventory.html</code> は保存領域を調査してバックアップJSONを作成する。<code>restore_test.html</code> はバックアップ内のIndexedDBを専用DBへ復元し、全件照合する。localStorageは現行コードではJSON内のキー・値・文字列長を検査するだけで、専用localStorageへの書き戻しは行わない。復元した専用DBで本体アプリを起動する機能とも異なるため、アプリ全体の起動・表示まで確認したとは扱わない。</p>
 
 <h2>2. バックアップ形式 v3 の実績</h2>
 <p>2026/11/08に実際に書き出したバックアップの情報。</p>
@@ -177,5 +178,11 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <tr><td><code>rst</code></td><td>復元テスト・復元検証結果。</td><td><code>ty_rst_2611221300.json</code></td></tr>
 </table>
 <p>2026/11/22の棚卸しファイルは <code>list</code>、これから取得・検証する全保存領域の本番バックアップは <code>bak</code> に分類する。分類コードの詳細は <code>docs/data-migration-log.md</code> の命名規則を参照。</p>
+</section>
+<section class="card current">
+<strong>2026/11/29 追記：通常バックアップ対象の限定</strong>
+<p><code>tools/diagnostic/storage_inventory.html</code> を更新し、通常バックアップのIndexedDB対象を現役3 DB（<code>tomotaYomuWorksDB</code> / <code>tomotaYomuAtomDB</code> / <code>tomotaMemoDB</code>）に限定した。localStorageは全キー・全値を引き続き対象とする。</p>
+<p>調査機能では既知の旧DB・再構築用DBと、<code>indexedDB.databases()</code> で検出できた未知のDBも一覧に表示する。バックアップ出力ではこれらを取り込まず、除外した既存DB名を結果に表示する。DBの削除・変更は行わない。</p>
+<p>この更新はGitHub上のコード反映まで。iPhone実機での調査・バックアップ・ファイル保存確認は未実施。バックアップJSONの形式は既存のformatVersion 3を維持している。</p>
 </section>
 </main></body></html>
