@@ -362,9 +362,16 @@ async function copyAuthorsJson(){
   const btn=document.getElementById("copyAuthors"),status=document.getElementById("syncStatus");
   btn.disabled=true;
   try{
-    const payload=await buildAuthorsJson(),json=JSON.stringify(payload);
+    const payload=await buildAuthorsJson();
+    const compact={
+      v:1,
+      e:payload.exported_at,
+      n:payload.authors.filter(a=>a.author_type==="normal").map(a=>String(a.author_id)),
+      r:payload.authors.filter(a=>a.author_type==="r18").map(a=>String(a.author_id))
+    };
+    const json=JSON.stringify(compact);
     await navigator.clipboard.writeText(json);
-    status.textContent="作者"+payload.author_count+"人分のJSONをコピーしました。続けて「② Atom更新」を押してください。";
+    status.textContent="作者"+payload.author_count+"人分の圧縮JSONをコピーしました（"+json.length.toLocaleString()+"文字）。続けて「② Atom更新」を押してください。";
   }catch(e){
     status.textContent="JSONコピー失敗："+e.message+"。クリップボードの許可を確認してください。";
   }finally{btn.disabled=false;}
