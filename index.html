@@ -2390,7 +2390,7 @@ async function readAtomAuthors(){
       const id=String(w.authorId||"").trim();if(!id)return;
       const type=w.siteData?.isR18===true?"r18":"normal";
       const key=type+":"+id;
-      if(!map.has(key))map.set(key,{authorId:id,authorType:type,authorName:w.authorName||id,authorUrl:w.siteData?.authorUrl||""});
+      if(!map.has(key))map.set(key,{authorId:id,authorType:type,authorName:w.authorName||id,authorUrl:w.authorUrl||""});
     });
     return [...map.values()].sort((a,b)=>atomAuthorKey(a).localeCompare(atomAuthorKey(b)));
   }finally{db.close()}
