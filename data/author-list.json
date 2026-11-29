@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "source": "tomotaYomuDB.authors",
-  "exported_at": "2026-11-24T12:08:20.725Z",
-  "author_count": 1259,
+  "source": "tomotaYomuWorksDB.works",
+  "exported_at": "2026-11-29T07:48:31.354Z",
+  "author_count": 1289,
   "authors": [
     {
       "author_id": "11772",
@@ -17,6 +17,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "19996",
+      "author_type": "normal"
+    },
+    {
       "author_id": "23291",
       "author_type": "normal"
     },
@@ -26,6 +30,10 @@
     },
     {
       "author_id": "29302",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "30910",
       "author_type": "normal"
     },
     {
@@ -46,6 +54,10 @@
     },
     {
       "author_id": "64980",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "66484",
       "author_type": "normal"
     },
     {
@@ -77,6 +89,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "84079",
+      "author_type": "normal"
+    },
+    {
       "author_id": "87459",
       "author_type": "normal"
     },
@@ -86,6 +102,14 @@
     },
     {
       "author_id": "92523",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "95598",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "98685",
       "author_type": "normal"
     },
     {
@@ -105,6 +129,14 @@
       "author_type": "normal"
     },
     {
+      "author_id": "125220",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "126053",
+      "author_type": "normal"
+    },
+    {
       "author_id": "131652",
       "author_type": "normal"
     },
@@ -117,6 +149,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "145896",
+      "author_type": "normal"
+    },
+    {
       "author_id": "145991",
       "author_type": "normal"
     },
@@ -125,7 +161,15 @@
       "author_type": "normal"
     },
     {
+      "author_id": "150172",
+      "author_type": "normal"
+    },
+    {
       "author_id": "152073",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "152808",
       "author_type": "normal"
     },
     {
@@ -142,6 +186,10 @@
     },
     {
       "author_id": "160178",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "160782",
       "author_type": "normal"
     },
     {
@@ -193,11 +241,23 @@
       "author_type": "normal"
     },
     {
+      "author_id": "183213",
+      "author_type": "normal"
+    },
+    {
       "author_id": "183325",
       "author_type": "normal"
     },
     {
       "author_id": "183373",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "185560",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "185628",
       "author_type": "normal"
     },
     {
@@ -218,6 +278,10 @@
     },
     {
       "author_id": "193421",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "196173",
       "author_type": "normal"
     },
     {
@@ -285,6 +349,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "238800",
+      "author_type": "normal"
+    },
+    {
       "author_id": "244768",
       "author_type": "normal"
     },
@@ -321,6 +389,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "261769",
+      "author_type": "normal"
+    },
+    {
       "author_id": "262186",
       "author_type": "normal"
     },
@@ -330,6 +402,26 @@
     },
     {
       "author_id": "268643",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "269119",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "272125",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "272645",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "272744",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "272764",
       "author_type": "normal"
     },
     {
@@ -349,6 +441,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "290305",
+      "author_type": "normal"
+    },
+    {
       "author_id": "293518",
       "author_type": "normal"
     },
@@ -361,7 +457,15 @@
       "author_type": "normal"
     },
     {
+      "author_id": "311468",
+      "author_type": "normal"
+    },
+    {
       "author_id": "311735",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "323064",
       "author_type": "normal"
     },
     {
@@ -417,6 +521,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "365820",
+      "author_type": "normal"
+    },
+    {
       "author_id": "370941",
       "author_type": "normal"
     },
@@ -437,7 +545,15 @@
       "author_type": "normal"
     },
     {
+      "author_id": "393562",
+      "author_type": "normal"
+    },
+    {
       "author_id": "396614",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "399573",
       "author_type": "normal"
     },
     {
@@ -553,10 +669,6 @@
       "author_type": "normal"
     },
     {
-      "author_id": "490789",
-      "author_type": "normal"
-    },
-    {
       "author_id": "496462",
       "author_type": "normal"
     },
@@ -626,6 +738,10 @@
     },
     {
       "author_id": "588523",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "588732",
       "author_type": "normal"
     },
     {
@@ -717,10 +833,6 @@
       "author_type": "normal"
     },
     {
-      "author_id": "697770",
-      "author_type": "normal"
-    },
-    {
       "author_id": "704817",
       "author_type": "normal"
     },
@@ -741,7 +853,15 @@
       "author_type": "normal"
     },
     {
+      "author_id": "713316",
+      "author_type": "normal"
+    },
+    {
       "author_id": "713378",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "714213",
       "author_type": "normal"
     },
     {
@@ -770,6 +890,10 @@
     },
     {
       "author_id": "771325",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "772717",
       "author_type": "normal"
     },
     {
@@ -926,10 +1050,6 @@
     },
     {
       "author_id": "1031582",
-      "author_type": "normal"
-    },
-    {
-      "author_id": "1035851",
       "author_type": "normal"
     },
     {
@@ -1329,6 +1449,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "1604971",
+      "author_type": "normal"
+    },
+    {
       "author_id": "1615074",
       "author_type": "normal"
     },
@@ -1433,10 +1557,6 @@
       "author_type": "normal"
     },
     {
-      "author_id": "1779477",
-      "author_type": "normal"
-    },
-    {
       "author_id": "1795597",
       "author_type": "normal"
     },
@@ -1466,10 +1586,6 @@
     },
     {
       "author_id": "1827050",
-      "author_type": "normal"
-    },
-    {
-      "author_id": "1827300",
       "author_type": "normal"
     },
     {
@@ -1725,6 +1841,10 @@
       "author_type": "normal"
     },
     {
+      "author_id": "2161517",
+      "author_type": "normal"
+    },
+    {
       "author_id": "2165523",
       "author_type": "normal"
     },
@@ -1945,10 +2065,6 @@
       "author_type": "normal"
     },
     {
-      "author_id": "2609305",
-      "author_type": "normal"
-    },
-    {
       "author_id": "2612530",
       "author_type": "normal"
     },
@@ -1957,19 +2073,15 @@
       "author_type": "normal"
     },
     {
+      "author_id": "2705722",
+      "author_type": "normal"
+    },
+    {
       "author_id": "2717608",
       "author_type": "normal"
     },
     {
-      "author_id": "2868332",
-      "author_type": "normal"
-    },
-    {
       "author_id": "2929963",
-      "author_type": "normal"
-    },
-    {
-      "author_id": "2946763",
       "author_type": "normal"
     },
     {
@@ -2241,6 +2353,10 @@
       "author_type": "r18"
     },
     {
+      "author_id": "X0994V",
+      "author_type": "r18"
+    },
+    {
       "author_id": "X1000N",
       "author_type": "r18"
     },
@@ -2505,6 +2621,10 @@
       "author_type": "r18"
     },
     {
+      "author_id": "X1860CB",
+      "author_type": "r18"
+    },
+    {
       "author_id": "X1867N",
       "author_type": "r18"
     },
@@ -2537,11 +2657,11 @@
       "author_type": "r18"
     },
     {
-      "author_id": "X1988CQ",
+      "author_id": "X2008BF",
       "author_type": "r18"
     },
     {
-      "author_id": "X2008BF",
+      "author_id": "X2015CQ",
       "author_type": "r18"
     },
     {
@@ -2881,6 +3001,10 @@
       "author_type": "r18"
     },
     {
+      "author_id": "X3114BN",
+      "author_type": "r18"
+    },
+    {
       "author_id": "X3117BS",
       "author_type": "r18"
     },
@@ -2994,6 +3118,10 @@
     },
     {
       "author_id": "X3477BS",
+      "author_type": "r18"
+    },
+    {
+      "author_id": "X3486CB",
       "author_type": "r18"
     },
     {
@@ -3453,6 +3581,10 @@
       "author_type": "r18"
     },
     {
+      "author_id": "X4878E",
+      "author_type": "r18"
+    },
+    {
       "author_id": "X4889M",
       "author_type": "r18"
     },
@@ -3586,10 +3718,6 @@
     },
     {
       "author_id": "X5318BW",
-      "author_type": "r18"
-    },
-    {
-      "author_id": "X5325BA",
       "author_type": "r18"
     },
     {
@@ -3937,10 +4065,6 @@
       "author_type": "r18"
     },
     {
-      "author_id": "X6472BN",
-      "author_type": "r18"
-    },
-    {
       "author_id": "X6474O",
       "author_type": "r18"
     },
@@ -4081,10 +4205,6 @@
       "author_type": "r18"
     },
     {
-      "author_id": "X6927BW",
-      "author_type": "r18"
-    },
-    {
       "author_id": "X6946Q",
       "author_type": "r18"
     },
@@ -4098,6 +4218,10 @@
     },
     {
       "author_id": "X6983BY",
+      "author_type": "r18"
+    },
+    {
+      "author_id": "X7006B",
       "author_type": "r18"
     },
     {
@@ -4222,10 +4346,6 @@
     },
     {
       "author_id": "X7334Z",
-      "author_type": "r18"
-    },
-    {
-      "author_id": "X7348BX",
       "author_type": "r18"
     },
     {
