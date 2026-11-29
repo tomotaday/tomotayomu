@@ -197,7 +197,7 @@ async function autoFillMissingAuthorWeb(){
   for(const g of groups.values()){
    if(!g.targets.length)continue;
    let url=g.existingUrl;
-   if(!url&&g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+   if(!url&&g.type==="normal"&&/^\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
    else if(!url&&g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/x"+g.id.replace(/^x/i,"").toLowerCase()+"/";
    else{skipped++;continue;}
    g.targets.forEach(w=>updates.push({...w,authorUrl:url}));
