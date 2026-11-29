@@ -62,8 +62,9 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <p class="small">IndexedDBの最新作者一覧をJSONコピー・保存できます。Atom更新は従来どおり「ともたよむ Atom更新」ショートカットから実行します。送信完了はGitHub Actionsの結果で確認します。</p>
 </div>
 
+<script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.17";
+const VERSION="3.1.0.18";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -421,21 +422,8 @@ async function buildAuthorsJson(){
 }
 async function copyAuthorsJson(){
   const btn=document.getElementById("copyAuthors"),status=document.getElementById("syncStatus");
-  btn.disabled=true;
-  try{
-    const payload=await buildAuthorsJson();
-    const compact={
-      v:1,
-      e:payload.exported_at,
-      n:payload.authors.filter(a=>a.author_type==="normal").map(a=>String(a.author_id)),
-      r:payload.authors.filter(a=>a.author_type==="r18").map(a=>String(a.author_id))
-    };
-    const json=JSON.stringify(compact);
-    await navigator.clipboard.writeText(json);
-    status.textContent="作者"+payload.author_count+"人分の圧縮JSONをコピーしました（"+json.length.toLocaleString()+"文字）。続けて「② Atom更新」を押してください。";
-  }catch(e){
-    status.textContent="JSONコピー失敗："+e.message+"。クリップボードの許可を確認してください。";
-  }finally{btn.disabled=false;}
+  try{await window.TomotaAuthorSync.copyCompactJson(btn,status);}
+  catch(e){}
 }
 async function downloadAuthorsJson(){
   const btn=document.getElementById("downloadAuthors"),status=document.getElementById("syncStatus");
