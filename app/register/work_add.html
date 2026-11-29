@@ -141,8 +141,10 @@ function applyMetadata(data){
   .map(([k,v])=>k+"："+String(v).trim());
  document.getElementById("metadataSummary").textContent=summary.length?summary.join("\n"):"読み込める作品情報がありません。";
  document.getElementById("manualAuthorId").value=String(data.author_id||"");
- const required=["ncode","title","author","source_url","synopsis","status","general_all_no","general_firstup","general_lastup","disclosure"];
+ const required=["title","author","synopsis","status","general_all_no","general_firstup","general_lastup","disclosure"];
  const missing=required.filter(k=>data[k]===undefined||data[k]===null||String(data[k]).trim()==="");
+ if(!ncode)missing.unshift("ncode");
+ if(!loadedMetadata.source_url)missing.push("source_url");
  const disclosure=String(data.disclosure||"").trim();
  const validDisclosure=disclosure.includes("検索除外中");
  const r18=isR18Url(loadedMetadata.source_url);
