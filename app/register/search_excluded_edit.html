@@ -150,7 +150,7 @@ el("save").addEventListener("click",async()=>{
    updated.genres=filtered;
   }else if(genres.length||Array.isArray(updated.genres)){updated.genres=genres;}
   if(!Array.isArray(updated.keywords)&&typeof updated.siteData.keyword==="string")
-   updated.keywords=updated.siteData.keyword.trim()?updated.siteData.keyword.trim().split(/\\s+/u).filter(Boolean):[];
+   updated.keywords=updated.siteData.keyword.trim()?updated.siteData.keyword.trim().split(/\s+/u).filter(Boolean):[];
   for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete updated.siteData[key];
   delete updated.siteData.legacyFields;delete updated.siteData.genreText;delete updated.siteData.disclosure;
   await new Promise((resolve,reject)=>{
