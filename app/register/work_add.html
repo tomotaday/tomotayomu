@@ -133,7 +133,7 @@ function applyMetadata(data){
  if(!loadedMetadata.source_url&&data.url)loadedMetadata.source_url=data.url;
  const summary=[
   ["作品タイトル",data.title],["Nコード",ncode],["作者名",data.author],
-  ["取得元URL",loadedMetadata.source_url],["作品状態",data.status],
+  ["取得元URL",loadedMetadata.source_url],["作品状態",data.status],["あらすじ",data.synopsis],
   ["エピソード数",data.general_all_no],["初回掲載日時",data.general_firstup],
   ["最新掲載日時",data.general_lastup],["ジャンル",data.genre??data.nocgenre],
   ["キーワード",data.keyword],["開示設定",data.disclosure]
@@ -282,11 +282,11 @@ async function handle(){
  const params=new URLSearchParams(location.search);
  const raw=params.get("text")||params.get("metadata")||params.get("json")||"";
  if(raw){
-  try{let data;try{data=JSON.parse(raw)}catch(e){data=parsePlainMetadata(raw)}document.getElementById("metaJson").value=typeof data==="object"?JSON.stringify(data,null,2):raw;applyMetadata(data);setStatus("メタデータを受信しました。内容を確認し、不足項目を補ってください。","ok");history.replaceState({},document.title,location.pathname)}
+  try{let data;try{data=JSON.parse(raw)}catch(e){data=parsePlainMetadata(raw)}document.getElementById("metaJson").value=typeof data==="object"?JSON.stringify(data,null,2):raw;applyMetadata(data);setStatus("メタデータを受信しました。内容を確認し、作者IDだけ入力してください。","ok");history.replaceState({},document.title,location.pathname)}
   catch(e){setStatus("メタデータを読み込めませんでした："+e.message,"error")}
   return;
  }
- setStatus("メタデータを貼り付けてください。");
+ setStatus("メタデータを貼り付けて読み込んでください。");
 }
 handle();
 </script>
