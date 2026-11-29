@@ -48,8 +48,6 @@ label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{display:blo
 <label for="manualBiggenre">大ジャンルコード</label><input id="manualBiggenre" inputmode="numeric">
 <label for="manualGenre">ジャンルコード</label><input id="manualGenre" inputmode="numeric">
 <label for="manualNocgenre">R18ジャンルコード</label><input id="manualNocgenre" inputmode="numeric">
-<label for="manualIsstop">長期連載停止フラグ</label><input id="manualIsstop" inputmode="numeric" value="0">
-<label for="manualNovelupdated">API更新日時</label><input id="manualNovelupdated">
 <label for="manualIsr15">R15フラグ</label><input id="manualIsr15" inputmode="numeric">
 <label for="manualIsbl">BLフラグ</label><input id="manualIsbl" inputmode="numeric">
 <label for="manualIsgl">GLフラグ</label><input id="manualIsgl" inputmode="numeric">
@@ -65,10 +63,8 @@ label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{display:blo
 </div>
 </main>
 <script>
-const VERSION="4.1.1";
+const VERSION="4.1.2";
 const DB_NAME="tomotaYomuWorksDB";
-const API_URL="https://api.syosetu.com/novelapi/api/";
-const R18_API_URL="https://api.syosetu.com/novel18api/api/";
 const LEGACY_TARGET_SHELF_NAME="🏝️とりあえず";
 const SEARCH_EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
 
@@ -80,35 +76,9 @@ function ncodeFromUrl(raw){
   m=s.match(/\b(N\d{1,}[A-Z]{1,5})\b/i);
   return m?m[1].toUpperCase():"";
 }
-function apiUrlFor(raw,ncode){
+function isR18Url(raw){
   const s=String(raw||"").toLowerCase();
-  return s.includes("novel18.syosetu.com")||s.includes("novel18")?R18_API_URL:API_URL;
-}
-function jsonp(url){
-  return new Promise((resolve,reject)=>{
-    const cb="tyWorkCb_"+Date.now()+"_"+Math.random().toString(36).slice(2);
-    const s=document.createElement("script");let done=false;
-    const cleanup=()=>{if(done)return;done=true;clearTimeout(timer);try{delete window[cb]}catch(e){}s.remove()};
-    const timer=setTimeout(()=>{cleanup();reject(new Error("作品API timeout"))},20000);
-    window[cb]=d=>{cleanup();resolve(d)};
-    s.onerror=()=>{cleanup();reject(new Error("作品API load error"))};
-    s.src=url+"&callback="+cb;
-    document.body.appendChild(s);
-  });
-}
-async function fetchWork(api,ncode){
-  const apis=[api,api===API_URL?R18_API_URL:API_URL];
-  let last=null;
-  for(const base of apis){
-    const u=base+"?out=jsonp&of=n-t-s-w-gl-ga-nt-e-u&ncode="+encodeURIComponent(ncode)+"&lim=1";
-    try{
-      const j=await jsonp(u);
-      const hit=Array.isArray(j)?j.find(x=>x&&x.ncode):null;
-      if(hit)return {...hit,__r18:base===R18_API_URL};
-    }catch(e){last=e}
-  }
-  if(last)throw last;
-  throw new Error("作品情報が見つかりません："+ncode);
+  return s.includes("novel18.syosetu.com")||s.includes("novel18");
 }
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("IndexedDBを開けません"))})}
 function readAll(db,name){return new Promise((resolve,reject)=>{const out=[],r=db.transaction(name,"readonly").objectStore(name).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error(name+"読込失敗"))})}
@@ -116,7 +86,7 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
  const db=await openDB();
  try{
   const shelves=await readAll(db,"shelves"),shelf=shelves.find(v=>v?.work_add_target===true)||null;
-  const ncode=String(work.ncode||"").toUpperCase(),id="narou:"+ncode,isR18=apiUrlFor(rawUrl,ncode)===R18_API_URL,rows=await readAll(db,"works"),existing=rows.find(v=>v.id===id),writer=String(work.writer||"").trim();
+  const ncode=String(work.ncode||"").toUpperCase(),id="narou:"+ncode,isR18=isR18Url(rawUrl),rows=await readAll(db,"works"),existing=rows.find(v=>v.id===id),writer=String(work.writer||"").trim();
   const candidates=[...new Set(rows.filter(v=>v.site==="narou"&&v.authorId&&((v.authorType==="r18")===isR18)&&String(v.authorName||"").trim()===writer).map(v=>String(v.authorId).trim()).filter(Boolean))],matchedAuthorId=candidates.length===1?candidates[0]:"",matched=matchedAuthorId?rows.find(v=>v.site==="narou"&&String(v.authorId)===matchedAuthorId&&((v.authorType==="r18")===isR18))||{}:{};
   const saved={...(existing||{}),id,site:"narou",workId:ncode,
    title:String(work.title||""),authorName:writer,
@@ -136,8 +106,7 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
    genres:Array.isArray(work.genres)?work.genres:[],
    siteData:{
     ...(existing?.siteData||{}),isR18,noveltype:work.noveltype,end:work.end,sourceUrl:rawUrl,
-    keyword:String(work.keyword||""),genre:work.genre??null,biggenre:work.biggenre??null,nocgenre:work.nocgenre??null,
-    isstop:work.isstop??0,novelupdated_at:work.novelupdated_at||work.lastPublishedAt||"",userid_source:work.userid??"",
+    genre:work.genre??null,biggenre:work.biggenre??null,nocgenre:work.nocgenre??null,
     isr15:work.isr15??null,isbl:work.isbl??null,isgl:work.isgl??null,iszankoku:work.iszankoku??null,istensei:work.istensei??null,istenni:work.istenni??null
    }};
   delete saved.siteData.legacyFields;delete saved.siteData.genreText;delete saved.siteData.disclosure;
@@ -179,7 +148,7 @@ function applyMetadata(data){
  const fields=[
   ["ncode","manualNcode","Nコード"],["title","manualTitle","作品タイトル"],["author","manualWriter","作者名"],["author_id","manualAuthorId","作者ID"],
   ["source_url","manualUrl","取得元URL"],["synopsis","manualSynopsis","あらすじ"],["status","manualStatusValue","作品状態"],
-  ["general_all_no","manualEpisodeCount","エピソード数"],["keyword","manualKeyword","キーワード"],["biggenre","manualBiggenre","大ジャンルコード"],["genre","manualGenre","ジャンルコード"],["nocgenre","manualNocgenre","R18ジャンルコード"],["isstop","manualIsstop","長期連載停止フラグ"],["novelupdated_at","manualNovelupdated","API更新日時"],["isr15","manualIsr15","R15フラグ"],["isbl","manualIsbl","BLフラグ"],["isgl","manualIsgl","GLフラグ"],["iszankoku","manualIszankoku","残酷描写フラグ"],["istensei","manualIstensei","転生フラグ"],["istenni","manualItenni","転移フラグ"],
+  ["general_all_no","manualEpisodeCount","エピソード数"],["keyword","manualKeyword","キーワード"],["biggenre","manualBiggenre","大ジャンルコード"],["genre","manualGenre","ジャンルコード"],["nocgenre","manualNocgenre","R18ジャンルコード"],["isr15","manualIsr15","R15フラグ"],["isbl","manualIsbl","BLフラグ"],["isgl","manualIsgl","GLフラグ"],["iszankoku","manualIszankoku","残酷描写フラグ"],["istensei","manualIstensei","転生フラグ"],["istenni","manualItenni","転移フラグ"],
   ["general_firstup","manualPublishedAt","掲載日時"],["general_lastup","manualLatestAt","最新掲載日時"],
   ["disclosure","manualDisclosure","開示設定"]
  ];
@@ -212,8 +181,6 @@ const META_LABELS=[
  {key:"biggenre",labels:["大ジャンルコード","biggenre"]},
  {key:"genre",labels:["ジャンルコード","ジャンル","genre"]},
  {key:"nocgenre",labels:["R18ジャンルコード","nocgenre"]},
- {key:"isstop",labels:["isstop","長期連載停止フラグ"]},
- {key:"novelupdated_at",labels:["novelupdated_at","API更新日時"]},
  {key:"isr15",labels:["isr15","R15フラグ"]},
  {key:"isbl",labels:["isbl","BLフラグ"]},
  {key:"isgl",labels:["isgl","GLフラグ"]},
@@ -223,7 +190,6 @@ const META_LABELS=[
  {key:"site",labels:["掲載サイト","サイト","site"]},
  {key:"general_firstup",labels:["初回掲載日時","初回掲載日","初回投稿日","掲載日時","掲載日","general_firstup","published_at"]},
  {key:"general_lastup",labels:["最新掲載日時","最新話掲載日時","最終話掲載日時","最終掲載日時","最終掲載日","最新掲載日","general_lastup","latest_episode_at"]},
- {key:"character_count",labels:["文字数","総文字数","character_count"]},
  {key:"disclosure",labels:["開示設定","公開設定","公開状態","検索設定","disclosure"]}
 ];
 function parsePlainMetadata(raw){
@@ -315,9 +281,9 @@ async function saveManualWork(){
   const episodeCount=num("manualEpisodeCount");
   if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("エピソード数は1以上の整数で入力してください。");
   const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
-  const numeric=id=>{const value=String(document.getElementById(id).value||"").trim();if(!value)return null;if(!/^\\d+$/.test(value))throw new Error(id+"は整数で入力してください。");return Number(value);};
+  const numeric=id=>{const value=String(document.getElementById(id).value||"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(id+"は整数で入力してください。");return Number(value);};
   const keyword=String(document.getElementById("manualKeyword").value||"").trim();
-  const work={ncode,title,writer,story,keyword,keywords:keyword.split(/\\s+/u).filter(Boolean),general_all_no:episodeCount,general_lastup:latest,general_firstup:published,end,noveltype,userid:authorIdRaw||"",genre:numeric("manualGenre"),biggenre:numeric("manualBiggenre"),nocgenre:numeric("manualNocgenre"),isstop:numeric("manualIsstop")??0,novelupdated_at:document.getElementById("manualNovelupdated").value.trim()||latest,isr15:numeric("manualIsr15"),isbl:numeric("manualIsbl"),isgl:numeric("manualIsgl"),iszankoku:numeric("manualIszankoku"),istensei:numeric("manualIstensei"),istenni:numeric("manualItenni"),status,episodeCount,publishedAt:published,lastPublishedAt:latest};
+  const work={ncode,title,writer,story,keyword,keywords:keyword.split(/\s+/u).filter(Boolean),general_all_no:episodeCount,general_lastup:latest,general_firstup:published,end,noveltype,userid:authorIdRaw||"",genre:numeric("manualGenre"),biggenre:numeric("manualBiggenre"),nocgenre:numeric("manualNocgenre"),isr15:numeric("manualIsr15"),isbl:numeric("manualIsbl"),isgl:numeric("manualIsgl"),iszankoku:numeric("manualIszankoku"),istensei:numeric("manualIstensei"),istenni:numeric("manualItenni"),status,episodeCount,publishedAt:published,lastPublishedAt:latest};
   work.genres=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"].filter(key=>work[key]!==null).map(source=>({source,value:work[source]}));
   setManualStatus("作品情報を保存中…");
   const r=await saveWork(work,sourceUrl,authorIdRaw);
