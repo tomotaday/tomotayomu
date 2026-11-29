@@ -1006,8 +1006,7 @@ async function refreshNarouWorkFromApi(card){
         const siteData=nextRecord.siteData&&typeof nextRecord.siteData==="object"?structuredClone(nextRecord.siteData):{};
         Object.assign(siteData,{
           noveltype:novelType,end,
-          api_fetched_at:new Date().toISOString(),userid_source:raw.userid??0,
-          authorType:isR18?"r18":"normal",isR18
+          isR18
         });
         for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete siteData[key];
         nextRecord.siteData=siteData;
@@ -1453,7 +1452,6 @@ async function updateInfo(){
               siteData:{
                 ...(record.siteData||{}),
                 end:api.end??record.siteData?.end,
-                userid:api.userid??record.siteData?.userid,
                 noveltype:api.noveltype??record.siteData?.noveltype
               }
             };
