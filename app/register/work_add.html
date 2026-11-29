@@ -140,7 +140,7 @@ function applyMetadata(data){
   ["作品タイトル",data.title],["Nコード",ncode],["作者名",data.author],
   ["取得元URL",loadedMetadata.source_url],["作品状態",data.status],["あらすじ",data.synopsis],
   ["エピソード数",data.general_all_no],["初回掲載日時",data.general_firstup],
-  ["最新掲載日時",data.general_lastup],["ジャンル",data.genre??data.nocgenre],
+  ["最新掲載日時",data.general_lastup],["ジャンル",data.genreText??data.genre??data.nocgenre],
   ["キーワード",data.keyword],["開示設定",data.disclosure]
  ].filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=="")
   .map(([k,v])=>k+"："+String(v).trim());
@@ -172,7 +172,8 @@ const META_LABELS=[
  {key:"general_all_no",labels:["エピソード数","全話数","話数","general_all_no","episode_count"]},
  {key:"keyword",labels:["キーワード","keyword"]},
  {key:"biggenre",labels:["大ジャンルコード","biggenre"]},
- {key:"genre",labels:["ジャンルコード","ジャンル","genre"]},
+ {key:"genreText",labels:["ジャンル","genreText"]},
+ {key:"genre",labels:["ジャンルコード","genre"]},
  {key:"nocgenre",labels:["R18ジャンルコード","nocgenre"]},
  {key:"isr15",labels:["isr15","R15フラグ"]},
  {key:"isbl",labels:["isbl","BLフラグ"]},
