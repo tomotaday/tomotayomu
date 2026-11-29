@@ -41,25 +41,48 @@ jobs:
           import json, os, re
           raw = os.environ["AUTHOR_LIST_JSON"]
           data = json.loads(raw)
-          authors = data.get("authors")
-          if not isinstance(authors, list) or not authors:
-              raise SystemExit("Incoming author list is empty or invalid")
           id_re = re.compile(r"^(?:[0-9]+|X[0-9A-Z]+)$", re.I)
           clean, seen = [], set()
-          for item in authors:
-              aid = str(item.get("author_id", "")).strip()
-              typ = item.get("author_type")
-              if not id_re.fullmatch(aid) or typ not in ("normal", "r18"):
-                  raise SystemExit(f"Invalid author record: {aid!r}/{typ!r}")
-              key = (typ, aid.upper() if aid[:1].upper() == "X" else aid)
-              if key in seen:
-                  continue
-              seen.add(key)
-              clean.append({"author_id": aid, "author_type": typ})
+
+          # Compact transfer format: {v: 1, e: exported_at, n: [...], r: [...]}
+          # Also accept the previous full JSON format for backward compatibility.
+          if isinstance(data, dict) and data.get("v") == 1:
+              exported_at = str(data.get("e", ""))
+              groups = (("normal", data.get("n")), ("r18", data.get("r")))
+              for typ, ids in groups:
+                  if not isinstance(ids, list):
+                      raise SystemExit(f"Invalid compact author group: {typ}")
+                  for value in ids:
+                      aid = str(value).strip()
+                      if not id_re.fullmatch(aid):
+                          raise SystemExit(f"Invalid author ID: {aid!r}")
+                      key = (typ, aid.upper() if aid[:1].upper() == "X" else aid)
+                      if key in seen:
+                          continue
+                      seen.add(key)
+                      clean.append({"author_id": aid, "author_type": typ})
+          else:
+              authors = data.get("authors") if isinstance(data, dict) else None
+              if not isinstance(authors, list):
+                  raise SystemExit("Incoming author list is invalid")
+              exported_at = str(data.get("exported_at", ""))
+              for item in authors:
+                  aid = str(item.get("author_id", "")).strip()
+                  typ = item.get("author_type")
+                  if not id_re.fullmatch(aid) or typ not in ("normal", "r18"):
+                      raise SystemExit(f"Invalid author record: {aid!r}/{typ!r}")
+                  key = (typ, aid.upper() if aid[:1].upper() == "X" else aid)
+                  if key in seen:
+                      continue
+                  seen.add(key)
+                  clean.append({"author_id": aid, "author_type": typ})
+
+          if not clean:
+              raise SystemExit("Incoming author list is empty or invalid")
           output = {
               "schema_version": 1,
-              "source": "tomotaYomuDB.authors",
-              "exported_at": str(data.get("exported_at", "")),
+              "source": "tomotaYomuWorksDB.works",
+              "exported_at": exported_at,
               "author_count": len(clean),
               "authors": clean,
           }
