@@ -62,13 +62,18 @@ function isR18Url(raw){
   const s=String(raw||"").toLowerCase();
   return s.includes("novel18.syosetu.com")||s.includes("novel18");
 }
+function isR18Metadata(data,rawUrl=""){
+ const site=String(data?.site||data?.author_type||data?.authorType||"").toLowerCase();
+ const status=String(data?.status||"");
+ return isR18Url(rawUrl)||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/^\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="";
+}
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("IndexedDBを開けません"))})}
 function readAll(db,name){return new Promise((resolve,reject)=>{const out=[],r=db.transaction(name,"readonly").objectStore(name).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error(name+"読込失敗"))})}
 async function saveWork(work,rawUrl,manualAuthorId=""){
  const db=await openDB();
  try{
   const shelves=await readAll(db,"shelves"),shelf=shelves.find(v=>v?.work_add_target===true)||null;
-  const ncode=String(work.ncode||"").toUpperCase(),id="narou:"+ncode,isR18=isR18Url(rawUrl),rows=await readAll(db,"works"),existing=rows.find(v=>v.id===id),writer=String(work.writer||"").trim();
+  const ncode=String(work.ncode||"").toUpperCase(),id="narou:"+ncode,isR18=isR18Metadata(work,rawUrl),rows=await readAll(db,"works"),existing=rows.find(v=>v.id===id),writer=String(work.writer||"").trim();
   const candidates=[...new Set(rows.filter(v=>v.site==="narou"&&v.authorId&&((v.authorType==="r18")===isR18)&&String(v.authorName||"").trim()===writer).map(v=>String(v.authorId).trim()).filter(Boolean))],matchedAuthorId=candidates.length===1?candidates[0]:"",matched=matchedAuthorId?rows.find(v=>v.site==="narou"&&String(v.authorId)===matchedAuthorId&&((v.authorType==="r18")===isR18))||{}:{};
   if(existing)throw new Error("このNコードは既に登録されています。既存作品は上書きしません。");
   const saved={id,site:"narou",workId:ncode,
@@ -82,7 +87,7 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
    shelfId:String(shelf?.shelf_id||""),
    bookmark:null,
    registeredAt:new Date().toISOString(),registeredAtType:"actual",
-   url:rawUrl,synopsis:String(work.story||""),
+   url:rawUrl||"",synopsis:String(work.story||""),
    status:work.status,episodeCount:work.episodeCount,
    publishedAt:work.publishedAt,lastPublishedAt:work.lastPublishedAt,
    keywords:Array.isArray(work.keywords)?work.keywords:[],
@@ -144,10 +149,10 @@ function applyMetadata(data){
  const required=["title","author","synopsis","status","general_all_no","general_firstup","general_lastup","disclosure"];
  const missing=required.filter(k=>data[k]===undefined||data[k]===null||String(data[k]).trim()==="");
  if(!ncode)missing.unshift("ncode");
- if(!loadedMetadata.source_url)missing.push("source_url");
+
  const disclosure=String(data.disclosure||"").trim();
  const validDisclosure=disclosure.includes("検索除外中");
- const r18=isR18Url(loadedMetadata.source_url);
+ const r18=isR18Metadata(data,loadedMetadata.source_url);
  let message="メタデータを読み込みました。";
  if(missing.length)message+="\n不足項目："+missing.join("、");
  if(!validDisclosure)message+="\n開示設定が「検索除外中」と確認できないため登録できません。";
@@ -243,8 +248,9 @@ async function saveManualWork(){
   if(authorIdRaw&&!/^[A-Za-z0-9_-]+$/.test(authorIdRaw))throw new Error("作者IDは英数字で入力してください。");
   if(!ncode)throw new Error("メタデータからNコードを取得できません。");
   if(!title||!writer)throw new Error("作品タイトルまたは作者名がありません。");
-  const rawUrl=canonicalNarouWorkUrl(data.source_url||data.url||"");
-  if(!rawUrl)throw new Error("メタデータ内の作品情報URLを確認してください。");
+  const urlInput=String(data.source_url||data.url||"").trim();
+  const rawUrl=urlInput?canonicalNarouWorkUrl(urlInput):"";
+  if(urlInput&&!rawUrl)throw new Error("メタデータ内の作品情報URLの形式を確認してください。");
   const disclosure=String(data.disclosure||"").trim();
   if(!disclosure.includes("検索除外中"))throw new Error("「検索除外中」と確認できないため登録できません。");
   const statusInput=String(data.status||"").trim();
@@ -257,7 +263,7 @@ async function saveManualWork(){
   const numeric=(key)=>{const value=String(data[key]??"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(key+"の値が不正です。");return Number(value);};
   const keyword=String(data.keyword||"").trim();
   const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
-  const work={ncode,title,writer,story:String(data.synopsis||"").trim(),keyword,
+  const work={ncode,title,writer,story:String(data.synopsis||"").trim(),keyword,site:data.site||"",author_type:data.author_type||"",noveltype:data.noveltype||noveltype,
    keywords:keyword.split(/\s+/u).filter(Boolean),general_all_no:episodeCount,
    general_lastup:latest,general_firstup:published,end,noveltype,
    genre:numeric("genre"),biggenre:numeric("biggenre"),nocgenre:numeric("nocgenre"),
