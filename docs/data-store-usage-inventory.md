@@ -129,7 +129,7 @@ Object Store：`items`（keyPath `id`、index `parentId`）
 
 | ファイル | 読み取り対象 | 書き込み |
 |---|---|---|
-| `tools/diagnostic/storage_inventory.html` | IndexedDBの既知DB一覧、全ストア構造・件数、localStorageキー・概算容量 | 診断結果の画面表示、バックアップJSON出力。調査対象DBの内容は読み取り |
+| `tools/diagnostic/storage_inventory.html` | 既知DBと `indexedDB.databases()` で検出したDBの全ストア構造・件数、localStorageキー・概算容量 | 診断結果の画面表示。通常バックアップはWorks・Atom・Memoの現役3 DBとlocalStorage全件のみ出力。旧DB・rebuild・未知DBは一覧表示のみで出力対象外 |
 | `tools/diagnostic/ncode_extract.html` | 新DB `tomotaYomuWorksDB/works`、Atom公開JSON、検索除外リスト | 作品DBへの書き込みなし。診断進捗・確認記録を専用localStorageへ保存 |
 
 `storage_inventory.html` はDBが存在しない場合に新規作成しないよう、`onupgradeneeded` でupgrade transactionを中止する実装を持つ。診断ページを使う場合も、対象ブラウザ・表示結果・実行操作を確認し、実機データの変更を伴う操作を行わない。
@@ -168,6 +168,15 @@ Object Store：`items`（keyPath `id`、index `parentId`）
 - 移行の経緯・旧データ照合：`data-migration-log.md`
 - リポジトリ内の配置：`repository-structure.md`
 - 現在の作業状況：`development-status.md`
+
+## 9. 通常バックアップ対象（2026-11-29 コード反映）
+
+- IndexedDBの通常バックアップ対象は `tomotaYomuWorksDB`、`tomotaYomuAtomDB`、`tomotaMemoDB` の3 DB。全ストア・全レコード・ストア構造を保存する。
+- localStorageは全キー・全値を保存する。旧Kakuyomu/noteキーや未分類の残存キーも、存在すれば対象に含まれる。
+- 旧 `tomotaYomuDB` と `tomotaYomu_rebuild` は調査画面で存在・構造・件数を確認するが、通常バックアップJSONには含めない。DB自体は保持し、削除・変更しない。
+- `indexedDB.databases()` で検出された未知のDBも調査結果に表示するが、自動的にバックアップへ含めない。API非対応環境では未知DBの一覧取得ができない旨を表示する。
+- sessionStorageは一時状態として通常バックアップ対象外。
+- この範囲はGitHub mainのコード反映内容。iPhone実機での出力・保存完了・復元試験は未確認。
 
 ## 8. 旧DB参照の追加確認（2026-11-14）
 
