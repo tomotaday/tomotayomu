@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f7f7fb">
-<title>ともたよむ｜保存領域調査・バックアップ v3</title>
+<title>ともたよむ｜保存領域調査・バックアップ v4</title>
 <style>
 :root{color-scheme:light;--ink:#273044;--muted:#687386;--line:#dfe4ed;--paper:#fff;--bg:#f5f7fb;--accent:#526b9a}
 *{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -19,14 +19,16 @@ th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertic
 </head>
 <body><main>
 <p style="margin:0 0 14px"><a href="../../index.html">← ともたよむに戻る</a></p>
-<h1>ともたよむ｜保存領域調査・バックアップ v3</h1>
+<h1>ともたよむ｜保存領域調査・バックアップ v4</h1>
 <p class="lead">バックアップ形式：v3（formatVersion: 3）｜端末内の保存領域を読み取り専用で調べます。</p>
+<p class="small">通常バックアップ対象：tomotaYomuWorksDB／tomotaYomuAtomDB／tomotaMemoDB と localStorage 全件。旧DB・再構築用DB・未知のDBは通常バックアップに含めず、調査結果に表示します。</p>
 <section class="panel">
 <strong>安全確認</strong>
 <ul class="small">
 <li>IndexedDBは既存DBだけを開き、存在しないDBは新規作成しません。</li>
 <li>調査ボタンは件数・構造だけを読み取ります。</li>
-<li>データ取り出しボタンは既存DBの全ストア・全レコードとlocalStorageの全キー・全値をJSONに保存します。</li>
+<li>データ取り出しボタンは通常対象の3 DBの全ストア・全レコードとlocalStorageの全キー・全値をJSONに保存します。</li>
+<li>旧DB・再構築用DB・未知のDBは取り出さず、存在を画面に報告します。これらのDB自体には一切変更を加えません。</li>
 <li>どちらの操作も元データの追加・変更・削除は行いません。</li>
 <li>取り出し後、DBごと・ストアごとの件数を照合し、結果を表示します。</li>
 </ul>
@@ -41,7 +43,8 @@ th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertic
 <script>
 (()=>{'use strict';
 const $=id=>document.getElementById(id);
-const DB_NAMES=['tomotaYomuWorksDB','tomotaYomuDB','tomotaYomuAtomDB','tomotaMemoDB','tomotaYomu_rebuild'];
+const BACKUP_DB_NAMES=['tomotaYomuWorksDB','tomotaYomuAtomDB','tomotaMemoDB'];
+const KNOWN_NON_BACKUP_DB_NAMES=['tomotaYomuDB','tomotaYomu_rebuild'];
 function cell(row,value,tag='td'){const el=document.createElement(tag);el.textContent=String(value);row.appendChild(el);return el}
 function table(headers){const t=document.createElement('table'),h=document.createElement('tr');headers.forEach(x=>cell(h,x,'th'));t.appendChild(h);return t}
 async function openExisting(name){
@@ -80,10 +83,14 @@ async function diagnose(){
  button.disabled=true;$('copyReport').disabled=true;$('reportText').value='調査中…';$('copyStatus').textContent='';
  $('dbStatus').textContent='調査中…';$('lsStatus').textContent='調査中…';$('dbResult').replaceChildren();$('lsResult').replaceChildren();
  try{
-  const results=[];for(const name of DB_NAMES)results.push(await inspectDB(name));
+  const listed=typeof indexedDB.databases==='function'?await indexedDB.databases():null;
+  const discovered=listed?listed.map(x=>x.name).filter(Boolean):[];
+  const names=Array.from(new Set([...BACKUP_DB_NAMES,...KNOWN_NON_BACKUP_DB_NAMES,...discovered]));
+  const results=[];for(const name of names)results.push(await inspectDB(name));
+  const unknown=discovered.filter(name=>!BACKUP_DB_NAMES.includes(name)&&!KNOWN_NON_BACKUP_DB_NAMES.includes(name));
   const total=results.reduce((n,x)=>n+(x.rows||[]).reduce((m,r)=>m+r.count,0),0);
-  $('dbStatus').textContent='確認したDB：'+results.filter(x=>!x.missing).length+' / '+DB_NAMES.length+'｜全ストア合計レコード：'+total+'｜'+new Date().toLocaleString('ja-JP');
-  report.push('■ IndexedDB','確認したDB：'+results.filter(x=>!x.missing).length+' / '+DB_NAMES.length,'全ストア合計レコード：'+total+'件','');
+  $('dbStatus').textContent='確認したDB：'+results.filter(x=>!x.missing).length+'｜全ストア合計レコード：'+total+'｜'+new Date().toLocaleString('ja-JP');
+  report.push('■ IndexedDB','確認したDB：'+results.filter(x=>!x.missing).length,'全ストア合計レコード：'+total+'件','通常バックアップ対象DB：'+BACKUP_DB_NAMES.join('／'),'通常対象外DB：'+KNOWN_NON_BACKUP_DB_NAMES.join('／'),'未知のDB：'+(listed?unknown.join('／')||'なし':'一覧取得API非対応のため確認不可'),');
   for(const result of results){
    report.push(result.name+(result.missing?'：未作成':'：version '+result.version));
    if(result.rows)result.rows.forEach(r=>report.push('  '+r.name+'：'+r.count+'件（keyPath：'+r.keyPath+'／自動採番：'+(r.autoIncrement?'はい':'いいえ')+'）'));else report.push('  ストア情報なし');
@@ -122,10 +129,11 @@ async function exportAllData(){
  button.disabled=true;status.textContent='取り出し中… DBと保存データを読み取っています。画面を閉じないでください。';
  const exportedAt=new Date().toISOString(),databases=[];
  try{
-  let names=DB_NAMES.slice();
+  const names=BACKUP_DB_NAMES.slice();
+  let excludedExisting=[];
   if(typeof indexedDB.databases==='function'){
    const listed=await indexedDB.databases();
-   names=Array.from(new Set(names.concat(listed.map(x=>x.name).filter(Boolean))));
+   excludedExisting=listed.map(x=>x.name).filter(name=>name&&!BACKUP_DB_NAMES.includes(name));
   }
   for(const dbName of names){
    const opened=await openExisting(dbName);
@@ -183,7 +191,7 @@ async function exportAllData(){
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),60000);
   const total=checks.reduce((n,x)=>n+x.count,0);
-  status.textContent='取り出しデータを作成しました。\nDB：'+databases.length+'個／ストア：'+checks.length+'個／IndexedDBレコード：'+total+'件／localStorage：'+localCount+'キー\nJSON内の件数照合：すべて一致\nファイル名：'+a.download+'\n\n重要：この表示はブラウザが保存処理を開始したことを示します。iPhoneの「ファイル」アプリ等でファイルが実際に保存されたことを確認してください。ファイルを開き、formatが tomotayomu-storage-backup であることも確認してください。';
+  status.textContent='取り出しデータを作成しました。\nDB：'+databases.length+'個／ストア：'+checks.length+'個／IndexedDBレコード：'+total+'件／localStorage：'+localCount+'キー\n通常対象外として除外した既存DB：'+(excludedExisting.join('、')||'検出なし')+'\nJSON内の件数照合：すべて一致\nファイル名：'+a.download+'\n\n重要：この表示はブラウザが保存処理を開始したことを示します。iPhoneの「ファイル」アプリ等でファイルが実際に保存されたことを確認してください。ファイルを開き、formatが tomotayomu-storage-backup であることも確認してください。';
  }catch(e){status.textContent='取り出し失敗：'+(e.message||String(e))+'\nファイルは完成していない可能性があります。元データは変更していません。'}
  finally{button.disabled=false}
 }
