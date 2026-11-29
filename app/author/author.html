@@ -38,6 +38,10 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <div class="badge">作者ID付き作品：<span id="linkedCount">--</span></div>
 <div class="badge">登録作者：<span id="authorCount">--</span></div>
 </div>
+<div class="card">
+<button id="autoFillAuthorWeb" type="button">🌐 未登録の作者WEBを一括補完</button>
+<p id="autoFillAuthorWebStatus" class="small">作者IDと全年齢・R18区分からURLを生成します。既存URLは上書きしません。</p>
+</div>
 <h2 id="normalSection">未登録作品｜全年齢</h2><div id="normalList"></div>
 <h2 id="r18Section">未登録作品｜R18</h2><div id="r18List"></div>
 
@@ -59,7 +63,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 </div>
 
 <script>
-const VERSION="3.1.0.16";
+const VERSION="3.1.0.17";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -172,6 +176,44 @@ async function saveAuthorKana(authorId,kana){
  const id=String(authorId||"").trim(),value=kanaToHiragana(kana);
  if(!id)return;
  await writeAuthorFields(id,{authorKana:value,authorKanaFirst:value.charAt(0),authorKanaChecked:true});
+}
+async function autoFillMissingAuthorWeb(){
+ const status=document.getElementById("autoFillAuthorWebStatus");
+ const button=document.getElementById("autoFillAuthorWeb");
+ button.disabled=true;
+ try{
+  const db=await openDB(),raw=await readAll(db,"works");
+  const groups=new Map();
+  for(const w of raw){
+   if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;
+   const id=String(w.authorId).trim(),type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+id;
+   if(!groups.has(key))groups.set(key,{id,type,hasUrl:false,targets:[]});
+   const g=groups.get(key);
+   if(String(w.authorUrl||"").trim())g.hasUrl=true;
+   else g.targets.push(w);
+  }
+  const updates=[];
+  let skipped=0;
+  for(const g of groups.values()){
+   if(g.hasUrl||!g.targets.length)continue;
+   let url="";
+   if(g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+   else if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/"+(g.id.replace(/^x/i,"").toLowerCase().startsWith("")?"x"+g.id.replace(/^x/i,"").toLowerCase():"")+"/";
+   else{skipped++;continue;}
+   g.targets.forEach(w=>updates.push({...w,authorUrl:url}));
+  }
+  if(updates.length){
+   await new Promise((resolve,reject)=>{
+    const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");
+    updates.forEach(w=>st.put(w));
+    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("一括保存に失敗しました"));tx.onabort=()=>reject(tx.error||new Error("一括保存が中止されました"));
+   });
+  }
+  db.close();
+  status.textContent="完了：作者WEBを"+updates.length+"作品に補完しました。形式不明でスキップ："+skipped+"作者。既存URLは上書きしていません。";
+  await render();
+ }catch(e){status.textContent="補完失敗："+e.message;}
+ finally{button.disabled=false;}
 }
 async function saveAuthorWeb(authorId,url){
  const id=String(authorId||"").trim(),value=String(url||"").trim();
@@ -408,6 +450,7 @@ async function downloadAuthorsJson(){
     status.textContent="JSON保存失敗："+e.message;
   }finally{btn.disabled=false;}
 }
+document.getElementById("autoFillAuthorWeb").addEventListener("click",autoFillMissingAuthorWeb);
 document.getElementById("copyAuthors").addEventListener("click",copyAuthorsJson);
 document.getElementById("downloadAuthors").addEventListener("click",downloadAuthorsJson);
 document.getElementById("launchAtomUpdate").addEventListener("click",()=>{
