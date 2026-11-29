@@ -187,18 +187,18 @@ async function autoFillMissingAuthorWeb(){
   for(const w of raw){
    if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;
    const id=String(w.authorId).trim(),type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+id;
-   if(!groups.has(key))groups.set(key,{id,type,hasUrl:false,targets:[]});
+   if(!groups.has(key))groups.set(key,{id,type,existingUrl:"",targets:[]});
    const g=groups.get(key);
-   if(String(w.authorUrl||"").trim())g.hasUrl=true;
+   if(String(w.authorUrl||"").trim())g.existingUrl=String(w.authorUrl).trim();
    else g.targets.push(w);
   }
   const updates=[];
   let skipped=0;
   for(const g of groups.values()){
-   if(g.hasUrl||!g.targets.length)continue;
-   let url="";
-   if(g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
-   else if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/"+(g.id.replace(/^x/i,"").toLowerCase().startsWith("")?"x"+g.id.replace(/^x/i,"").toLowerCase():"")+"/";
+   if(!g.targets.length)continue;
+   let url=g.existingUrl;
+   if(!url&&g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+   else if(!url&&g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/x"+g.id.replace(/^x/i,"").toLowerCase()+"/";
    else{skipped++;continue;}
    g.targets.forEach(w=>updates.push({...w,authorUrl:url}));
   }
