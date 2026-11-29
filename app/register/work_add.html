@@ -35,28 +35,9 @@ label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{display:blo
 <label for="metaJson">受信メタデータ</label>
 <textarea id="metaJson" rows="7" placeholder="ここにメタデータを貼り付け"></textarea>
 <button id="loadMetadata" type="button">メタデータを読み込む</button>
-<label for="manualNcode">Nコード</label><input id="manualNcode" autocomplete="off" placeholder="例：N1234AB">
-<label for="manualTitle">作品タイトル</label><input id="manualTitle" autocomplete="off" placeholder="作品タイトル">
-<label for="manualWriter">作者名</label><input id="manualWriter" autocomplete="off" placeholder="作者名">
-<label for="manualAuthorId">作者ID</label><input id="manualAuthorId" autocomplete="off" autocapitalize="characters" placeholder="例：数値ID / X8359W">
-
-<label for="manualUrl">取得元URL</label><input id="manualUrl" autocomplete="url" placeholder="作品情報ページのURL">
-<label for="manualSynopsis">あらすじ</label><textarea id="manualSynopsis" rows="4" placeholder="あらすじ"></textarea>
-<label for="manualStatusValue">作品状態</label><input id="manualStatusValue" placeholder="連載中・完結済・短編など">
-<label for="manualEpisodeCount">エピソード数</label><input id="manualEpisodeCount" inputmode="numeric" placeholder="エピソード数">
-<label for="manualKeyword">キーワード（空白区切り）</label><input id="manualKeyword">
-<label for="manualBiggenre">大ジャンルコード</label><input id="manualBiggenre" inputmode="numeric">
-<label for="manualGenre">ジャンルコード</label><input id="manualGenre" inputmode="numeric">
-<label for="manualNocgenre">R18ジャンルコード</label><input id="manualNocgenre" inputmode="numeric">
-<label for="manualIsr15">R15フラグ</label><input id="manualIsr15" inputmode="numeric">
-<label for="manualIsbl">BLフラグ</label><input id="manualIsbl" inputmode="numeric">
-<label for="manualIsgl">GLフラグ</label><input id="manualIsgl" inputmode="numeric">
-<label for="manualIszankoku">残酷描写フラグ</label><input id="manualIszankoku" inputmode="numeric">
-<label for="manualIstensei">転生フラグ</label><input id="manualIstensei" inputmode="numeric">
-<label for="manualItenni">転移フラグ</label><input id="manualItenni" inputmode="numeric">
-<label for="manualPublishedAt">掲載日時</label><input id="manualPublishedAt" placeholder="掲載日時">
-<label for="manualLatestAt">最新掲載日時</label><input id="manualLatestAt" placeholder="最新掲載日時">
-<label for="manualDisclosure">開示設定</label><input id="manualDisclosure" placeholder="検索除外中 など">
+<div id="metadataSummary" class="status" aria-live="polite">メタデータを読み込むと、作品情報をここに表示します。</div>
+<label for="manualAuthorId">作者ID（ここだけ手入力）</label>
+<input id="manualAuthorId" autocomplete="off" autocapitalize="characters" placeholder="例：数値ID / X8359W">
 <button id="manualSave" type="button">新しい作品として登録</button>
 <div id="manualStatus" class="status" aria-live="polite"></div>
 </section>
@@ -67,6 +48,7 @@ const VERSION="4.1.4";
 const DB_NAME="tomotaYomuWorksDB";
 const LEGACY_TARGET_SHELF_NAME="🏝️とりあえず";
 const SEARCH_EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
+let loadedMetadata=null;
 
 function setStatus(t,cls=""){const e=document.getElementById("status");e.textContent=t;e.className="status "+cls}
 function ncodeFromUrl(raw){
@@ -88,7 +70,8 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
   const shelves=await readAll(db,"shelves"),shelf=shelves.find(v=>v?.work_add_target===true)||null;
   const ncode=String(work.ncode||"").toUpperCase(),id="narou:"+ncode,isR18=isR18Url(rawUrl),rows=await readAll(db,"works"),existing=rows.find(v=>v.id===id),writer=String(work.writer||"").trim();
   const candidates=[...new Set(rows.filter(v=>v.site==="narou"&&v.authorId&&((v.authorType==="r18")===isR18)&&String(v.authorName||"").trim()===writer).map(v=>String(v.authorId).trim()).filter(Boolean))],matchedAuthorId=candidates.length===1?candidates[0]:"",matched=matchedAuthorId?rows.find(v=>v.site==="narou"&&String(v.authorId)===matchedAuthorId&&((v.authorType==="r18")===isR18))||{}:{};
-  const saved={...(existing||{}),id,site:"narou",workId:ncode,
+  if(existing)throw new Error("このNコードは既に登録されています。既存作品は上書きしません。");
+  const saved={id,site:"narou",workId:ncode,
    title:String(work.title||""),authorName:writer,
    authorId:String(manualAuthorId||matchedAuthorId||existing?.authorId||""),
    authorType:isR18?"r18":"normal",
@@ -96,9 +79,9 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
    authorManageName:existing?.authorManageName||matched.authorManageName||"",
    authorKana:existing?.authorKana||matched.authorKana||"",
    authorKanaChecked:Boolean(existing?.authorKanaChecked||matched.authorKanaChecked),
-   shelfId:existing?String(existing.shelfId||""):String(shelf?.shelf_id||""),
-   bookmark:existing&&Object.prototype.hasOwnProperty.call(existing,"bookmark")?existing.bookmark:null,
-   ...(existing?{}:{registeredAt:new Date().toISOString(),registeredAtType:"actual"}),
+   shelfId:String(shelf?.shelf_id||""),
+   bookmark:null,
+   registeredAt:new Date().toISOString(),registeredAtType:"actual",
    url:rawUrl,synopsis:String(work.story||""),
    status:work.status,episodeCount:work.episodeCount,
    publishedAt:work.publishedAt,lastPublishedAt:work.lastPublishedAt,
@@ -110,7 +93,7 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
   delete saved.siteData.legacyFields;delete saved.siteData.genreText;delete saved.siteData.disclosure;
   for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete saved.siteData[key];
   await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(saved);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
-  return {shelfName:existing?(existing.shelfId?String(shelves.find(v=>String(v.shelf_id)===String(existing.shelfId))?.shelf_name||"既存の棚"):"未分類"):(shelf?.shelf_name||"未分類"),existing:!!existing,work:saved,authorId:matchedAuthorId};
+  return {shelfName:shelf?.shelf_name||"未分類",existing:false,work:saved,authorId:matchedAuthorId};
  }finally{db.close()}
 }
 
@@ -144,29 +127,33 @@ function setMetadataCheck(text,cls=""){const e=document.getElementById("metadata
 function normalizeNcode(raw){const m=String(raw||"").toUpperCase().match(/N[0-9]{1,}[A-Z]{1,5}/);return m?m[0]:""}
 function applyMetadata(data){
  if(!data||typeof data!=="object"||Array.isArray(data))throw new Error("JSONオブジェクトを指定してください。");
- const fields=[
-  ["ncode","manualNcode","Nコード"],["title","manualTitle","作品タイトル"],["author","manualWriter","作者名"],["author_id","manualAuthorId","作者ID"],
-  ["source_url","manualUrl","取得元URL"],["synopsis","manualSynopsis","あらすじ"],["status","manualStatusValue","作品状態"],
-  ["general_all_no","manualEpisodeCount","エピソード数"],["keyword","manualKeyword","キーワード"],["biggenre","manualBiggenre","大ジャンルコード"],["genre","manualGenre","ジャンルコード"],["nocgenre","manualNocgenre","R18ジャンルコード"],["isr15","manualIsr15","R15フラグ"],["isbl","manualIsbl","BLフラグ"],["isgl","manualIsgl","GLフラグ"],["iszankoku","manualIszankoku","残酷描写フラグ"],["istensei","manualIstensei","転生フラグ"],["istenni","manualItenni","転移フラグ"],
-  ["general_firstup","manualPublishedAt","掲載日時"],["general_lastup","manualLatestAt","最新掲載日時"],
-  ["disclosure","manualDisclosure","開示設定"]
- ];
- for(const [key,id] of fields){
-  const value=data[key];
-  document.getElementById(id).value=value==null?"":String(value);
- }
- const optionalKeys=new Set(["author_id","genre"]);
- const missing=fields.filter(([key])=>!optionalKeys.has(key)&&!Object.prototype.hasOwnProperty.call(data,key)).map(([, ,label])=>label);
- const empty=fields.filter(([key])=>Object.prototype.hasOwnProperty.call(data,key)&&(data[key]==null||String(data[key]).trim()==="")).map(([, ,label])=>label);
- const d=String(data.disclosure||"").trim();
- let message="JSONを読み込みました。";
- if(missing.length)message+="\nJSONに項目がありません："+missing.join("、")+"。";
- if(empty.length)message+="\n値が空の項目："+empty.join("、")+"。";
- if(!d)message+="\n⚠️ 開示設定が未確認です。作品情報ページで確認し、開示設定欄を補ってください。";
- else if(d.includes("検索除外中"))message+="\n✅ 検索除外中を確認しました。内容を確認し、不足項目を補ってください。";
- else message+="\n⚠️ 開示設定は「"+d+"」です。検索除外中か確認できないため、登録は保留します。";
- setMetadataCheck(message,(!d||!d.includes("検索除外中")||missing.length||empty.length)?"error":"ok");
+ loadedMetadata={...data};
+ const ncode=normalizeNcode(data.ncode||ncodeFromUrl(data.source_url||""));
+ if(ncode)loadedMetadata.ncode=ncode;
+ if(!loadedMetadata.source_url&&data.url)loadedMetadata.source_url=data.url;
+ const summary=[
+  ["作品タイトル",data.title],["Nコード",ncode],["作者名",data.author],
+  ["取得元URL",loadedMetadata.source_url],["作品状態",data.status],
+  ["エピソード数",data.general_all_no],["初回掲載日時",data.general_firstup],
+  ["最新掲載日時",data.general_lastup],["ジャンル",data.genre??data.nocgenre],
+  ["キーワード",data.keyword],["開示設定",data.disclosure]
+ ].filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=="")
+  .map(([k,v])=>k+"："+String(v).trim());
+ document.getElementById("metadataSummary").textContent=summary.length?summary.join("\n"):"読み込める作品情報がありません。";
+ document.getElementById("manualAuthorId").value=String(data.author_id||"");
+ const required=["ncode","title","author","source_url","synopsis","status","general_all_no","general_firstup","general_lastup","disclosure"];
+ const missing=required.filter(k=>data[k]===undefined||data[k]===null||String(data[k]).trim()==="");
+ const disclosure=String(data.disclosure||"").trim();
+ const validDisclosure=disclosure.includes("検索除外中");
+ const r18=isR18Url(loadedMetadata.source_url);
+ let message="メタデータを読み込みました。";
+ if(missing.length)message+="\n不足項目："+missing.join("、");
+ if(!validDisclosure)message+="\n開示設定が「検索除外中」と確認できないため登録できません。";
+ if(!data.genre&&!data.nocgenre&&r18)message+="\nR18作品のジャンル情報は取得できない場合があるため、空欄で登録します。";
+ if(!data.author_id)message+="\n作者IDだけ入力してください。";
+ setMetadataCheck(message,missing.length||!validDisclosure?"error":"ok");
 }
+
 const META_LABELS=[
  {key:"ncode",labels:["Nコード","Nコード番号","ncode"]},
  {key:"title",labels:["作品タイトル","タイトル","title"]},
@@ -246,41 +233,44 @@ document.getElementById("loadMetadata").addEventListener("click",()=>{try{loadMe
 async function saveManualWork(){
  const btn=document.getElementById("manualSave");btn.disabled=true;
  try{
-  const ncode=normalizeNcode(document.getElementById("manualNcode").value);
-  const title=String(document.getElementById("manualTitle").value||"").trim();
-  const writer=String(document.getElementById("manualWriter").value||"").trim();
+  if(!loadedMetadata)throw new Error("先にメタデータを読み込んでください。");
+  const data=loadedMetadata;
+  const ncode=normalizeNcode(data.ncode||ncodeFromUrl(data.source_url||""));
+  const title=String(data.title||"").trim(),writer=String(data.author||"").trim();
   const authorIdRaw=String(document.getElementById("manualAuthorId").value||"").trim();
   if(authorIdRaw&&!/^[A-Za-z0-9_-]+$/.test(authorIdRaw))throw new Error("作者IDは英数字で入力してください。");
-  const rawUrl=String(document.getElementById("manualUrl").value||"").trim();
-  const story=String(document.getElementById("manualSynopsis").value||"").trim();
-  const disclosure=String(document.getElementById("manualDisclosure").value||"").trim();
-  if(!ncode)throw new Error("Nコードを入力してください。");
-  const dbCheck=await openDB();
-  const already=await new Promise((resolve,reject)=>{const req=dbCheck.transaction("works","readonly").objectStore("works").get("narou:"+ncode);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
-  dbCheck.close();
-  if(already)throw new Error("このNコードは既に登録されています。変更登録フォームから編集してください。");
-  if(!title)throw new Error("作品タイトルを入力してください。");
-  if(!disclosure)throw new Error("開示設定が未確認です。作品情報ページで確認してください。");
-  if(!disclosure.includes("検索除外中"))throw new Error("「検索除外中」と確認できないため登録できません。作品情報ページを確認してください。");
-  const sourceUrl=canonicalNarouWorkUrl(rawUrl);
-  if(!sourceUrl)throw new Error("取得元のなろう作品URLを確認してください。作品URLまたは作品情報ページURLを入力してください。");
-  const num=id=>{const v=String(document.getElementById(id).value||"").trim().replace(/,/g,"");if(!v)return 0;if(!/^\d+$/.test(v))throw new Error("話数・文字数は数字で入力してください。");return Number(v)};
-  const statusInput=String(document.getElementById("manualStatusValue").value||"").trim();
+  if(!ncode)throw new Error("メタデータからNコードを取得できません。");
+  if(!title||!writer)throw new Error("作品タイトルまたは作者名がありません。");
+  const rawUrl=canonicalNarouWorkUrl(data.source_url||data.url||"");
+  if(!rawUrl)throw new Error("メタデータ内の作品情報URLを確認してください。");
+  const disclosure=String(data.disclosure||"").trim();
+  if(!disclosure.includes("検索除外中"))throw new Error("「検索除外中」と確認できないため登録できません。");
+  const statusInput=String(data.status||"").trim();
   const status=statusInput.includes("短編")?"短編":statusInput.includes("完結")?"完結":statusInput.includes("連載中")?"連載中":"";
-  if(!status)throw new Error("作品状態は「短編」「完結」「連載中」のいずれかで入力してください。");
-  const published=canonicalDate(document.getElementById("manualPublishedAt").value,"掲載日時");
-  const latest=canonicalDate(document.getElementById("manualLatestAt").value,"最新話更新日時");
-  const genreText=String(document.getElementById("manualGenre").value||"").trim();
-  if(genreText&&!/^\d+$/.test(genreText))throw new Error("ジャンルコードは数字で入力してください。");
-  const episodeCount=num("manualEpisodeCount");
-  if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("エピソード数は1以上の整数で入力してください。");
+  if(!status)throw new Error("メタデータから作品状態を判定できません。");
+  const episodeCount=Number(String(data.general_all_no||"").replace(/,/g,""));
+  if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("メタデータのエピソード数が不正です。");
+  const published=canonicalDate(data.general_firstup,"掲載日時");
+  const latest=canonicalDate(data.general_lastup,"最新掲載日時");
+  const numeric=(key)=>{const value=String(data[key]??"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(key+"の値が不正です。");return Number(value);};
+  const keyword=String(data.keyword||"").trim();
   const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
-  const numeric=id=>{const value=String(document.getElementById(id).value||"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(id+"は整数で入力してください。");return Number(value);};
-  const keyword=String(document.getElementById("manualKeyword").value||"").trim();
-  const work={ncode,title,writer,story,keyword,keywords:keyword.split(/\s+/u).filter(Boolean),general_all_no:episodeCount,general_lastup:latest,general_firstup:published,end,noveltype,userid:authorIdRaw||"",genre:numeric("manualGenre"),biggenre:numeric("manualBiggenre"),nocgenre:numeric("manualNocgenre"),isr15:numeric("manualIsr15"),isbl:numeric("manualIsbl"),isgl:numeric("manualIsgl"),iszankoku:numeric("manualIszankoku"),istensei:numeric("manualIstensei"),istenni:numeric("manualItenni"),status,episodeCount,publishedAt:published,lastPublishedAt:latest};
-  work.genres=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"].filter(key=>work[key]!==null).map(source=>({source,value:work[source]}));
+  const work={ncode,title,writer,story:String(data.synopsis||"").trim(),keyword,
+   keywords:keyword.split(/\s+/u).filter(Boolean),general_all_no:episodeCount,
+   general_lastup:latest,general_firstup:published,end,noveltype,
+   genre:numeric("genre"),biggenre:numeric("biggenre"),nocgenre:numeric("nocgenre"),
+   isr15:numeric("isr15"),isbl:numeric("isbl"),isgl:numeric("isgl"),
+   iszankoku:numeric("iszankoku"),istensei:numeric("istensei"),istenni:numeric("istenni"),
+   status,episodeCount,publishedAt:published,lastPublishedAt:latest};
+  work.genres=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"]
+   .filter(key=>work[key]!==null).map(source=>({source,value:work[source]}));
+  const dbCheck=await openDB();
+  try{
+   const already=await new Promise((resolve,reject)=>{const req=dbCheck.transaction("works","readonly").objectStore("works").get("narou:"+ncode);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
+   if(already)throw new Error("このNコードは既に登録されています。変更登録フォームから編集してください。");
+  }finally{dbCheck.close()}
   setManualStatus("作品情報を保存中…");
-  const r=await saveWork(work,sourceUrl,authorIdRaw);
+  const r=await saveWork(work,rawUrl,authorIdRaw);
   const excluded=new Set(JSON.parse(localStorage.getItem(SEARCH_EXCLUDED_KEY)||"[]"));excluded.add(ncode);localStorage.setItem(SEARCH_EXCLUDED_KEY,JSON.stringify([...excluded]));
   setManualStatus("✅ メタデータを保存しました。\n保存先："+r.shelfName+"\nNコード："+ncode+"\n"+(authorIdRaw?"作者ID："+authorIdRaw+" を保存しました。\n":"")+(r.existing?"既存の棚配置を維持しました。":"作品情報を保存しました。"),"ok");
  }catch(e){console.error(e);setManualStatus("⚠️ 登録できませんでした："+e.message,"error")}finally{btn.disabled=false}
