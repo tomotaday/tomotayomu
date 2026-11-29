@@ -1005,13 +1005,11 @@ async function refreshNarouWorkFromApi(card){
         });
         const siteData=nextRecord.siteData&&typeof nextRecord.siteData==="object"?structuredClone(nextRecord.siteData):{};
         Object.assign(siteData,{
-          noveltype:novelType,end,keyword:typeof raw.keyword==="string"?raw.keyword:"",
-          genre:raw.genre??null,biggenre:raw.biggenre??null,nocgenre:raw.nocgenre??null,
+          noveltype:novelType,end,
           api_fetched_at:new Date().toISOString(),userid_source:raw.userid??0,
           authorType:isR18?"r18":"normal",isR18
         });
-        for(const key of ["isr15","isbl","isgl","iszankoku","istensei","istenni"])
-          if(Object.prototype.hasOwnProperty.call(raw,key))siteData[key]=raw[key];
+        for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete siteData[key];
         nextRecord.siteData=siteData;
         if(!(nextRecord.bookmark===null||nextRecord.bookmark===undefined||nextRecord.bookmark==="R"||
           (Number.isInteger(nextRecord.bookmark)&&nextRecord.bookmark>0))){
@@ -1455,8 +1453,6 @@ async function updateInfo(){
               siteData:{
                 ...(record.siteData||{}),
                 end:api.end??record.siteData?.end,
-                keyword:api.keyword??record.siteData?.keyword,
-                genre:api.genre??record.siteData?.genre,
                 userid:api.userid??record.siteData?.userid,
                 noveltype:api.noveltype??record.siteData?.noveltype
               }
