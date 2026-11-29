@@ -59,7 +59,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 </div>
 
 <script>
-const VERSION="3.1.0.15";
+const VERSION="3.1.0.16";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -151,7 +151,7 @@ async function render(){
         const items=g.ns.map(n=>{const w=works.find(x=>ncode(x.ncode)===n);return w
           ? '<div class="workLine">'+esc(w.title||"作品名なし")+' <span class="small">'+esc(n)+(w.__r18?'｜R18':'｜全年齢')+'</span></div>'
           : '<div class="workLine">'+esc(n)+' <span class="small">作品マスター外</span></div>';}).join("");
-        const web=g.url?'<a class="authorWeb" href="'+esc(g.url)+'" target="_blank" rel="noopener">🌐 作者WEBを開く</a>':'<div class="small">🌐 作者WEB：未登録</div>';
+        const web=(g.url?'<a class="authorWeb" href="'+esc(g.url)+'" target="_blank" rel="noopener">🌐 作者WEBを開く</a>':'<div class="small">🌐 作者WEB：未登録</div>')+'<label for="authorWeb_'+esc(g.id)+'">作者WEB URLを登録・変更</label><input id="authorWeb_'+esc(g.id)+'" class="authorWebInput" data-author-id="'+esc(g.id)+'" value="'+esc(g.url)+'" placeholder="https://mypage.syosetu.com/作者ID/ または https://xmypage.syosetu.com/x作者ID/"><button type="button" class="authorWebSave" data-author-id="'+esc(g.id)+'">URLを保存</button><span id="authorWebStatus_'+esc(g.id)+'" class="kanaStatus"></span>';
         const tools='<div class="authorTools">'+web+'<div class="authorManageName">作者管理名：'+esc(g.manageName)+'</div><label for="manageName_'+esc(g.id)+'">作者管理名を変更</label><input id="manageName_'+esc(g.id)+'" class="manageNameInput" data-author-id="'+esc(g.id)+'" value="'+esc(g.manageName)+'" placeholder="作者IDを管理する名前"><button type="button" class="manageNameSave" data-author-id="'+esc(g.id)+'">名前を保存</button><span id="manageNameStatus_'+esc(g.id)+'" class="kanaStatus"></span><label for="kana_'+esc(g.id)+'">ふりがな</label><input id="kana_'+esc(g.id)+'" class="kanaInput" data-author-id="'+esc(g.id)+'" value="'+esc(g.kana)+'" placeholder="作者名のふりがなを入力"><button type="button" class="kanaSave" data-author-id="'+esc(g.id)+'">保存</button><button type="button" class="kanaNext" data-author-id="'+esc(g.id)+'">保存して次へ ▶</button><span id="kanaStatus_'+esc(g.id)+'" class="kanaStatus"></span></div>';
         const kanaText=g.kana?'<span class="small">｜'+esc(g.kana)+'</span>':'';
         return '<details class="authorBlock"><summary><span class="authorName">'+esc(g.manageName)+'</span>'+kanaText+'　<span class="authorId">'+esc(g.id)+'</span>　'+g.type+'　'+g.ns.length+'作品</summary><div style="margin-top:8px">'+tools+items+'</div></details>';
@@ -173,7 +173,24 @@ async function saveAuthorKana(authorId,kana){
  if(!id)return;
  await writeAuthorFields(id,{authorKana:value,authorKanaFirst:value.charAt(0),authorKanaChecked:true});
 }
+async function saveAuthorWeb(authorId,url){
+ const id=String(authorId||"").trim(),value=String(url||"").trim();
+ if(!id||!value)throw new Error("作者WEB URLを入力してください。");
+ const info=parseAuthor(value);
+ if(!info)throw new Error("なろうの作者ページURLを認識できません。");
+ if(String(info.id).toUpperCase()!==id.toUpperCase())throw new Error("URLの作者IDが現在の作者IDと一致しません。");
+ await writeAuthorFields(id,{authorUrl:info.url});
+}
 function bindKanaButtons(){
+  document.querySelectorAll(".authorWebSave").forEach(btn=>{
+    btn.onclick=async()=>{
+      const id=btn.dataset.authorId,input=document.querySelector('.authorWebInput[data-author-id="'+CSS.escape(id)+'"]'),status=document.getElementById("authorWebStatus_"+id);
+      btn.disabled=true;
+      try{await saveAuthorWeb(id,input?.value||"");status.textContent="✓ 作者WEBを保存しました";await render();}
+      catch(e){status.textContent="⚠️ "+e.message;}
+      finally{btn.disabled=false}
+    };
+  });
   document.querySelectorAll(".manageNameSave").forEach(btn=>{
     btn.onclick=async()=>{
       const id=btn.dataset.authorId,input=document.querySelector('.manageNameInput[data-author-id="'+CSS.escape(id)+'"]'),status=document.getElementById("manageNameStatus_"+id);
