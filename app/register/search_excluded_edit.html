@@ -39,7 +39,7 @@ function canonicalFields(w){
   general_all_no:w.episodeCount??"",
   general_firstup:w.publishedAt||"",
   general_lastup:w.lastPublishedAt||"",
-  genre:siteData.genre??"",
+  genre:Array.isArray(w.genres)?(w.genres.find(item=>item?.source==="genre")?.value??siteData.genre??""):(siteData.genre??""),
   end:siteData.end,
   noveltype:siteData.noveltype,
   __r18:siteData.isR18===true
@@ -134,12 +134,12 @@ el("save").addEventListener("click",async()=>{
     ...(original.siteData||{}),
     isR18:original.siteData?.isR18===true,
     end,noveltype,
-    ...(genreRaw?{genre:Number(genreRaw)}:{}),
     sourceUrl
    }
   };
   db=await openDB();
-  if(!isR18&&genreRaw&&Array.isArray(updated.genres)){updated.genres=updated.genres.filter(item=>item?.source!=="genre");updated.genres.push({source:"genre",value:Number(genreRaw)});}
+  if(!isR18&&genreRaw){const genres=Array.isArray(updated.genres)?updated.genres:[];updated.genres=genres.filter(item=>item?.source!=="genre");updated.genres.push({source:"genre",value:Number(genreRaw)});}
+  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete updated.siteData[key];
   delete updated.siteData.legacyFields;delete updated.siteData.genreText;delete updated.siteData.disclosure;
   await new Promise((resolve,reject)=>{
    const tx=db.transaction("works","readwrite");
