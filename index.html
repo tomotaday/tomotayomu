@@ -296,7 +296,6 @@ function itemToCanonical(item){
   updatedAt:String(item.updatedAt||""),lastPublishedAt:String(item.lastPublishedAt||""),
   status:String(item.status||""),episodeCount:item.episodeCount===""?null:(Number(item.episodeCount)||0),
   synopsis:String(item.synopsis||""),
-  reading:{position:null,isRead:null},
   bookmark:{url:String(item.bookmarkUrl||""),episodeId:""},
   siteData:{...(prior.siteData||{}),legacyFields:legacy,sourceUrl:String(item.url||""),isR18:false}
  };
