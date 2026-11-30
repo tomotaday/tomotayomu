@@ -337,11 +337,11 @@ async function buildV3CardsFromIndexedDB(){
   await loadSiteItemsFromWorksDB();
   siteItemsCache.kakuyomu=canonicalWorks.filter(w=>w.site==="kakuyomu"&&!w.deletedAt);
   const shelfRows=canonicalShelves.map(v=>({shelf_id:String(v.shelf_id||""),shelf_name:String(v.shelf_name||""),display_order:Number(v.display_order)||0}));
-  trashWorksCache=canonicalWorks.filter(v=>v.site==="narou"&&!!v.deletedAt);
+  trashWorksCache=canonicalWorks.filter(v=>["narou","kakuyomu","note"].includes(v.site)&&!!v.deletedAt);
   const works=canonicalWorks.filter(v=>v.site==="narou"&&!v.deletedAt);
   v3Shelves=shelfRows;
   let noteItems=readNoteItems();
-  if(!noteItems.length){
+  if(!canonicalWorks.some(w=>w.site==="note")){
     const unclassified=shelfRows.find(v=>String(v.shelf_name??"").replace(/\s/g,"").includes("未分類"));
     noteItems=[{...NOTE_INITIAL_ITEM,shelfId:String(unclassified?.shelf_id||"")}];
     await writeNoteItems(noteItems);
@@ -507,7 +507,7 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorName=String(item.authorName||"");
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
-    card.innerHTML='<div class="meta"><span class="noteLastUpdated">—</span> ｜ <span class="noteStatus"></span><span class="noteShelfSeparator"> ｜ </span><span class="noteShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-note" aria-label="noteマガジン">note</span></div><details class="noteSynopsisDetails"><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続き 📖 位置を確認中…</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><details class="noteIndexDetails"><summary>目次（読み込み前）</summary><div class="noteIndexList" aria-live="polite"></div></details><div class="ncode noteIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><label style="display:block;width:100%">作品状態<input class="noteStatusInput" type="text" placeholder="完結 / 連載中 / 短編" style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><label style="display:block;width:100%;margin-top:8px">あらすじ<textarea class="noteSynopsisInput" rows="5" placeholder="あらすじを入力・貼り付け" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></textarea></label><button type="button" class="saveNoteInfo">作品情報を保存</button><label class="noteBookmarkLabel" style="width:100%;margin-top:8px">しおりURL<input class="noteBookmarkInput" type="url" inputmode="url" placeholder="https://note.com/..." style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><button type="button" class="saveNoteBookmark">しおりを保存</button></div></details>';
+    card.innerHTML='<div class="meta"><span class="noteLastUpdated">—</span> ｜ <span class="noteStatus"></span><span class="noteShelfSeparator"> ｜ </span><span class="noteShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-note" aria-label="noteマガジン">note</span></div><details class="noteSynopsisDetails"><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続き 📖 位置を確認中…</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><details class="noteIndexDetails"><summary>目次（読み込み前）</summary><div class="noteIndexList" aria-live="polite"></div></details><div class="ncode noteIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteNoteBtn">ごみばこへ</button><label style="display:block;width:100%">作品状態<input class="noteStatusInput" type="text" placeholder="完結 / 連載中 / 短編" style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><label style="display:block;width:100%;margin-top:8px">あらすじ<textarea class="noteSynopsisInput" rows="5" placeholder="あらすじを入力・貼り付け" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></textarea></label><button type="button" class="saveNoteInfo">作品情報を保存</button><label class="noteBookmarkLabel" style="width:100%;margin-top:8px">しおりURL<input class="noteBookmarkInput" type="url" inputmode="url" placeholder="https://note.com/..." style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><button type="button" class="saveNoteBookmark">しおりを保存</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
     card.querySelector(".authorName").textContent=String(item.authorName||"");
     card.querySelector(".noteIdLabel").textContent="マガジンID："+String(item.workId||noteWorkId(item.id));
@@ -539,7 +539,7 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
     card.dataset.lastUpdated=String(item.updatedAt||"");
-    card.innerHTML='<div class="meta"><span class="kakuyomuLastUpdated">—</span> ｜ <span class="kakuyomuStatus"></span><span class="kakuyomuShelfSeparator"> ｜ </span><span class="kakuyomuShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-kakuyomu">カクヨム</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="kakuyomuResumeLink" rel="noopener" target="_blank">続き📖記録なし</a><a class="kakuyomuEditLink">内容を編集</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode kakuyomuIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteKakuyomuBtn">削除</button></div></details>';
+    card.innerHTML='<div class="meta"><span class="kakuyomuLastUpdated">—</span> ｜ <span class="kakuyomuStatus"></span><span class="kakuyomuShelfSeparator"> ｜ </span><span class="kakuyomuShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-kakuyomu">カクヨム</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="kakuyomuResumeLink" rel="noopener" target="_blank">続き📖記録なし</a><a class="kakuyomuEditLink">内容を編集</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode kakuyomuIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteKakuyomuBtn">ごみばこへ</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
     card.querySelector(".authorName").textContent=String(item.authorName||"");
     card.querySelector(".synopsis").textContent=String(item.synopsis||"あらすじ未登録");
@@ -1283,7 +1283,27 @@ function buildShelfFolders(){
   const trashSummary=document.createElement("summary");trashSummary.textContent="🗑️ごみばこ "+trashWorksCache.length;
   const trashBody=document.createElement("div");trashBody.className="folderCards";
   if(!trashWorksCache.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="ごみばこは空です。";trashBody.appendChild(empty)}
-  else trashWorksCache.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).forEach(w=>{const row=document.createElement("article");row.className="card trashWorkCard";const code=String(w.workId||"").toUpperCase();row.innerHTML='<div class="meta">削除日時：<span class="trashDeletedAt"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span></div><div class="ncode"></div><div class="trashWorkUrl"></div><div class="actions"><button type="button" class="trashRestoreBtn">↩️ 元に戻す</button><button type="button" class="trashPermanentDeleteBtn">完全削除</button></div>';row.querySelector("h2").textContent=String(w.title||"");row.querySelector(".authorName").textContent=String(w.authorName||"");row.querySelector(".ncode").textContent="Nコード："+code;row.querySelector(".trashDeletedAt").textContent=String(w.deletedAt||"");const urlText=String(w.url||"").trim();const urlHost=row.querySelector(".trashWorkUrl");try{const workUrl=new URL(urlText);if(workUrl.protocol==="https:"&&(workUrl.hostname==="syosetu.com"||workUrl.hostname.endsWith(".syosetu.com"))){const link=document.createElement("a");link.href=workUrl.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="🔗 "+workUrl.href;link.style.cssText="display:block;font-size:13px;overflow-wrap:anywhere;margin-top:5px";urlHost.appendChild(link)}else{urlHost.textContent="作品URL未登録"}}catch(error){urlHost.textContent="作品URL未登録"}row.dataset.ncode=code;trashBody.appendChild(row)});
+  else trashWorksCache.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).forEach(w=>{
+    const row=document.createElement("article");row.className="card trashWorkCard";
+    const site=String(w.site||""),workId=String(w.workId||""),siteLabel=site==="narou"?"なろう":site==="kakuyomu"?"カクヨム":"note";
+    row.dataset.site=site;row.dataset.workId=workId;row.dataset.recordId=String(w.id||"");
+    row.innerHTML='<div class="meta">削除日時：<span class="trashDeletedAt"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span></div><div class="ncode trashSiteId"></div><div class="trashWorkUrl"></div><div class="actions"><button type="button" class="trashRestoreBtn">↩️ 元に戻す</button><button type="button" class="trashPermanentDeleteBtn">完全削除</button></div>';
+    row.querySelector(".trashDeletedAt").textContent=String(w.deletedAt||"");
+    row.querySelector("h2").textContent=String(w.title||"");
+    row.querySelector(".authorName").textContent=String(w.authorName||"");
+    row.querySelector(".trashSiteId").textContent=(site==="narou"?"Nコード：":site==="kakuyomu"?"作品ID：":"マガジンID：")+workId+"（"+siteLabel+"）";
+    const urlText=String(w.url||"").trim(),urlHost=row.querySelector(".trashWorkUrl");
+    try{
+      const workUrl=new URL(urlText),allowed=workUrl.protocol==="https:"&&(
+        workUrl.hostname==="syosetu.com"||workUrl.hostname.endsWith(".syosetu.com")||
+        workUrl.hostname==="kakuyomu.jp"||workUrl.hostname==="www.kakuyomu.jp"||
+        workUrl.hostname==="note.com"||workUrl.hostname.endsWith(".note.com")
+      );
+      if(allowed){const link=document.createElement("a");link.href=workUrl.href;link.target="_blank";link.rel="noopener noreferrer";link.textContent="🔗 "+workUrl.href;link.style.cssText="display:block;font-size:13px;overflow-wrap:anywhere;margin-top:5px";urlHost.appendChild(link)}
+      else urlHost.textContent="作品URL未登録";
+    }catch(error){urlHost.textContent="作品URL未登録"}
+    trashBody.appendChild(row);
+  });
   trash.append(trashSummary,trashBody);
  const management=document.createElement("details");management.className="managementSettingsDetails";management.dataset.shelfKey="system:management";const ms=document.createElement("summary");ms.textContent="⚙️管理設定用";const mb=document.createElement("div");mb.className="managementSettingsBody";
  mb.innerHTML='<div class="managementGroup"><strong class="managementGroupTitle">📚 本棚・作品管理</strong><a href="app/register/work_add.html">検索除外作品・新規登録</a><a href="#" id="openSearchExcludedForEdit">検索除外作品・変更登録</a><a href="app/register/search_excluded_compare.html">取得失敗Nコード照合</a><a href="app/shelf/synopsis_repair.html">あらすじ補完（メンテナンス用）</a><a href="app/shelf/shelf_manager.html">本棚管理</a><a href="app/kakuyomu/kakuyomu_edit.html">カクヨム作品編集（管理用）</a><a href="app/author/author.html">作者整理（ふりがな・JSON出力）</a></div><div class="managementGroup"><strong class="managementGroupTitle">🧭 運用管理・診断</strong><a href="tools/diagnostic/ncode_extract.html">判定センター</a><a href="tools/diagnostic/storage_inventory.html">保存領域調査（読み取り専用）</a><span class="managementNote">旧DB整理ツールは移行完了まで保留中（旧DB保護）</span><a href="tools/export/export_ncodes.html">Nコード一覧の出力</a></div><div class="managementGroup"><strong class="managementGroupTitle">⚙️ GitHub Actions</strong><a href="https://github.com/tomotaday/tomotayomu/actions/workflows/publish-author-atom-feeds.yml" target="_blank" rel="noopener noreferrer">作者Atom更新を確認</a><a href="https://github.com/tomotaday/tomotayomu/actions/workflows/note-magazine-index.yml" target="_blank" rel="noopener noreferrer">noteマガジン取得</a><a href="https://github.com/tomotaday/tomotayomu/actions/workflows/kakuyomu-toc.yml" target="_blank" rel="noopener noreferrer">カクヨム目次取得</a></div><div class="managementGroup"><strong class="managementGroupTitle">📡 更新取込・表示設定</strong><div class="managementHelp"><strong>作者更新の表示期間（1〜7日）</strong><div><input id="atomDisplayDays" type="range" min="1" max="7" step="1" value="7" style="width:100%"><strong id="atomDisplayDaysValue">7日間</strong></div></div></div><div class="managementGroup"><strong class="managementGroupTitle">🗂️ 資料室</strong><a href="https://github.com/tomotaday/tomotayomu/blob/main/docs/development-status.md" target="_blank" rel="noopener noreferrer">資料室入口（開発状況・次の作業）</a><a href="docs/guides/narou_register_guide.html">なろう登録・更新・復旧ガイド</a><a href="docs/guides/note_magazine_guide.html">note登録・更新・復旧ガイド</a><a href="docs/guides/kakuyomu_guide.html">カクヨム登録・しおりガイド</a><a href="docs/kakuyomu-toc-registration-investigation.html">カクヨム登録処理の技術記録</a><a href="docs/guides/diagnostic_center_guide.html">判定センター運用・判定基準ガイド</a><a href="docs/guides/backup_restore_guide.html">バックアップ・復元ガイド</a><a href="docs/repository-structure.html">リポジトリ構成表</a><a href="docs/database-structure.html">DB構成表・接続一覧</a><a href="docs/guides/narou_register_guide.html#maintenance-backlog">本棚データ整理・未実装候補</a></div><div class="managementGroup"><strong class="managementGroupTitle">🎨 表示設定</strong><a href="app/settings/color_studio.html">カラー工房</a></div>';management.append(ms,mb);const openExcludedEditLink=mb.querySelector("#openSearchExcludedForEdit");openExcludedEditLink.addEventListener("click",event=>{event.preventDefault();excluded.open=true;excluded.scrollIntoView({behavior:"smooth",block:"start"});});
@@ -2049,6 +2069,52 @@ async function autoImportNoteMagazineFromShortcut(){
 }
 window.addEventListener("load",()=>{autoImportNoteMagazineFromShortcut().catch(error=>{console.error(error);const status=document.getElementById("apiStatus");if(status)status.textContent="note目次の自動登録／更新に失敗しました："+error.message})});
 
+async function moveSiteWorkToTrash(site,workId){
+  const id=String(site)+":"+String(workId),db=await openExistingWorksDB();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(id);
+      req.onsuccess=()=>{
+        const record=req.result;
+        if(!record||record.id!==id||record.site!==site||String(record.workId)!==String(workId)){tx.abort();reject(new Error("対象作品を一意に確認できません"));return}
+        if(record.deletedAt){tx.abort();reject(new Error("すでにごみばこにあります"));return}
+        record.previousShelfId=String(record.shelfId||"");record.shelfId="";record.deletedAt=new Date().toISOString();store.put(record);
+      };
+      req.onerror=()=>{tx.abort();reject(req.error||new Error("作品読込失敗"))};
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("ごみばこへの移動失敗"));tx.onabort=()=>reject(tx.error||new Error("ごみばこへの移動を中止"));
+    });
+  }finally{db.close()}
+}
+async function restoreSiteWorkFromTrash(site,workId){
+  const id=String(site)+":"+String(workId),db=await openExistingWorksDB();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(id);
+      req.onsuccess=()=>{
+        const record=req.result;
+        if(!record||record.id!==id||record.site!==site||String(record.workId)!==String(workId)||!record.deletedAt){tx.abort();reject(new Error("ごみばこ内の対象作品を確認できません"));return}
+        record.shelfId=String(record.previousShelfId||"");delete record.previousShelfId;delete record.deletedAt;store.put(record);
+      };
+      req.onerror=()=>{tx.abort();reject(req.error||new Error("作品読込失敗"))};
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("復元失敗"));tx.onabort=()=>reject(tx.error||new Error("復元を中止"));
+    });
+  }finally{db.close()}
+}
+async function permanentlyDeleteSiteWork(site,workId){
+  const id=String(site)+":"+String(workId),db=await openExistingWorksDB();
+  try{
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(id);
+      req.onsuccess=()=>{
+        const record=req.result;
+        if(!record||record.id!==id||record.site!==site||String(record.workId)!==String(workId)||!record.deletedAt){tx.abort();reject(new Error("ごみばこ内の対象作品を一意に確認できません"));return}
+        store.delete(id);
+      };
+      req.onerror=()=>{tx.abort();reject(req.error||new Error("削除対象読込失敗"))};
+      tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("完全削除失敗"));tx.onabort=()=>reject(tx.error||new Error("完全削除を中止"));
+    });
+  }finally{db.close()}
+}
 async function permanentlyDeleteNarouWork(ncode){
   const n=String(ncode||"").toUpperCase();
   if(!/^N[0-9A-Z]+$/.test(n))throw new Error("Nコード不正");
@@ -2133,17 +2199,49 @@ document.addEventListener("click",async e=>{
   const deleteNarou=e.target.closest(".deleteWorkBtn");
   if(deleteNarou){const card=deleteNarou.closest(".card"),n=String(card?.dataset?.ncode||"").toUpperCase();if(!/^N[0-9A-Z]+$/.test(n))return;if(!confirm("「"+(card.querySelector("h2")?.textContent||n)+"」をごみばこへ移動しますか？\\n作品データとしおりは保持され、更新対象から除外されます。"))return;const db=await openExistingWorksDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),st=tx.objectStore("works"),req=st.get("narou:"+n);req.onsuccess=()=>{const w=req.result;if(!w||w.site!=="narou"||String(w.workId||"").toUpperCase()!==n){tx.abort();reject(new Error("対象作品を一意に確認できません"));return}if(w.deletedAt){tx.abort();reject(new Error("すでにごみばこにあります"));return}w.previousShelfId=String(w.shelfId||"");w.shelfId="";w.deletedAt=new Date().toISOString();st.put(w)};req.onerror=()=>{tx.abort();reject(req.error||new Error("作品読込失敗"))};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("ごみばこへの移動失敗"));tx.onabort=()=>reject(tx.error||new Error("ごみばこへの移動を中止"))})}finally{db.close()}await buildV3CardsFromIndexedDB();await loadBookmarksFromWorksDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();document.getElementById("apiStatus").textContent="作品をごみばこへ移動しました。";return;}
   const permanent=e.target.closest(".trashPermanentDeleteBtn");
+  if(permanent){
+    const row=permanent.closest(".trashWorkCard"),site=String(row?.dataset?.site||""),workId=String(row?.dataset?.workId||"");
+    if(site==="kakuyomu"||site==="note"){
+      if(!workId)return;
+      if(!confirm("【完全削除】\\nこの"+(site==="kakuyomu"?"カクヨム":"note")+"作品を新worksから物理削除します。元に戻せません。続行しますか？"))return;
+      if(!confirm("最終確認："+workId+" を完全削除します。よろしいですか？"))return;
+      permanent.disabled=true;
+      try{
+        await permanentlyDeleteSiteWork(site,workId);
+        await buildV3CardsFromIndexedDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();
+        const status=document.getElementById("apiStatus");if(status)status.textContent=(site==="kakuyomu"?"カクヨム":"note")+"作品を完全削除しました。";
+      }catch(error){permanent.disabled=false;alert("完全削除に失敗しました："+error.message)}
+      return;
+    }
+  }
   if(permanent){const row=permanent.closest(".trashWorkCard"),n=String(row?.dataset?.ncode||"").toUpperCase();if(!n)return;if(!confirm("【完全削除】\\nこの作品を新worksから物理削除します。元に戻せません。個別バックアップファイルは出力しません。続行しますか？"))return;if(!confirm("最終確認： "+n+" を完全削除します。よろしいですか？"))return;permanent.disabled=true;try{const result=await permanentlyDeleteNarouWork(n);await buildV3CardsFromIndexedDB();await loadBookmarksFromWorksDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();document.getElementById("apiStatus").textContent="完全削除しました。Atom作品entry "+result.atomRemoved+"件を整理しました。"+(result.cleanupWarning?" "+result.cleanupWarning:"");}catch(error){permanent.disabled=false;alert("完全削除に失敗しました："+error.message)}return;}
   const restoreNarou=e.target.closest(".trashRestoreBtn");
+  if(restoreNarou){
+    const row=restoreNarou.closest(".trashWorkCard"),site=String(row?.dataset?.site||""),workId=String(row?.dataset?.workId||"");
+    if(site==="kakuyomu"||site==="note"){
+      if(!workId)return;
+      restoreNarou.disabled=true;
+      try{
+        await restoreSiteWorkFromTrash(site,workId);
+        await buildV3CardsFromIndexedDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();
+        const status=document.getElementById("apiStatus");if(status)status.textContent=(site==="kakuyomu"?"カクヨム":"note")+"作品を元の本棚へ復元しました。";
+      }catch(error){restoreNarou.disabled=false;alert("復元に失敗しました："+error.message)}
+      return;
+    }
+  }
   if(restoreNarou){const row=restoreNarou.closest(".trashWorkCard"),n=String(row?.dataset?.ncode||"").toUpperCase();if(!n)return;const db=await openExistingWorksDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),st=tx.objectStore("works"),req=st.get("narou:"+n);req.onsuccess=()=>{const w=req.result;if(!w||w.site!=="narou"||!w.deletedAt||String(w.workId||"").toUpperCase()!==n){tx.abort();reject(new Error("ごみばこ内の対象作品を確認できません"));return}w.shelfId=String(w.previousShelfId||"");delete w.previousShelfId;delete w.deletedAt;st.put(w)};req.onerror=()=>{tx.abort();reject(req.error||new Error("作品読込失敗"))};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("復元失敗"));tx.onabort=()=>reject(tx.error||new Error("復元を中止"))})}finally{db.close()}await buildV3CardsFromIndexedDB();await loadBookmarksFromWorksDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();document.getElementById("apiStatus").textContent="作品を元の本棚へ復元しました。";return;}
-  const deleteKakuyomu=e.target.closest(".deleteKakuyomuBtn");
-  if(deleteKakuyomu){
-    const card=deleteKakuyomu.closest(".kakuyomuWorkCard"),id=String(card?.dataset?.kakuyomuId||"");
-    if(!id)return;
-    if(!confirm("このカクヨム作品を本棚から削除しますか？"))return;
-    {const db=await openExistingWorksDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").delete("kakuyomu:"+id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("カクヨム作品削除失敗"));tx.onabort=()=>reject(tx.error||new Error("カクヨム作品削除中止"))})}finally{db.close()}siteItemsCache.kakuyomu=readKakuyomuItems().filter(w=>String(w.workId)!==id);}
-    await buildV3CardsFromIndexedDB();prepareBookmarkCards();renderGlobalBaseline();buildUpdateView();buildShelfFolders();
-    const status=document.getElementById("apiStatus");if(status)status.textContent="カクヨム作品を削除しました。";
+  const deleteSite=e.target.closest(".deleteKakuyomuBtn,.deleteNoteBtn");
+  if(deleteSite){
+    const card=deleteSite.closest(".card"),site=card?.classList.contains("kakuyomuWorkCard")?"kakuyomu":"note";
+    const workId=String(site==="kakuyomu"?card?.dataset?.kakuyomuId:card?.dataset?.noteId||"");
+    if(!workId)return;
+    if(!confirm("この"+(site==="kakuyomu"?"カクヨム":"note")+"作品をごみばこへ移動しますか？\\n作品データ・しおり・登録情報は保持され、通常の本棚表示と更新対象から除外されます。"))return;
+    deleteSite.disabled=true;
+    try{
+      await moveSiteWorkToTrash(site,workId);
+      await buildV3CardsFromIndexedDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();
+      const status=document.getElementById("apiStatus");if(status)status.textContent="作品をごみばこへ移動しました。";
+    }catch(error){deleteSite.disabled=false;alert("ごみばこへの移動に失敗しました："+error.message)}
     return;
   }
   const saveInfo=e.target.closest(".saveNoteInfo");
