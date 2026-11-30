@@ -269,8 +269,10 @@ async function loadSiteItemsFromWorksDB(){
  const db=await openExistingWorksDB();
  try{
   const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("note読込失敗"));tx.onerror=()=>reject(tx.error||new Error("note読込失敗"))});
-  siteItemsCache.note=rows.filter(w=>w.site==="note"&&!w.deletedAt).map(w=>{const {reading,...canonical}=w;return {...canonical,siteData:{}}});
-  const changed=siteItemsCache.note.filter((w,i)=>JSON.stringify(w)!==JSON.stringify(rows.filter(v=>v.site==="note"&&!v.deletedAt)[i]));
+  const noteRows=rows.filter(w=>w.site==="note");
+  const normalizedNoteRows=noteRows.map(w=>{const {reading,...canonical}=w;return {...canonical,siteData:{}}});
+  siteItemsCache.note=normalizedNoteRows.filter(w=>!w.deletedAt);
+  const changed=normalizedNoteRows.filter((w,i)=>JSON.stringify(w)!==JSON.stringify(noteRows[i]));
   if(changed.length){
    await new Promise((resolve,reject)=>{
     const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");
