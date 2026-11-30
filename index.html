@@ -1286,7 +1286,7 @@ function buildShelfFolders(){
   else trashWorksCache.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).forEach(w=>{
     const row=document.createElement("article");row.className="card trashWorkCard";
     const site=String(w.site||""),workId=String(w.workId||""),siteLabel=site==="narou"?"なろう":site==="kakuyomu"?"カクヨム":"note";
-    row.dataset.site=site;row.dataset.workId=workId;row.dataset.recordId=String(w.id||"");
+    row.dataset.site=site;row.dataset.workId=workId;row.dataset.recordId=String(w.id||"");row.dataset.ncode=site==="narou"?workId.toUpperCase():"";
     row.innerHTML='<div class="meta">削除日時：<span class="trashDeletedAt"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span></div><div class="ncode trashSiteId"></div><div class="trashWorkUrl"></div><div class="actions"><button type="button" class="trashRestoreBtn">↩️ 元に戻す</button><button type="button" class="trashPermanentDeleteBtn">完全削除</button></div>';
     row.querySelector(".trashDeletedAt").textContent=String(w.deletedAt||"");
     row.querySelector("h2").textContent=String(w.title||"");
