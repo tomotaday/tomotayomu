@@ -269,7 +269,7 @@ async function loadSiteItemsFromWorksDB(){
  const db=await openExistingWorksDB();
  try{
   const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("note読込失敗"));tx.onerror=()=>reject(tx.error||new Error("note読込失敗"))});
-  siteItemsCache.note=rows.filter(w=>w.site==="note"&&!w.deletedAt).map(w=>{const {reading,...canonical}=w;return {...canonical,siteData:{isR18:false}}});
+  siteItemsCache.note=rows.filter(w=>w.site==="note"&&!w.deletedAt).map(w=>{const {reading,...canonical}=w;return {...canonical,siteData:{}}});
   const changed=siteItemsCache.note.filter((w,i)=>JSON.stringify(w)!==JSON.stringify(rows.filter(v=>v.site==="note"&&!v.deletedAt)[i]));
   if(changed.length){
    await new Promise((resolve,reject)=>{
@@ -308,7 +308,7 @@ async function saveKakuyomuItem(updated){
  if(i<0)siteItemsCache.kakuyomu.push(updated);else siteItemsCache.kakuyomu[i]=updated;
  return updated;
 }
-const NOTE_INITIAL_ITEM={id:"note:note-magazine:m8a34f89ccce0",site:"note",workId:"note-magazine:m8a34f89ccce0",title:"ツガイのセカイ",authorName:"ちかい",authorId:"campana",url:"https://note.com/campana/m/m8a34f89ccce0",bookmark:{url:"https://note.com/campana/m/m8a34f89ccce0",episodeId:""},shelfId:"",registeredAt:"2026-10-19T00:00:00.000Z",registeredAtType:"actual",updatedAt:"",lastPublishedAt:"",status:"完結",episodeCount:null,synopsis:"",siteData:{isR18:false}};
+const NOTE_INITIAL_ITEM={id:"note:note-magazine:m8a34f89ccce0",site:"note",workId:"note-magazine:m8a34f89ccce0",title:"ツガイのセカイ",authorName:"ちかい",authorId:"campana",url:"https://note.com/campana/m/m8a34f89ccce0",bookmark:{url:"https://note.com/campana/m/m8a34f89ccce0",episodeId:""},shelfId:"",registeredAt:"2026-10-19T00:00:00.000Z",registeredAtType:"actual",updatedAt:"",lastPublishedAt:"",status:"完結",episodeCount:null,synopsis:"",siteData:{}};
 let v3Shelves=[];
 let v3ShelfText=null;
 async function buildV3CardsFromIndexedDB(){
