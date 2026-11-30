@@ -313,8 +313,8 @@ async function loadSiteItemsFromWorksDB(){
  try{
   const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("note・カクヨム読込失敗"));tx.onerror=()=>reject(tx.error||new Error("note・カクヨム読込失敗"))});
   siteItemsCache.note=rows.filter(w=>w.site==="note").map(itemFromCanonical);
-  siteItemsCache.kakuyomu=rows.filter(w=>w.site==="kakuyomu").map(itemFromCanonical);
-  const repaired=[...siteItemsCache.note.map(x=>itemToCanonical(x,"note")),...siteItemsCache.kakuyomu.map(x=>itemToCanonical(x,"kakuyomu"))];
+  
+  const repaired=siteItemsCache.note.map(x=>itemToCanonical(x,"note"));
   if(repaired.length){await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");repaired.forEach(w=>st.put(w));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("note・カクヨム項目補完失敗"));tx.onabort=()=>reject(tx.error||new Error("note・カクヨム項目補完中止"))})}
  }finally{db.close()}
 }
@@ -339,8 +339,16 @@ function persistSiteItems(site,items){
  return task;
 }
 function readKakuyomuItems(){return Array.isArray(siteItemsCache.kakuyomu)?siteItemsCache.kakuyomu:[]}
-function writeKakuyomuItems(items){return persistSiteItems("kakuyomu",items)}
-function saveKakuyomuItem(updated){const items=readKakuyomuItems(),i=items.findIndex(x=>String(x.id)===String(updated.id));if(i<0)items.push(updated);else items[i]={...items[i],...updated};return writeKakuyomuItems(items)}
+async function saveKakuyomuItem(updated){
+ const key="kakuyomu:"+String(updated.workId||"");
+ if(updated.id!==key||updated.site!=="kakuyomu")throw new Error("カクヨム新works IDが不正です");
+ const db=await openExistingWorksDB();
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(updated);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("カクヨム作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("カクヨム作品保存中止"))})}
+ finally{db.close()}
+ const i=siteItemsCache.kakuyomu.findIndex(v=>v.id===key);
+ if(i<0)siteItemsCache.kakuyomu.push(updated);else siteItemsCache.kakuyomu[i]=updated;
+ return updated;
+}
 const NOTE_INITIAL_ITEM={id:"note-magazine:m8a34f89ccce0",title:"ツガイのセカイ",author:"ちかい",authorId:"campana",url:"https://note.com/campana/m/m8a34f89ccce0",bookmarkUrl:"https://note.com/campana/m/m8a34f89ccce0",shelfId:"",createdAt:"2026-10-19"};
 function readNoteItems(){return Array.isArray(siteItemsCache.note)?siteItemsCache.note:[]}
 function writeNoteItems(items){return persistSiteItems("note",items)}
@@ -371,6 +379,7 @@ async function buildV3CardsFromIndexedDB(){
   }finally{worksDB.close()}
   // 作品数は固定しない。新DBの読込成功とDB構造の検証を安全条件とする。
   await loadSiteItemsFromWorksDB();
+  siteItemsCache.kakuyomu=canonicalWorks.filter(w=>w.site==="kakuyomu"&&!w.deletedAt);
   const shelfRows=canonicalShelves.map(v=>({shelf_id:String(v.shelf_id||""),shelf_name:String(v.shelf_name||""),display_order:Number(v.display_order)||0}));
   trashWorksCache=canonicalWorks.filter(v=>v.site==="narou"&&!!v.deletedAt);
   const works=canonicalWorks.filter(v=>v.site==="narou"&&!v.deletedAt);
@@ -392,9 +401,9 @@ async function buildV3CardsFromIndexedDB(){
       const receivedUrl=new URL(receivedKakuyomuUrl);
       const episodeMatch=receivedUrl.pathname.match(/^\/works\/(\d+)\/episodes\/(\d+)(?:\/)?$/);
       if((receivedUrl.hostname==="kakuyomu.jp"||receivedUrl.hostname==="www.kakuyomu.jp")&&episodeMatch){
-        const target=kakuyomuItems.find(x=>String(x.id)===episodeMatch[1]);
+        const target=kakuyomuItems.find(x=>String(x.workId)===episodeMatch[1]);
         if(target){
-          await saveKakuyomuItem({...target,bookmarkEpisodeId:episodeMatch[2],bookmarkEpisodeUrl:receivedUrl.href});
+          await saveKakuyomuItem({...target,bookmark:{...(target.bookmark||{}),url:receivedUrl.href,episodeId:episodeMatch[2]}});
           kakuyomuItems=readKakuyomuItems();
           kakuyomuBookmarkSaved=true;
           const receiveBox=document.getElementById("noteReceiveStatus");
@@ -414,9 +423,9 @@ async function buildV3CardsFromIndexedDB(){
     }
   }
   if(!receivedKakuyomuUrl&&/^\\d+$/.test(receivedKakuyomuId)&&/^\\d+$/.test(receivedEpisodeId)){
-    const target=kakuyomuItems.find(x=>String(x.id)===receivedKakuyomuId);
+    const target=kakuyomuItems.find(x=>String(x.workId)===receivedKakuyomuId);
     if(target){
-      await saveKakuyomuItem({...target,bookmarkEpisodeId:receivedEpisodeId,bookmarkEpisodeUrl:"https://kakuyomu.jp/works/"+receivedKakuyomuId+"/episodes/"+receivedEpisodeId});
+      await saveKakuyomuItem({...target,bookmark:{...(target.bookmark||{}),url:"https://kakuyomu.jp/works/"+receivedKakuyomuId+"/episodes/"+receivedEpisodeId,episodeId:receivedEpisodeId}});
       kakuyomuItems=readKakuyomuItems();
       kakuyomuBookmarkSaved=true;
       const receiveBox=document.getElementById("noteReceiveStatus");
@@ -539,12 +548,12 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.noteId=String(item.id||"");
     card.dataset.shelfId=String(item.shelfId||"");
     card.dataset.shelf=String(sm.get(String(item.shelfId||""))?.shelf_name||"");
-    card.dataset.authorName=String(item.author||"");
+    card.dataset.authorName=String(item.authorName||"");
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
     card.innerHTML='<div class="meta"><span class="noteLastUpdated">—</span> ｜ <span class="noteStatus"></span><span class="noteShelfSeparator"> ｜ </span><span class="noteShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-note" aria-label="noteマガジン">note</span></div><details class="noteSynopsisDetails"><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続き 📖 位置を確認中…</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><details class="noteIndexDetails"><summary>目次（読み込み前）</summary><div class="noteIndexList" aria-live="polite"></div></details><div class="ncode noteIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><label style="display:block;width:100%">作品状態<input class="noteStatusInput" type="text" placeholder="完結 / 連載中 / 短編" style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><label style="display:block;width:100%;margin-top:8px">あらすじ<textarea class="noteSynopsisInput" rows="5" placeholder="あらすじを入力・貼り付け" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></textarea></label><button type="button" class="saveNoteInfo">作品情報を保存</button><label class="noteBookmarkLabel" style="width:100%;margin-top:8px">しおりURL<input class="noteBookmarkInput" type="url" inputmode="url" placeholder="https://note.com/..." style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><button type="button" class="saveNoteBookmark">しおりを保存</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
-    card.querySelector(".authorName").textContent=String(item.author||"");
+    card.querySelector(".authorName").textContent=String(item.authorName||"");
     card.querySelector(".noteIdLabel").textContent="マガジンID："+String(item.id||"");
     card.querySelector(".noteStatus").textContent=formatSiteStatus(item.status,"note");
     card.querySelector(".noteStatusInput").value=String(item.status||"");
@@ -567,7 +576,7 @@ async function buildV3CardsFromIndexedDB(){
   for(const item of kakuyomuItems){
     const card=document.createElement("article");
     card.className="card kakuyomuWorkCard";
-    card.dataset.kakuyomuId=String(item.id||"");
+    card.dataset.kakuyomuId=String(item.workId||"");
     card.dataset.shelfId=String(item.shelfId||"");
     card.dataset.shelf=String(sm.get(String(item.shelfId||""))?.shelf_name||"");
     card.dataset.authorName=String(item.author||"");
@@ -579,25 +588,25 @@ async function buildV3CardsFromIndexedDB(){
     card.querySelector(".authorName").textContent=String(item.author||"");
     card.querySelector(".synopsis").textContent=String(item.synopsis||"あらすじ未登録");
     card.querySelector(".kakuyomuStatus").textContent=formatSiteStatus(item.status,"kakuyomu");
-    card.querySelector(".kakuyomuIdLabel").textContent="作品ID："+String(item.id||"");
+    card.querySelector(".kakuyomuIdLabel").textContent="作品ID："+String(item.workId||"");
     card.querySelector(".kakuyomuLastUpdated").textContent=formatCardDate(item.updatedAt);
     const kakuyomuShelfLabel=String(sm.get(String(item.shelfId||""))?.shelf_name||"").trim();
     card.querySelector(".kakuyomuShelfMark").textContent=kakuyomuShelfLabel;
     card.querySelector(".kakuyomuShelfSeparator").hidden=!kakuyomuShelfLabel;
     card.querySelector(".kakuyomuShelfMark").hidden=!kakuyomuShelfLabel;
     card.querySelector(".workLink").href=String(item.url||"https://kakuyomu.jp/");
-    const total=Math.max(0,Number(item.episodeCount)||0),bookmark=Math.max(0,Math.min(total||Number.MAX_SAFE_INTEGER,Number(item.bookmarkEpisode)||0));
+    const total=Math.max(0,Number(item.episodeCount)||0);
     const resume=card.querySelector(".kakuyomuResumeLink");
-    const episodeUrl=String(item.bookmarkEpisodeUrl||"").trim();
-    const episodeId=String(item.bookmarkEpisodeId||"").trim();
+    const episodeUrl=String(item.bookmark?.url||"").trim();
+    const episodeId=String(item.bookmark?.episodeId||"").trim();
     if(resume){
       resume.href=episodeUrl||"https://kakuyomu.jp/works/"+encodeURIComponent(String(item.id||""));
       resume.textContent=episodeId?"続き 📖 話数を確認中… / "+(total?total.toLocaleString("ja-JP"):"—")+"話":"続き 📖 記録なし / "+(total?total.toLocaleString("ja-JP"):"—")+"話";
       resume.style.opacity=episodeId?"1":".75";
     }
-    card.querySelector(".kakuyomuEditLink").href="app/kakuyomu/kakuyomu_edit.html?id="+encodeURIComponent(String(item.id||""));
+    card.querySelector(".kakuyomuEditLink").href="app/kakuyomu/kakuyomu_edit.html?id="+encodeURIComponent(String(item.workId||""));
     if(episodeId){
-      loadKakuyomuToc(String(item.id||"")).then(toc=>{
+      loadKakuyomuToc(String(item.workId||"")).then(toc=>{
         const found=toc?.episodes?.find(ep=>String(ep.episode_id)===episodeId);
         if(found&&resume){
           resume.textContent="続き 📖 "+Number(found.number).toLocaleString("ja-JP")+"/"+(total?total.toLocaleString("ja-JP"):"—")+"話";
@@ -1936,7 +1945,7 @@ function showShelfMoveDialog(card){
         if(!item)throw new Error("note作品データが見つかりません");
         await saveNoteItem({...item,shelfId:newId});
       }else if(kakuyomuId){
-        const item=readKakuyomuItems().find(x=>String(x.id)===kakuyomuId);
+        const item=readKakuyomuItems().find(x=>String(x.workId)===kakuyomuId);
         if(!item)throw new Error("カクヨム作品データが見つかりません");
         await saveKakuyomuItem({...item,shelfId:newId});
       }else{
@@ -2175,7 +2184,7 @@ document.addEventListener("click",async e=>{
     const card=deleteKakuyomu.closest(".kakuyomuWorkCard"),id=String(card?.dataset?.kakuyomuId||"");
     if(!id)return;
     if(!confirm("このカクヨム作品を本棚から削除しますか？"))return;
-    await writeKakuyomuItems(readKakuyomuItems().filter(x=>String(x.id)!==id));
+    {const db=await openExistingWorksDB();try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").delete("kakuyomu:"+id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("カクヨム作品削除失敗"));tx.onabort=()=>reject(tx.error||new Error("カクヨム作品削除中止"))})}finally{db.close()}siteItemsCache.kakuyomu=readKakuyomuItems().filter(w=>String(w.workId)!==id);}
     await buildV3CardsFromIndexedDB();prepareBookmarkCards();renderGlobalBaseline();buildUpdateView();buildShelfFolders();
     const status=document.getElementById("apiStatus");if(status)status.textContent="カクヨム作品を削除しました。";
     return;
