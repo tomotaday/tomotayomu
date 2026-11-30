@@ -260,76 +260,34 @@ function renderGlobalBaseline(){
 function getUpdateCandidates(){ return loadJSON(UPDATE_CANDIDATES_KEY,{}); }
 function saveUpdateCandidates(value){ saveJSON(UPDATE_CANDIDATES_KEY,value); }
 let siteItemsCache={note:null};
-function itemFromCanonical(w){
- const legacy=w.siteData?.legacyFields||{},bookmark=w.bookmark||{};
- const rawId=String(w.workId||w.id||"");
- const merged={...legacy};
- return {
-  ...merged,
-  id:rawId,
-  registeredAt:w.registeredAt||"",
-  registeredAtType:w.registeredAtType||"",
-  title:w.title||merged.title||"",
-  author:w.authorName||merged.author||merged.authorName||"",
-  authorId:w.authorId||merged.authorId||"",
-  shelfId:String(w.shelfId??merged.shelfId??""),
-  url:w.url||merged.url||"",
-  updatedAt:w.updatedAt||merged.updatedAt||"",
-  lastPublishedAt:w.lastPublishedAt||merged.lastPublishedAt||"",
-  status:w.status||merged.status||(rawId==="m8a34f89ccce0"?"完結":rawId==="m01cdae273ca2"?"連載中":""),
-  episodeCount:w.episodeCount??merged.episodeCount??"",
-  synopsis:w.synopsis||merged.synopsis||"",
-  bookmarkUrl:bookmark.url||merged.bookmarkUrl||""
- };
-}
-function itemToCanonical(item){
- const id=String(item.id||"");
- const canonicalId=id.startsWith("note:")?id:"note:"+id;
- const prior=siteItemsCache.note?.find(x=>String(x.id)===id)||{};
- const legacy={...prior,...item};
- return {
-  id:canonicalId,site:"note",workId:id,
-  registeredAt:String(item.registeredAt||""),registeredAtType:String(item.registeredAtType||""),
-  title:String(item.title||""),
-  authorName:String(item.author||item.authorName||""),authorId:String(item.authorId||""),
-  shelfId:String(item.shelfId||""),url:String(item.url||""),
-  updatedAt:String(item.updatedAt||""),lastPublishedAt:String(item.lastPublishedAt||""),
-  status:String(item.status||""),episodeCount:item.episodeCount===""?null:(Number(item.episodeCount)||0),
-  synopsis:String(item.synopsis||""),
-  bookmark:{url:String(item.bookmarkUrl||""),episodeId:""},
-  siteData:{...(prior.siteData||{}),legacyFields:legacy,sourceUrl:String(item.url||""),isR18:false}
- };
-}
+function noteWorkId(value){const raw=String(value||"");return raw.startsWith("note:")?raw.slice(5):raw;}
+function readNoteItems(){return Array.isArray(siteItemsCache.note)?siteItemsCache.note:[]}
+function writeNoteItems(items){return persistNoteItems(items)}
 let siteItemsWriteQueue=Promise.resolve();
 async function loadSiteItemsFromWorksDB(){
  await siteItemsWriteQueue;
  const db=await openExistingWorksDB();
  try{
   const rows=await new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("note読込失敗"));tx.onerror=()=>reject(tx.error||new Error("note読込失敗"))});
-  siteItemsCache.note=rows.filter(w=>w.site==="note").map(itemFromCanonical);
-  const repaired=siteItemsCache.note.map(itemToCanonical);
-  if(repaired.length){await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");repaired.forEach(w=>st.put(w));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("note項目補完失敗"));tx.onabort=()=>reject(tx.error||new Error("note項目補完中止"))})}
+  siteItemsCache.note=rows.filter(w=>w.site==="note"&&!w.deletedAt);
  }finally{db.close()}
 }
 function persistNoteItems(items){
  siteItemsCache.note=items;
  const task=siteItemsWriteQueue.then(async()=>{
   const db=await openExistingWorksDB();
-  try{
-   await new Promise((resolve,reject)=>{
-    const tx=db.transaction("works","readwrite"),st=tx.objectStore("works"),get=st.getAll();
-    get.onsuccess=()=>{
-     const keep=new Set(items.map(item=>{const id=String(item.id);return id.startsWith("note:")?id:"note:"+id}));
-     (get.result||[]).filter(w=>w.site==="note"&&!keep.has(w.id)).forEach(w=>st.delete(w.id));
-     items.forEach(item=>st.put(itemToCanonical(item)));
-    };
-    get.onerror=()=>{try{tx.abort()}catch(e){};reject(get.error||new Error("note作品の確認失敗"))};
-    tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("note作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("note作品保存中止"));
-   });
-  }finally{db.close()}
+  try{await new Promise((resolve,reject)=>{
+   const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");
+   items.forEach(item=>{if(!item||item.site!=="note"||!String(item.id||"").startsWith("note:"))throw new Error("新works形式のnote作品データではありません");st.put(item)});
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("note作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("note作品保存中止"));
+  })}finally{db.close()}
  });
- siteItemsWriteQueue=task;
- return task;
+ siteItemsWriteQueue=task;return task;
+}
+function saveNoteItem(updated){
+ const items=readNoteItems(),i=items.findIndex(x=>x.id===updated.id);
+ if(i<0)items.push(updated);else items[i]={...items[i],...updated};
+ return writeNoteItems(items);
 }
 function readKakuyomuItems(){return Array.isArray(siteItemsCache.kakuyomu)?siteItemsCache.kakuyomu:[]}
 async function saveKakuyomuItem(updated){
@@ -342,10 +300,7 @@ async function saveKakuyomuItem(updated){
  if(i<0)siteItemsCache.kakuyomu.push(updated);else siteItemsCache.kakuyomu[i]=updated;
  return updated;
 }
-const NOTE_INITIAL_ITEM={id:"note-magazine:m8a34f89ccce0",title:"ツガイのセカイ",author:"ちかい",authorId:"campana",url:"https://note.com/campana/m/m8a34f89ccce0",bookmarkUrl:"https://note.com/campana/m/m8a34f89ccce0",shelfId:"",createdAt:"2026-10-19"};
-function readNoteItems(){return Array.isArray(siteItemsCache.note)?siteItemsCache.note:[]}
-function writeNoteItems(items){return persistNoteItems(items)}
-function saveNoteItem(updated){const items=readNoteItems(),i=items.findIndex(x=>x.id===updated.id);if(i<0)items.push(updated);else items[i]={...items[i],...updated};return writeNoteItems(items)}
+const NOTE_INITIAL_ITEM={id:"note:note-magazine:m8a34f89ccce0",site:"note",workId:"note-magazine:m8a34f89ccce0",title:"ツガイのセカイ",authorName:"campana",authorId:"campana",url:"https://note.com/campana/m/m8a34f89ccce0",bookmark:{url:"https://note.com/campana/m/m8a34f89ccce0",episodeId:""},shelfId:"",registeredAt:"2026-10-19T00:00:00.000Z",registeredAtType:"actual",updatedAt:"",lastPublishedAt:"",status:"完結",episodeCount:null,synopsis:"",siteData:{isR18:false}};
 let v3Shelves=[];
 let v3ShelfText=null;
 async function buildV3CardsFromIndexedDB(){
@@ -459,7 +414,7 @@ async function buildV3CardsFromIndexedDB(){
       }
 
       if(matchedItems.length===1){
-        await saveNoteItem({...matchedItems[0],bookmarkUrl:received.href});
+        await saveNoteItem({...matchedItems[0],bookmark:{...(matchedItems[0].bookmark||{}),url:received.href}});
         noteItems=readNoteItems();
         localStorage.removeItem("tomotaYomu_pending_note_bookmark_v1");
         if(receiveBox){receiveBox.hidden=false;receiveBox.textContent="🔖 しおりを本棚に取り込みました。作品カードの「続きから」から開けます。"}
@@ -538,16 +493,16 @@ async function buildV3CardsFromIndexedDB(){
   for(const item of noteItems){
     const card=document.createElement("article");
     card.className="card noteWorkCard";
-    card.dataset.noteId=String(item.id||"");
+    card.dataset.noteId=String(item.workId||noteWorkId(item.id));
     card.dataset.shelfId=String(item.shelfId||"");
     card.dataset.shelf=String(sm.get(String(item.shelfId||""))?.shelf_name||"");
-    card.dataset.authorName=String(item.author||"");
+    card.dataset.authorName=String(item.authorName||"");
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
     card.innerHTML='<div class="meta"><span class="noteLastUpdated">—</span> ｜ <span class="noteStatus"></span><span class="noteShelfSeparator"> ｜ </span><span class="noteShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-note" aria-label="noteマガジン">note</span></div><details class="noteSynopsisDetails"><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続き 📖 位置を確認中…</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><details class="noteIndexDetails"><summary>目次（読み込み前）</summary><div class="noteIndexList" aria-live="polite"></div></details><div class="ncode noteIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><label style="display:block;width:100%">作品状態<input class="noteStatusInput" type="text" placeholder="完結 / 連載中 / 短編" style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><label style="display:block;width:100%;margin-top:8px">あらすじ<textarea class="noteSynopsisInput" rows="5" placeholder="あらすじを入力・貼り付け" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></textarea></label><button type="button" class="saveNoteInfo">作品情報を保存</button><label class="noteBookmarkLabel" style="width:100%;margin-top:8px">しおりURL<input class="noteBookmarkInput" type="url" inputmode="url" placeholder="https://note.com/..." style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><button type="button" class="saveNoteBookmark">しおりを保存</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
-    card.querySelector(".authorName").textContent=String(item.author||"");
-    card.querySelector(".noteIdLabel").textContent="マガジンID："+String(item.id||"");
+    card.querySelector(".authorName").textContent=String(item.authorName||"");
+    card.querySelector(".noteIdLabel").textContent="マガジンID："+String(item.workId||noteWorkId(item.id));
     card.querySelector(".noteStatus").textContent=formatSiteStatus(item.status,"note");
     card.querySelector(".noteStatusInput").value=String(item.status||"");
     card.querySelector(".synopsis").textContent=String(item.synopsis||"あらすじ未登録");
@@ -560,8 +515,8 @@ async function buildV3CardsFromIndexedDB(){
     card.querySelector(".noteShelfSeparator").hidden=!noteShelfLabel;
     card.querySelector(".noteShelfMark").hidden=!noteShelfLabel;
     card.querySelector(".workLink").href=String(item.url||"https://note.com/");
-    card.querySelector(".resumeLink").href=String(item.bookmarkUrl||item.url||"https://note.com/");
-    card.querySelector(".noteBookmarkInput").value=String(item.bookmarkUrl||item.url||"");
+    card.querySelector(".resumeLink").href=String(item.bookmark?.url||item.url||"https://note.com/");
+    card.querySelector(".noteBookmarkInput").value=String(item.bookmark?.url||item.url||"");
     cardFragment.appendChild(card);
     made++;
   }
@@ -677,11 +632,11 @@ async function refreshNotePublishedDates(){
           const d=new Date(publishedAt);
           card.dataset.lastUpdated=Number.isNaN(d.getTime())?"":new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(d).replace("T"," ");
         }
-        const bookmarkKey=noteArticleKey(current.bookmarkUrl);
+        const bookmarkKey=noteArticleKey(current.bookmark?.url);
         const bookmarkIndex=bookmarkKey?indexItems.findIndex(entry=>String(entry.key||"")===bookmarkKey):-1;
         const resume=card.querySelector(".resumeLink");
         if(resume){
-          resume.href=String(current.bookmarkUrl||current.url||"https://note.com/");
+          resume.href=String(current.bookmark?.url||current.url||"https://note.com/");
           resume.textContent=bookmarkIndex>=0?"続き 📖 "+(bookmarkIndex+1)+"/"+indexItems.length+"話":"続き 📖 しおり未設定";
         }
         const workLink=card.querySelector(".workLink");
@@ -704,7 +659,7 @@ document.addEventListener("toggle",async event=>{
   summary.textContent="目次を読み込み中…";
   try{
     const items=await loadNoteIndex(magazineKey);
-    const bookmark=noteArticleKey(item?.bookmarkUrl);
+    const bookmark=noteArticleKey(item?.bookmark?.url);
     const lastPublishedAt=String(items.length?items[items.length-1].publish_at||"": "");
     if(item&&lastPublishedAt&&item.lastPublishedAt!==lastPublishedAt){
       await saveNoteItem({...item,lastPublishedAt});
@@ -1935,7 +1890,7 @@ function showShelfMoveDialog(card){
     if(newId===currentId){panel.remove();return;}
     try{
       if(noteId){
-        const item=readNoteItems().find(x=>x.id===noteId);
+        const item=readNoteItems().find(x=>x.workId===noteId);
         if(!item)throw new Error("note作品データが見つかりません");
         await saveNoteItem({...item,shelfId:newId});
       }else if(kakuyomuId){
@@ -2037,7 +1992,7 @@ async function autoImportNoteMagazineFromShortcut(){
   const remaining=params.toString();
   history.replaceState(null,"",location.pathname+(remaining?"?"+remaining:"")+location.hash);
   const status=document.getElementById("apiStatus");
-  const id="note-magazine:"+magazineKey;
+  const workId="note-magazine:"+magazineKey;
   if(status)status.textContent="note目次を受信しました。GitHubへの保存と公開を待っています…";
   let data=null,lastError="";
   // Actionsの実行とGitHub Pagesへの反映には時間差があるため、最大3分間確認する
@@ -2062,17 +2017,17 @@ async function autoImportNoteMagazineFromShortcut(){
     const shelves=v3Shelves||[];
     const unclassified=shelves.find(v=>String(v.shelf_name||"").replace(/\s/g,"").includes("未分類"));
     if(!unclassified)throw new Error("登録先の「未分類」棚が見つかりません");
-    const current=readNoteItems().find(item=>String(item.id)===id);
+    const current=readNoteItems().find(item=>String(item.workId)===workId);
     const item={
       ...(current||{}),
-      id,
+      id:"note:"+workId,site:"note",workId,
       title:String(data.magazine||current?.title||magazineKey),
-      author:String(data.authorId||authorId),
+      authorName:String(data.authorId||authorId),
       authorId,
       url:"https://note.com/"+authorId+"/m/"+magazineKey,
-      bookmarkUrl:current?.bookmarkUrl||"https://note.com/"+authorId+"/m/"+magazineKey,
+      bookmark:{...(current?.bookmark||{}),url:current?.bookmark?.url||"https://note.com/"+authorId+"/m/"+magazineKey,episodeId:""},
       shelfId:String(current?.shelfId||unclassified.shelf_id||""),
-      createdAt:current?.createdAt||new Date().toISOString().slice(0,10),
+      registeredAt:current?.registeredAt||new Date().toISOString(),registeredAtType:current?.registeredAtType||"actual",
       lastPublishedAt:String(data.items[data.items.length-1]?.publish_at||current?.lastPublishedAt||"")
     };
     await saveNoteItem(item);
@@ -2187,7 +2142,7 @@ document.addEventListener("click",async e=>{
   if(saveInfo){
     const card=e.target.closest(".noteWorkCard"),noteId=String(card?.dataset?.noteId||"");
     if(!card||!noteId)return;
-    const item=readNoteItems().find(x=>x.id===noteId);
+    const item=readNoteItems().find(x=>x.workId===noteId);
     if(!item){alert("note作品データが見つかりません");return}
     await saveNoteItem({...item,status:String(card.querySelector(".noteStatusInput")?.value||"").trim(),synopsis:String(card.querySelector(".noteSynopsisInput")?.value||"").trim()});
     await buildV3CardsFromIndexedDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();
@@ -2202,9 +2157,9 @@ document.addEventListener("click",async e=>{
     try{
       const url=new URL(value);
       if(url.protocol!=="https:"||(url.hostname!=="note.com"&&!url.hostname.endsWith(".note.com")))throw new Error("noteのURLを入力してください");
-      const item=readNoteItems().find(x=>x.id===noteId);
+      const item=readNoteItems().find(x=>x.workId===noteId);
       if(!item)throw new Error("note作品データが見つかりません");
-      await saveNoteItem({...item,bookmarkUrl:url.href});
+      await saveNoteItem({...item,bookmark:{...(item.bookmark||{}),url:url.href}});
       document.getElementById("apiStatus").textContent="しおりURLを保存しました。";
       await buildV3CardsFromIndexedDB();prepareBookmarkCards();buildUpdateView();buildShelfFolders();
     }catch(err){alert("しおりを保存できません："+err.message)}
