@@ -637,7 +637,8 @@ function loadKakuyomuToc(workId){
   if(!KAKUYOMU_TOC_CACHE.has(id)){
     const p=fetch("./data/kakuyomu-toc/"+encodeURIComponent(id)+".json?ts="+Date.now(),{cache:"no-store"})
       .then(res=>{if(!res.ok)throw new Error("目次未登録 HTTP "+res.status);return res.json()})
-      .then(data=>{if(String(data.work_id)!==id||!Array.isArray(data.episodes))throw new Error("目次データ形式不正");return data});
+      .then(data=>{if(String(data.work_id)!==id||!Array.isArray(data.episodes))throw new Error("目次データ形式不正");return data})
+      .catch(error=>{KAKUYOMU_TOC_CACHE.delete(id);throw error});
     KAKUYOMU_TOC_CACHE.set(id,p);
   }
   return KAKUYOMU_TOC_CACHE.get(id);
