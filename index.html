@@ -292,7 +292,12 @@ function persistNoteItems(items){
  });
  siteItemsWriteQueue=task;return task;
 }
-function saveNoteItem(updated){
+async function saveNoteItem(updated){
+ const id="note:"+String(updated.workId||"");
+ if(updated.id!==id||updated.site!=="note")throw new Error("note新works IDが不正です");
+ const db=await openExistingWorksDB();let existing;
+ try{existing=await new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").get(id);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error("note作品の事前確認に失敗しました"))})}finally{db.close()}
+ if(existing?.deletedAt)throw new Error("ごみばこ内のnote作品です。復元してから更新してください");
  const items=readNoteItems(),i=items.findIndex(x=>x.id===updated.id);
  if(i<0)items.push(updated);else items[i]={...items[i],...updated};
  return writeNoteItems(items);
@@ -302,7 +307,7 @@ async function saveKakuyomuItem(updated){
  const key="kakuyomu:"+String(updated.workId||"");
  if(updated.id!==key||updated.site!=="kakuyomu")throw new Error("カクヨム新works IDが不正です");
  const db=await openExistingWorksDB();
- try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(updated);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("カクヨム作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("カクヨム作品保存中止"))})}
+ try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),get=store.get(key);get.onsuccess=()=>{if(get.result?.deletedAt){tx.abort();reject(new Error("ごみばこ内のカクヨム作品です。復元してから更新してください"));return}store.put(updated)};get.onerror=()=>{tx.abort();reject(get.error||new Error("カクヨム作品の事前確認に失敗しました"))};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("カクヨム作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("カクヨム作品保存中止"))})}
  finally{db.close()}
  const i=siteItemsCache.kakuyomu.findIndex(v=>v.id===key);
  if(i<0)siteItemsCache.kakuyomu.push(updated);else siteItemsCache.kakuyomu[i]=updated;
