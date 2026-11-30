@@ -60,7 +60,10 @@ async function init(){
 $("save").addEventListener("click",async()=>{
  if(!item)return;const btn=$("save");btn.disabled=true;let db;
  try{
-  const siteData={tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),characterCount:num($("characters").value)};
+  const siteData={...(item.siteData||{}),tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),characterCount:num($("characters").value)};
+  delete siteData.legacyFields;
+  delete siteData.synopsis;
+  delete siteData.kakuyomuToc;
   const updated={...item,title:$("title").value.trim(),authorName:$("author").value.trim(),authorId:$("handle").value.trim(),status:$("workStatus").value.trim(),episodeCount:num($("episodes").value),updatedAt:$("updated").value.trim(),synopsis:$("synopsis").value.trim(),siteData};
   if(!updated.title||!updated.authorName)throw new Error("作品タイトルと作者名は必須です");
   db=await openDB();
