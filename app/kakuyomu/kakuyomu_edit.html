@@ -65,6 +65,7 @@ $("save").addEventListener("click",async()=>{
   delete siteData.synopsis;
   delete siteData.kakuyomuToc;
   const updated={...item,title:$("title").value.trim(),authorName:$("author").value.trim(),authorId:$("handle").value.trim(),status:$("workStatus").value.trim(),episodeCount:num($("episodes").value),updatedAt:$("updated").value.trim(),synopsis:$("synopsis").value.trim(),siteData};
+  delete updated.reading;
   if(!updated.title||!updated.authorName)throw new Error("作品タイトルと作者名は必須です");
   db=await openDB();
   await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(updated);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
