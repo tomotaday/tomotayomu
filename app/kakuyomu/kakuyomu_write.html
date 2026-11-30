@@ -168,7 +168,7 @@ $("saveButton").addEventListener("click",async()=>{
   if(exists)throw new Error("この作品は既に新DBに登録されています。既存データは変更していません。");
   const title=$("title").value.trim(),author=$("author").value.trim();
   if(!title||!author)throw new Error("作品タイトルと作者名は必須です。");
-  const tags=$("tags").value.split(/[\\n,、]+/).map(x=>x.trim()).filter(Boolean);
+  const tags=$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean);
   const now=new Date().toISOString();
   const item={
    id,site:"kakuyomu",workId:draft.workId,title,authorName:author,authorId:$("authorHandle").value.trim(),
