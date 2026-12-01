@@ -67,7 +67,7 @@ function isR18Url(raw){
 }
 function classifyWorkType(data,rawUrl=""){
  const url=String(rawUrl||"").toLowerCase(),site=String(data?.site||"").toLowerCase(),authorType=String(data?.author_type||data?.authorType||"").toLowerCase(),status=String(data?.status||"");
- if(url.includes("novel18.syosetu.com")||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/r18/i.test(authorType)||/^\\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="")return "r18";
+ if(url.includes("novel18.syosetu.com")||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/r18/i.test(authorType)||/^\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="")return "r18";
  if(url.includes("ncode.syosetu.com")||/(?:全年齢|normal)/i.test(site)||/normal/i.test(authorType))return "normal";
  return "";
 }
