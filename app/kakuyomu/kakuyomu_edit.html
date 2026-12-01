@@ -48,6 +48,7 @@ async function init(){
   db=await openDB();
   item=await new Promise((resolve,reject)=>{const req=db.transaction("works","readonly").objectStore("works").get(canonicalId);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
   if(!item||item.site!=="kakuyomu"||String(item.workId)!==workId)throw new Error("新worksに対象のカクヨム作品が見つかりません");
+  if(item.deletedAt)throw new Error("ごみばこ内の作品は編集できません。先に本棚へ復元してください");
   $("title").value=item.title||"";$("author").value=item.authorName||"";$("handle").value=item.authorId||"";
   $("synopsis").value=item.synopsis||"";
   $("tags").value=(Array.isArray(item.siteData?.tags)?item.siteData.tags:[]).join("\n");
@@ -68,7 +69,7 @@ $("save").addEventListener("click",async()=>{
   delete updated.reading;
   if(!updated.title||!updated.authorName)throw new Error("作品タイトルと作者名は必須です");
   db=await openDB();
-  await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(updated);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
+  await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(canonicalId);req.onsuccess=()=>{const current=req.result;if(!current||current.site!=="kakuyomu"||String(current.workId)!==workId){tx.abort();reject(new Error("保存対象の作品を確認できません"));return}if(current.deletedAt){tx.abort();reject(new Error("ごみばこ内の作品は編集できません。先に本棚へ復元してください"));return}store.put(updated)};req.onerror=()=>{tx.abort();reject(req.error||new Error("保存対象の読込失敗"))};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
   item=updated;say("新worksへ保存しました。本棚へ戻ると作品カードに反映されます。");
  }catch(e){say("保存できませんでした："+e.message,true)}finally{if(db)db.close();btn.disabled=false}
 });
