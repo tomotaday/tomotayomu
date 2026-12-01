@@ -17,14 +17,15 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <p class="lead">専用Shortcut、GitHub Actionsによる目次・作品情報取得、新DB登録、作品編集、しおりの流れをまとめた現行ガイド。</p>
 
 <section class="card current">
-<strong>現行仕様｜2026-11-14確認</strong>
+<strong>新方式仕様｜2026-12-01 ブランチ上のコード確認</strong>
 <ul>
-<li>登録専用ShortcutからGitHub Actionsを起動し、登録ページへ移動する。</li>
-<li>Actionsが目次と作品メタデータを取得・検証し、登録ページが完了結果を待って読み込む。</li>
-<li>登録ページの明示操作で新DB <code>tomotaYomuWorksDB</code> version 2 の <code>works</code> に保存する。</li>
-<li>既存のしおりShortcut「とよむ+しおり」は従来の受け渡しを維持する。</li>
+<li>登録専用Shortcutは従来どおりGitHub Actionsへ <code>work_url</code> と <code>request_id</code> をPOSTする。Shortcut自体は変更しない方針。</li>
+<li>Actionsが目次と作品メタデータを取得・検証し、request_idに対応する結果JSONとTOC JSONを公開する。</li>
+<li>登録フォームは結果を照合し、明示操作で新DB <code>tomotaYomuWorksDB</code> version 2 の <code>works</code> に直接保存する。</li>
+<li>作品編集・本棚カード・しおり・棚移動・削除も新worksの正本レコードを直接扱う。</li>
+<li>カクヨム経路から旧形式の <code>bookmarkEpisodeId</code> / <code>bookmarkEpisodeUrl</code> / <code>bookmarkEpisode</code> と旧変換分岐を撤去。共用旧変換処理はnote専用に残している。</li>
 </ul>
-<p class="small">登録・カードリンク・しおりは実機確認済み。作品ごとの目次取得結果は、実行結果と対象作品で確認する。</p>
+<p class="small">この記載は作業ブランチ <code>refactor/kakuyomu-newworks</code> の静的コード確認に基づく。PR #24 は未マージで、GitHub Pagesへの未反映。新方式の一連の実機動作確認は未実施。</p>
 </section>
 
 <h2>1. 登録専用Shortcutの構造（2026-11-14画面確認）</h2>
@@ -80,13 +81,15 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <li>TOCが取得できない場合やエピソードIDが見つからない場合は、話数を確定できない。検証済みTOCと一致しない値を総話数の根拠にしない。</li>
 </ul>
 
-<h2>6. 保存先・編集</h2>
+<h2>6. 保存先・編集（新方式）</h2>
 <ul>
-<li>作品レコード：IndexedDB <code>tomotaYomuWorksDB</code> version 2 の <code>works</code>。</li>
-<li>作品IDを含むレコードID：<code>kakuyomu:{作品ID}</code>。</li>
-<li>作者ハンドル：作品レコードの <code>authorId</code>。互換情報として <code>siteData.legacyFields.authorHandle</code> にも保存。</li>
-<li>あらすじ等のサイト固有情報：作品レコードの <code>synopsis</code> / <code>siteData</code>。</li>
-<li>作品編集ページ：<code>app/kakuyomu/kakuyomu_edit.html</code>。新DBの対象作品を読み込み、編集内容を <code>works</code> へ保存する。</li>
+<li>正本：IndexedDB <code>tomotaYomuWorksDB</code> version 2 の <code>works</code>。</li>
+<li>レコードID：<code>kakuyomu:{作品ID}</code>。<code>site</code> は <code>kakuyomu</code>、<code>workId</code> はカクヨム作品ID。</li>
+<li>共通項目：<code>title</code>、<code>authorName</code>、<code>authorId</code>、<code>url</code>、<code>shelfId</code>、<code>updatedAt</code>、<code>status</code>、<code>episodeCount</code>、<code>synopsis</code>、<code>registeredAt</code>、<code>bookmark</code>。</li>
+<li>サイト固有項目：<code>siteData.tags</code>、<code>siteData.characterCount</code>。</li>
+<li>しおり：<code>bookmark.url</code>、<code>bookmark.episodeId</code>、<code>bookmark.position</code>。</li>
+<li><code>reading</code>、<code>siteData.legacyFields</code>、旧形式のフラットなしおり項目はカクヨム新方式では使用しない。</li>
+<li>作品編集ページ：<code>app/kakuyomu/kakuyomu_edit.html</code>。新worksの <code>kakuyomu:{作品ID}</code> を直接読み書きする。</li>
 </ul>
 <p><a href="../../app/kakuyomu/kakuyomu_edit.html">カクヨム作品編集（管理用）</a></p>
 
@@ -107,7 +110,8 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <li>元カード・しおり位置・読書状態が試験前と同じかの事後確認は別途。確認前にデータ無変更を実機確認済みとは扱わない。</li>
 </ul>
 
-<h2>8. 現在の確認記録</h2>
+<h2>8. 過去の実機確認記録（旧登録ページを含む）</h2>
+<p class="small">以下は2026-11-14時点の旧登録ページ・当時の実装に対する履歴。2026-12-01の新方式ブランチの実機確認を意味しない。</p>
 <ul>
 <li>2026-11-14：作品ID <code>1177354054892870623</code> で187話／187話の取得・検証成功を確認。</li>
 <li>同日：作者ハンドルが登録画面へ反映されることを確認。例：表示名とハンドルは別項目。</li>
@@ -116,6 +120,16 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <li>同日：既に登録済みの作品を再登録し、重複として拒否されることを実機確認。元カード・しおり状態の事後確認は別途。</li>
 <li>2026-11-14：カクヨム・note専用棚の並び順を最終更新日順へ更新し、順序反転を含めてiPhone実機確認済み。</li>
 </ul>
+
+<section class="card warn">
+<strong>2026-12-01 作業状況</strong>
+<ul>
+<li>作業ブランチ：<code>refactor/kakuyomu-newworks</code>。</li>
+<li>PR #24：未マージ。<a href="https://github.com/tomotaday/tomotayomu/pull/24" target="_blank" rel="noopener noreferrer">変更内容を確認</a>。</li>
+<li>登録ShortcutとActionsの入力仕様は現状維持。Shortcutの変更は行っていない。</li>
+<li>既存カクヨム作品の削除・再登録は、新方式の実機確認が完了するまで行わない。</li>
+</ul>
+</section>
 
 <h2>9. 関連資料</h2>
 <ul>

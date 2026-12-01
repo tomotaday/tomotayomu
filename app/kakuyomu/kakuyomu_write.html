@@ -168,19 +168,16 @@ $("saveButton").addEventListener("click",async()=>{
   if(exists)throw new Error("この作品は既に新DBに登録されています。既存データは変更していません。");
   const title=$("title").value.trim(),author=$("author").value.trim();
   if(!title||!author)throw new Error("作品タイトルと作者名は必須です。");
-  const tags=$("tags").value.split(/[\\n,、]+/).map(x=>x.trim()).filter(Boolean);
+  const tags=$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean);
   const now=new Date().toISOString();
   const item={
    id,site:"kakuyomu",workId:draft.workId,title,authorName:author,authorId:$("authorHandle").value.trim(),
    url:draft.url,shelfId:String(targetShelf?.shelf_id||""),
    updatedAt:$("updatedAt").value.trim(),status:$("status").value.trim(),
    episodeCount:toc.episodes.length,
-   reading:{position:null,isRead:null},
    bookmark:{url:"",episodeId:"",position:0},
    synopsis:$("synopsis").value.trim(),
-   siteData:{tags,characterCount:Number($("characterCount").value)||0,
-    kakuyomuToc:{workId:toc.work_id,publicEpisodeCount:toc.episodes.length,extractedCount:toc.episodes.length}
-   },
+   siteData:{tags,characterCount:Number($("characterCount").value)||0},
    registeredAt:new Date().toISOString(),registeredAtType:"actual"
   };
   await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").add(item);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});

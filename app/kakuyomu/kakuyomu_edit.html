@@ -9,7 +9,7 @@
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--accent:#e9e4f5}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.6}
 main{width:min(100%,720px);margin:auto;padding:24px 16px 48px}h1{font-size:24px;margin:8px 0 16px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}
-label{display:block;font-weight:700;margin:12px 0 4px}input,textarea,select{display:block;width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}textarea{resize:vertical}
+label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{display:block;width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}textarea{resize:vertical}
 button{display:block;width:100%;min-height:50px;margin-top:16px;padding:12px;border:1px solid #81769b;border-radius:10px;background:var(--accent);color:#302747;font:inherit;font-weight:800}
 .status{white-space:pre-wrap;margin-top:10px}.muted{color:var(--muted);font-size:13px}
 </style>
@@ -34,7 +34,8 @@ button{display:block;width:100%;min-height:50px;margin-top:16px;padding:12px;bor
 <script>
 "use strict";
 const DB_NAME="tomotaYomuWorksDB";
-const id=new URLSearchParams(location.search).get("id")||"";
+const workId=new URLSearchParams(location.search).get("id")||"";
+const canonicalId="kakuyomu:"+workId;
 const $=x=>document.getElementById(x);
 let item=null;
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("新DBを開けません"))})}
@@ -43,26 +44,33 @@ function say(t,bad=false){$("saveStatus").textContent=t;$("saveStatus").style.co
 async function init(){
  let db;
  try{
-  db=await openDB();const key="kakuyomu:"+id;
-  item=await new Promise((resolve,reject)=>{const req=db.transaction("works","readonly").objectStore("works").get(key);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
-  if(!item){say("新DBに作品データが見つかりません。",true);$("save").disabled=true;return}
-  const v=item.siteData?.legacyFields||{};
-  $("title").value=item.title||"";$("author").value=item.authorName||"";$("handle").value=item.authorId||v.authorHandle||"";
-  $("synopsis").value=item.synopsis||item.siteData?.synopsis||v.synopsis||"";
-  $("tags").value=(item.tags||item.siteData?.tags||v.tags||[]).join("\n");$("workStatus").value=item.status||v.status||"";
-  $("episodes").value=Number(item.episodeCount)||0;$("characters").value=Number(item.characterCount||item.siteData?.characterCount||v.characterCount)||0;$("updated").value=item.updatedAt||v.updatedAt||"";
-  $("workId").textContent="作品ID："+(item.workId||id);
+  if(!/^\d+$/.test(workId))throw new Error("作品IDが不正です");
+  db=await openDB();
+  item=await new Promise((resolve,reject)=>{const req=db.transaction("works","readonly").objectStore("works").get(canonicalId);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});
+  if(!item||item.site!=="kakuyomu"||String(item.workId)!==workId)throw new Error("新worksに対象のカクヨム作品が見つかりません");
+  if(item.deletedAt)throw new Error("ごみばこ内の作品は編集できません。先に本棚へ復元してください");
+  $("title").value=item.title||"";$("author").value=item.authorName||"";$("handle").value=item.authorId||"";
+  $("synopsis").value=item.synopsis||"";
+  $("tags").value=(Array.isArray(item.siteData?.tags)?item.siteData.tags:[]).join("\n");
+  $("workStatus").value=item.status||"";$("episodes").value=Number(item.episodeCount)||0;
+  $("characters").value=Number(item.siteData?.characterCount)||0;$("updated").value=item.updatedAt||"";
+  $("workId").textContent="作品ID："+item.workId;
  }catch(e){say("読み込み失敗："+e.message,true);$("save").disabled=true}
  finally{if(db)db.close()}
 }
 $("save").addEventListener("click",async()=>{
  if(!item)return;const btn=$("save");btn.disabled=true;let db;
  try{
-  const siteData={...(item.siteData||{})};
+  const siteData={...(item.siteData||{}),tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),characterCount:num($("characters").value)};
   delete siteData.legacyFields;
   delete siteData.synopsis;
-  const updated={...item,title:$("title").value.trim(),authorName:$("author").value.trim(),authorId:$("handle").value.trim(),status:$("workStatus").value.trim(),episodeCount:num($("episodes").value),updatedAt:$("updated").value.trim(),synopsis:$("synopsis").value.trim(),siteData:{...siteData,tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),characterCount:num($("characters").value)}};
-  db=await openDB();await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(updated);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});item=updated;say("新DBへ保存しました。本棚へ戻ると作品カードに反映されます。");
+  delete siteData.kakuyomuToc;
+  const updated={...item,title:$("title").value.trim(),authorName:$("author").value.trim(),authorId:$("handle").value.trim(),status:$("workStatus").value.trim(),episodeCount:num($("episodes").value),updatedAt:$("updated").value.trim(),synopsis:$("synopsis").value.trim(),siteData};
+  delete updated.reading;
+  if(!updated.title||!updated.authorName)throw new Error("作品タイトルと作者名は必須です");
+  db=await openDB();
+  await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(canonicalId);req.onsuccess=()=>{const current=req.result;if(!current||current.site!=="kakuyomu"||String(current.workId)!==workId){tx.abort();reject(new Error("保存対象の作品を確認できません"));return}if(current.deletedAt){tx.abort();reject(new Error("ごみばこ内の作品は編集できません。先に本棚へ復元してください"));return}store.put(updated)};req.onerror=()=>{tx.abort();reject(req.error||new Error("保存対象の読込失敗"))};tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
+  item=updated;say("新worksへ保存しました。本棚へ戻ると作品カードに反映されます。");
  }catch(e){say("保存できませんでした："+e.message,true)}finally{if(db)db.close();btn.disabled=false}
 });
 init();
