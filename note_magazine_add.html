@@ -99,7 +99,11 @@ async function showDetails(){
     div.append(title,link);$("articles").append(div);
   });
   if(magazineData.items.length>5){const more=document.createElement("div");more.className="small";more.textContent="ほか "+(magazineData.items.length-5)+" 件";$("articles").append(more)}
-  existingItem=readNoteItems().find(x=>String(x.id)==="note-magazine:"+key)||null;
+  const db=await openDB();
+  try{
+    const rows=await readAll(db,"works");
+    existingItem=rows.find(x=>String(x.id)==="note-magazine:"+key)||null;
+  }finally{db.close()}
   $("register").textContent=existingItem?"目次を更新":"本棚に登録";
   $("details").hidden=false;
   $("source").textContent="受信URL："+magazineUrl;
