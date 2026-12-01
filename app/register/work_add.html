@@ -36,6 +36,9 @@ label{display:block;font-weight:700;margin:12px 0 4px}input,textarea{display:blo
 <textarea id="metaJson" rows="7" placeholder="ここにメタデータを貼り付け"></textarea>
 <button id="loadMetadata" type="button">メタデータを読み込む</button>
 <div id="metadataSummary" class="status" aria-live="polite">メタデータを読み込むと、作品情報をここに表示します。</div>
+<label for="workType">作品区分</label><select id="workType"><option value="">自動判定できない場合は選択してください</option><option value="normal">全年齢対象</option><option value="r18">R18</option></select>
+<div class="note" id="workTypeNote">メタデータから自動判定します。判定できない場合は作品区分を選択してください。</div>
+<button id="generateUrl" type="button">Nコードから作品URLを生成</button><div id="generatedUrl" class="status" aria-live="polite">作品URLはまだ生成されていません。</div>
 <label for="manualAuthorId">作者ID（ここだけ手入力）</label>
 <input id="manualAuthorId" autocomplete="off" autocapitalize="characters" placeholder="例：数値ID / X8359W">
 <button id="manualSave" type="button">新しい作品として登録</button>
@@ -62,11 +65,25 @@ function isR18Url(raw){
   const s=String(raw||"").toLowerCase();
   return s.includes("novel18.syosetu.com")||s.includes("novel18");
 }
-function isR18Metadata(data,rawUrl=""){
- const site=String(data?.site||data?.author_type||data?.authorType||"").toLowerCase();
- const status=String(data?.status||"");
- return isR18Url(rawUrl)||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/^\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="";
+function classifyWorkType(data,rawUrl=""){
+ const url=String(rawUrl||"").toLowerCase(),site=String(data?.site||"").toLowerCase(),authorType=String(data?.author_type||data?.authorType||"").toLowerCase(),status=String(data?.status||"");
+ if(url.includes("novel18.syosetu.com")||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/r18/i.test(authorType)||/^\\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="")return "r18";
+ if(url.includes("ncode.syosetu.com")||/(?:全年齢|normal)/i.test(site)||/normal/i.test(authorType))return "normal";
+ return "";
 }
+function isR18Metadata(data,rawUrl=""){return classifyWorkType(data,rawUrl)==="r18";}
+function buildNarouUrl(ncode,type){
+ const code=String(ncode||"").toLowerCase();
+ if(!/^n[0-9]+[a-z]{1,5}$/.test(code))throw new Error("Nコードの形式を確認してください。");
+ if(type!=="normal"&&type!=="r18")throw new Error("作品区分を選択してください。");
+ return (type==="r18"?"https://novel18.syosetu.com/":"https://ncode.syosetu.com/")+code+"/";
+}
+function updateUrlPreview(){
+ const data=loadedMetadata||{},code=normalizeNcode(data.ncode||ncodeFromUrl(data.source_url||"")),type=document.getElementById("workType").value;
+ if(!code||!type){document.getElementById("generatedUrl").textContent="Nコードと作品区分を確認してください。";return;}
+ document.getElementById("generatedUrl").textContent=buildNarouUrl(code,type);
+}
+document.getElementById("generateUrl").addEventListener("click",()=>{try{updateUrlPreview()}catch(e){document.getElementById("generatedUrl").textContent=e.message}});
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("IndexedDBを開けません"))})}
 function readAll(db,name){return new Promise((resolve,reject)=>{const out=[],r=db.transaction(name,"readonly").objectStore(name).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error(name+"読込失敗"))})}
 async function saveWork(work,rawUrl,manualAuthorId=""){
@@ -152,7 +169,11 @@ function applyMetadata(data){
 
  const disclosure=String(data.disclosure||"").trim();
  const validDisclosure=disclosure.includes("検索除外中");
- const r18=isR18Metadata(data,loadedMetadata.source_url);
+ const detected=classifyWorkType(data,loadedMetadata.source_url);
+ document.getElementById("workType").value=detected;
+ document.getElementById("workTypeNote").textContent=detected?(detected==="r18"?"メタデータからR18と判定しました。":"メタデータから全年齢対象と判定しました。"):"区分を自動判定できません。全年齢対象かR18を選択してください。";
+ document.getElementById("generatedUrl").textContent="作品URLはまだ生成されていません。";
+ const r18=detected==="r18";
  let message="メタデータを読み込みました。";
  if(missing.length)message+="\n不足項目："+missing.join("、");
  if(!validDisclosure)message+="\n開示設定が「検索除外中」と確認できないため登録できません。";
@@ -250,8 +271,14 @@ async function saveManualWork(){
   if(!ncode)throw new Error("メタデータからNコードを取得できません。");
   if(!title||!writer)throw new Error("作品タイトルまたは作者名がありません。");
   const urlInput=String(data.source_url||data.url||"").trim();
-  const rawUrl=urlInput?canonicalNarouWorkUrl(urlInput):"";
-  if(urlInput&&!rawUrl)throw new Error("メタデータ内の作品情報URLの形式を確認してください。");
+  const suppliedUrl=urlInput?canonicalNarouWorkUrl(urlInput):"";
+  if(urlInput&&!suppliedUrl)throw new Error("メタデータ内の作品情報URLの形式を確認してください。");
+  const detected=classifyWorkType(data,urlInput),chosenType=document.getElementById("workType").value||detected;
+  if(!chosenType)throw new Error("作品区分を選択してください。");
+  if(detected&&detected!==chosenType)throw new Error("自動判定結果と選択した作品区分が一致しません。メタデータを確認してください。");
+  const rawUrl=suppliedUrl||buildNarouUrl(ncode,chosenType);
+  const expectedHost=chosenType==="r18"?"novel18.syosetu.com":"ncode.syosetu.com",parsedUrl=new URL(rawUrl);
+  if(parsedUrl.hostname.toLowerCase()!==expectedHost||ncodeFromUrl(rawUrl)!==ncode)throw new Error("作品URLと作品区分またはNコードが一致しません。");
   const disclosure=String(data.disclosure||"").trim();
   if(!disclosure.includes("検索除外中"))throw new Error("「検索除外中」と確認できないため登録できません。");
   const statusInput=String(data.status||"").trim();
@@ -279,11 +306,13 @@ async function saveManualWork(){
    if(already)throw new Error("このNコードは既に登録されています。変更登録フォームから編集してください。");
   }finally{dbCheck.close()}
   setManualStatus("作品情報を保存中…");
+  work.author_type=chosenType==="r18"?"r18":"normal";
   const r=await saveWork(work,rawUrl,authorIdRaw);
   const excluded=new Set(JSON.parse(localStorage.getItem(SEARCH_EXCLUDED_KEY)||"[]"));excluded.add(ncode);localStorage.setItem(SEARCH_EXCLUDED_KEY,JSON.stringify([...excluded]));
   setManualStatus("✅ メタデータを保存しました。\n保存先："+r.shelfName+"\nNコード："+ncode+"\n"+(authorIdRaw?"作者ID："+authorIdRaw+" を保存しました。\n":"")+(r.existing?"既存の棚配置を維持しました。":"作品情報を保存しました。"),"ok");
  }catch(e){console.error(e);setManualStatus("⚠️ 登録できませんでした："+e.message,"error")}finally{btn.disabled=false}
 }
+document.getElementById("workType").addEventListener("change",()=>{document.getElementById("generatedUrl").textContent="作品区分を変更しました。URL生成ボタンで再生成してください。"});
 document.getElementById("manualSave").addEventListener("click",saveManualWork);
 async function handle(){
  const params=new URLSearchParams(location.search);
