@@ -66,9 +66,14 @@ function isR18Url(raw){
   return s.includes("novel18.syosetu.com")||s.includes("novel18");
 }
 function classifyWorkType(data,rawUrl=""){
- const url=String(rawUrl||"").toLowerCase(),site=String(data?.site||"").toLowerCase(),authorType=String(data?.author_type||data?.authorType||"").toLowerCase(),status=String(data?.status||"");
- if(url.includes("novel18.syosetu.com")||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/r18/i.test(authorType)||/^\s*R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="")return "r18";
+ const url=String(rawUrl||"").toLowerCase(),site=String(data?.site||"").toLowerCase(),authorType=String(data?.author_type||data?.authorType||"").toLowerCase(),status=String(data?.status||"").trim();
+ // R18を示す明確な情報を最優先する。状態欄が「R18完結済」などの形式でも判定する。
+ if(url.includes("novel18.syosetu.com")||/(?:r18|ムーンライト|ノクターン|ミッドナイト)/i.test(site)||/r18/i.test(authorType)||/^R18/i.test(status)||String(data?.noveltype||"")==="18"||String(data?.nocgenre??"").trim()!=="")return "r18";
+ // 全年齢を示す明示情報。URLやサイト情報がない場合にも備える。
  if(url.includes("ncode.syosetu.com")||/(?:全年齢|normal)/i.test(site)||/normal/i.test(authorType))return "normal";
+ // 検索除外作品のメタデータでは、作品状態が「連載中・完結・短編」だけで渡る場合がある。
+ // R18判定に該当しない既知の状態表記は全年齢として扱い、不明な状態は手動選択に残す。
+ if(/^\s*(?:完結済み?|連載中|短編)(?:\s|$)/.test(status))return "normal";
  return "";
 }
 function isR18Metadata(data,rawUrl=""){return classifyWorkType(data,rawUrl)==="r18";}
