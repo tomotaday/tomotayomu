@@ -445,6 +445,7 @@ async function buildV3CardsFromIndexedDB(){
         await saveNoteItem({...matchedItems[0],bookmark:{...(matchedItems[0].bookmark||{}),url:received.href}});
         noteItems=readNoteItems();
         localStorage.removeItem("tomotaYomu_pending_note_bookmark_v1");
+        try{sessionStorage.setItem("tomotaYomu_note_bookmark_notice_once_v1","1")}catch(e){}
         if(receiveBox){receiveBox.hidden=false;receiveBox.textContent="🔖 しおりを本棚に取り込みました。作品カードの「続きから」から開けます。"}
       }else if(matchedItems.length===0){
         if(receiveBox){receiveBox.hidden=false;receiveBox.textContent="📩 受信した記事は登録済みマガジンの目次に見つかりませんでした。しおりは保存していません。"}
@@ -2299,7 +2300,7 @@ document.addEventListener("click",async e=>{
     return;
   }
 });
-window.addEventListener("load",async()=>{ try{ const s=document.getElementById("apiStatus"); if(s)s.textContent="本棚情報反映中"; await buildV3CardsFromIndexedDB(); await loadBookmarksFromWorksDB(); await refreshNotePublishedDates(); try{localStorage.removeItem("tomotaYomu_work_edit_overrides_v1");}catch(e){console.warn("旧作品編集表示データの削除をスキップ",e);} restoreBookmarkFromQuery(); prepareBookmarkCards(); renderGlobalBaseline(); buildUpdateView(); buildShelfFolders(); syncSearchExcludedButtons(); }catch(e){ console.warn("v3 IndexedDB本棚再構築失敗",e); const s=document.getElementById("apiStatus"); if(s)s.textContent="v3 IndexedDB接続失敗："+e.message; } });
+window.addEventListener("load",async()=>{ try{if(sessionStorage.getItem("tomotaYomu_note_bookmark_notice_once_v1")==="1"){sessionStorage.removeItem("tomotaYomu_note_bookmark_notice_once_v1");const notice=document.getElementById("noteReceiveStatus");if(notice){notice.hidden=true;notice.textContent="";}}}catch(e){} try{ const s=document.getElementById("apiStatus"); if(s)s.textContent="本棚情報反映中"; await buildV3CardsFromIndexedDB(); await loadBookmarksFromWorksDB(); await refreshNotePublishedDates(); try{localStorage.removeItem("tomotaYomu_work_edit_overrides_v1");}catch(e){console.warn("旧作品編集表示データの削除をスキップ",e);} restoreBookmarkFromQuery(); prepareBookmarkCards(); renderGlobalBaseline(); buildUpdateView(); buildShelfFolders(); syncSearchExcludedButtons(); }catch(e){ console.warn("v3 IndexedDB本棚再構築失敗",e); const s=document.getElementById("apiStatus"); if(s)s.textContent="v3 IndexedDB接続失敗："+e.message; } });
 
 /* 作者Atomフィード：本棚DBと独立した保存領域 */
 const ATOM_DB_NAME="tomotaYomuAtomDB", ATOM_DB_VERSION=1;
