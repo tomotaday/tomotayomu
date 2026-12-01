@@ -102,7 +102,7 @@ async function showDetails(){
   const db=await openDB();
   try{
     const rows=await readAll(db,"works");
-    existingItem=rows.find(x=>String(x.id)==="note-magazine:"+key)||null;
+    existingItem=rows.find(x=>x.id==="note:"+key||x.site==="note"&&String(x.workId)===key)||null;
   }finally{db.close()}
   $("register").textContent=existingItem?"目次を更新":"本棚に登録";
   $("details").hidden=false;
