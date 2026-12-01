@@ -283,13 +283,26 @@ async function loadSiteItemsFromWorksDB(){
  }finally{db.close()}
 }
 function persistNoteItems(items){
- siteItemsCache.note=items;
- const task=siteItemsWriteQueue.then(async()=>{
+ const task=siteItemsWriteQueue.catch(()=>{}).then(async()=>{
   const db=await openExistingWorksDB();
   try{await new Promise((resolve,reject)=>{
    const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");
-   items.forEach(item=>{if(!item||item.site!=="note"||!String(item.id||"").startsWith("note:"))throw new Error("新works形式のnote作品データではありません");st.put(item)});
-   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("note作品保存失敗"));tx.onabort=()=>reject(tx.error||new Error("note作品保存中止"));
+   let failed=false;
+   const fail=error=>{if(failed)return;failed=true;try{tx.abort()}catch(e){}reject(error)};
+   for(const item of items){
+    if(!item||item.site!=="note"||!String(item.id||"").startsWith("note:")||item.id!=="note:"+String(item.workId||"")){fail(new Error("新works形式のnote作品データではありません"));break}
+    const req=st.get(item.id);
+    req.onsuccess=()=>{
+     if(failed)return;
+     const current=req.result;
+     if(current?.deletedAt){fail(new Error("ごみばこ内のnote作品は更新できません。先に本棚へ復元してください"));return}
+     st.put(item);
+    };
+    req.onerror=()=>fail(req.error||new Error("note作品の保存前確認に失敗しました"));
+   }
+   tx.oncomplete=()=>{siteItemsCache.note=items;resolve()};
+   tx.onerror=()=>{if(!failed)reject(tx.error||new Error("note作品保存失敗"))};
+   tx.onabort=()=>{if(!failed)reject(tx.error||new Error("note作品保存中止"))};
   })}finally{db.close()}
  });
  siteItemsWriteQueue=task;return task;
