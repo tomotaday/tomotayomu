@@ -648,7 +648,7 @@ async function refreshNotePublishedDates(){
     if(!magazineKey)continue;
     try{
       const indexItems=await loadNoteIndex(magazineKey);
-      const publishedAt=String(indexItems.length?indexItems[indexItems.length-1].publish_at||"":"");
+      const publishedAt=String(indexItems.length?indexItems[0].publish_at||"":"");
       const current=readNoteItems().find(x=>x.workId===item.workId);
       if(!current)continue;
       if(publishedAt&&current.lastPublishedAt!==publishedAt)await saveNoteItem({...current,lastPublishedAt:publishedAt});
@@ -661,11 +661,12 @@ async function refreshNotePublishedDates(){
           card.dataset.lastUpdated=Number.isNaN(d.getTime())?"":new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(d).replace("T"," ");
         }
         const bookmarkKey=noteArticleKey(current.bookmark?.url);
-        const bookmarkIndex=bookmarkKey?indexItems.findIndex(entry=>String(entry.key||"")===bookmarkKey):-1;
+        const chronologicalItems=[...indexItems].reverse();
+        const bookmarkIndex=bookmarkKey?chronologicalItems.findIndex(entry=>String(entry.key||"")===bookmarkKey):-1;
         const resume=card.querySelector(".resumeLink");
         if(resume){
           resume.href=String(current.bookmark?.url||current.url||"https://note.com/");
-          resume.textContent=bookmarkIndex>=0?"続き 📖 "+(bookmarkIndex+1)+"/"+indexItems.length+"話":"続き 📖 しおり未設定";
+          resume.textContent="続き 📖 "+(bookmarkIndex>=0?bookmarkIndex+1:0)+"/"+chronologicalItems.length+"話";
         }
         const workLink=card.querySelector(".workLink");
         if(workLink)workLink.textContent="作品を開く";
@@ -688,14 +689,14 @@ document.addEventListener("toggle",async event=>{
   try{
     const items=await loadNoteIndex(magazineKey);
     const bookmark=noteArticleKey(item?.bookmark?.url);
-    const lastPublishedAt=String(items.length?items[items.length-1].publish_at||"": "");
+    const lastPublishedAt=String(items.length?items[0].publish_at||"": "");
     if(item&&lastPublishedAt&&item.lastPublishedAt!==lastPublishedAt){
       await saveNoteItem({...item,lastPublishedAt});
       const dateLabel=card.querySelector(".noteLastUpdated");
       if(dateLabel)dateLabel.textContent=formatNotePublishedAt(lastPublishedAt);
     }
     list.replaceChildren();
-    for(const entry of items){
+    for(const entry of [...items].reverse()){
       const row=document.createElement("a");
       row.className="noteIndexEntry";
       row.href=entry.url;
