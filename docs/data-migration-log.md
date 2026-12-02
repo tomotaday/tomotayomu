@@ -1952,3 +1952,54 @@ API仕様に存在することと、ともたよむで採用することは別�
 - ページを開いただけではDBを書き換えない。本番DBの整理実行は、バックアップ保存後に利用者が明示的に操作する。
 
 このページの追加・公開は、本番DBの整理実行を意味しない。
+
+
+## 2026-12-03：なろう legacyFields 全件整理完了（実機確認）
+
+### 実行前監査
+
+- 対象DB：`tomotaYomuWorksDB` version 2 / `works`
+- iPhone実機の読み取り監査日時：2026-12-02T15:02:15.820Z
+- works全件：4,150件
+- なろう作品：4,145件
+- 他サイト作品：5件（整理対象外）
+- `siteData.legacyFields` 整理対象：4,041件
+  - 本棚内：3,891件
+  - ごみばこ：150件
+- 事前検査（本棚内なろう作品を対象、ごみばこを除外）：
+  - `publishedAt` 欠落：0
+  - `lastPublishedAt` 欠落：0
+  - `registeredAt` 欠落：0
+  - `bookmark` 欠落：0
+  - bookmark形式不正：0
+  - 旧ルート項目 `reading` / `characterCount` / `updatedAt` / `createdAt` 残存：すべて0
+- ごみばこ150件は正本項目の事前検査から除外したが、`legacyFields` の整理対象には含めた。
+- 事前検査合格後、対象レコード全体のJSONバックアップを利用者が保存したことを確認。
+
+### 実行結果
+
+- 利用者がiPhone実機で整理実行を明示し、保守ページがIndexedDBの単一readwrite transactionで処理。
+- 削除した `siteData.legacyFields`：4,041件
+- 実行後の `legacyFields` 残件数：0件
+- 実行前スナップショットとの比較により、他サイト作品および `legacyFields` 以外のレコード項目に差分がないことを確認。
+- 作品レコード自体の削除ではなく、各対象レコード内の `siteData.legacyFields` プロパティのみを削除した。
+- `publishedAt` / `lastPublishedAt` / `registeredAt` / `bookmark` / `shelfId` / `deletedAt` / 読書位置など、その他の項目は保持。
+
+### バックアップ
+
+- 命名規則：`ty_bak_YYMMDDhhmm.json`（JST）に統一。
+- 利用者が修正版ページからバックアップを再ダウンロードし、保存を確認。
+- バックアップは整理対象4,041レコード全体を含むJSON。
+
+### 実装・公開履歴
+
+- PR #44：保守ページ追加。merge commit `eddc90c270d094bd864e6985a4baf3329972f6a4`。Pages Actions #2230 success。
+- PR #45：事前検査結果の表示と検査範囲の修正。merge commit `983106579ff1a56c7dfd948faa09ba1603032866`。Pages Actions #2231 success。
+- PR #46：バックアップファイル名を `ty_bak_YYMMDDhhmm.json`（JST）へ修正。merge commit `37d2d855b96074a3c284dc4761c292b362324780`。Pages Actions #2232 の公開結果は別途確認。
+- 保守ページ：`tools/maintenance/narou_legacyFields_cleanup.html`
+
+### 完了判定・残作業
+
+- `siteData.legacyFields` のなろう作品4,041件の整理は、iPhone実機での実行後検証まで完了。
+- 本記録が示すのは `legacyFields` の整理完了であり、なろう作品データ全体・作者管理・Atom更新・カクヨム・noteを含むプロジェクト全体の移行完了を意味しない。
+- `siteData.isstop` / `siteData.novelupdated_at` / `siteData.api_fetched_at` など、別途整理対象とした項目の既存値整理は別工程として扱う。
