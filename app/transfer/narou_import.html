@@ -64,7 +64,7 @@ const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2,STORE="works";
 const EXPECTED=3657,EXPECTED_NORMAL=1453,EXPECTED_R18=2204;
 const $=id=>document.getElementById(id);
 let payload=null,plan=null;
- const API_FIELDS=["title","synopsis","authorName","authorId","status","episodeCount","publishedAt","lastPublishedAt","keywords","genres","url"];
+ const API_FIELDS=["title","synopsis","authorName","authorId","status","episodeCount","publishedAt","lastPublishedAt","url"];
 function fail(m){throw Error(m)}
 function clone(v){return structuredClone(v)}
 function formatApiDate(v,key){
