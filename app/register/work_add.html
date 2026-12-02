@@ -112,8 +112,6 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
    url:rawUrl||"",synopsis:String(work.story||""),
    status:work.status,episodeCount:work.episodeCount,
    publishedAt:work.publishedAt,lastPublishedAt:work.lastPublishedAt,
-   keywords:Array.isArray(work.keywords)?work.keywords:[],
-   genres:Array.isArray(work.genres)?work.genres:[],
    siteData:{
     ...(existing?.siteData||{}),isR18,noveltype:work.noveltype,end:work.end
    }};
@@ -162,8 +160,7 @@ function applyMetadata(data){
   ["作品タイトル",data.title],["Nコード",ncode],["作者名",data.author],
   ["取得元URL",loadedMetadata.source_url],["作品状態",data.status],["あらすじ",data.synopsis],
   ["エピソード数",data.general_all_no],["初回掲載日時",data.general_firstup],
-  ["最新掲載日時",data.general_lastup],["ジャンル",data.genreText??data.genre??data.nocgenre],
-  ["キーワード",data.keyword],["開示設定",data.disclosure]
+  ["最新掲載日時",data.general_lastup],["開示設定",data.disclosure]
  ].filter(([,v])=>v!==undefined&&v!==null&&String(v).trim()!=="")
   .map(([k,v])=>k+"："+String(v).trim());
  document.getElementById("metadataSummary").textContent=summary.length?summary.join("\n"):"読み込める作品情報がありません。";
@@ -182,7 +179,6 @@ function applyMetadata(data){
  let message="メタデータを読み込みました。";
  if(missing.length)message+="\n不足項目："+missing.join("、");
  if(!validDisclosure)message+="\n開示設定が「検索除外中」と確認できないため登録できません。";
- if(!data.genre&&!data.nocgenre&&r18)message+="\nR18作品のジャンル情報は取得できない場合があるため、空欄で登録します。";
  if(!data.author_id)message+="\n作者IDだけ入力してください。";
  setMetadataCheck(message,missing.length||!validDisclosure?"error":"ok");
 }
@@ -196,17 +192,6 @@ const META_LABELS=[
  {key:"synopsis",labels:["あらすじ","作品あらすじ","synopsis","story"]},
  {key:"status",labels:["作品状態","連載状態","状態","status"]},
  {key:"general_all_no",labels:["エピソード数","全話数","話数","general_all_no","episode_count"]},
- {key:"keyword",labels:["キーワード","keyword"]},
- {key:"biggenre",labels:["大ジャンルコード","biggenre"]},
- {key:"genreText",labels:["ジャンル","genreText"]},
- {key:"genre",labels:["ジャンルコード","genre"]},
- {key:"nocgenre",labels:["R18ジャンルコード","nocgenre"]},
- {key:"isr15",labels:["isr15","R15フラグ"]},
- {key:"isbl",labels:["isbl","BLフラグ"]},
- {key:"isgl",labels:["isgl","GLフラグ"]},
- {key:"iszankoku",labels:["iszankoku","残酷描写フラグ"]},
- {key:"istensei",labels:["istensei","転生フラグ"]},
- {key:"istenni",labels:["istenni","転移フラグ"]},
  {key:"site",labels:["掲載サイト","サイト","site"]},
  {key:"general_firstup",labels:["初回掲載日時","初回掲載日","初回投稿日","掲載日時","掲載日","general_firstup","published_at"]},
  {key:"general_lastup",labels:["最新掲載日時","最新話掲載日時","最終話掲載日時","最終掲載日時","最終掲載日","最新掲載日","general_lastup","latest_episode_at"]},
@@ -294,17 +279,11 @@ async function saveManualWork(){
   const published=canonicalDate(data.general_firstup,"掲載日時");
   const latest=canonicalDate(data.general_lastup,"最新掲載日時");
   const numeric=(key)=>{const value=String(data[key]??"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(key+"の値が不正です。");return Number(value);};
-  const keyword=String(data.keyword||"").trim();
-  const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
-  const work={ncode,title,writer,story:String(data.synopsis||"").trim(),keyword,site:data.site||"",author_type:data.author_type||"",noveltype:data.noveltype||noveltype,
-   keywords:keyword.split(/\s+/u).filter(Boolean),general_all_no:episodeCount,
+   const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
+  const work={ncode,title,writer,story:String(data.synopsis||"").trim(),site:data.site||"",author_type:data.author_type||"",noveltype:data.noveltype||noveltype,
+   general_all_no:episodeCount,
    general_lastup:latest,general_firstup:published,end,noveltype,
-   genre:numeric("genre"),biggenre:numeric("biggenre"),nocgenre:numeric("nocgenre"),
-   isr15:numeric("isr15"),isbl:numeric("isbl"),isgl:numeric("isgl"),
-   iszankoku:numeric("iszankoku"),istensei:numeric("istensei"),istenni:numeric("istenni"),
-   status,episodeCount,publishedAt:published,lastPublishedAt:latest};
-  work.genres=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"]
-   .filter(key=>work[key]!==null).map(source=>({source,value:work[source]}));
+    status,episodeCount,publishedAt:published,lastPublishedAt:latest};
   const dbCheck=await openDB();
   try{
    const already=await new Promise((resolve,reject)=>{const req=dbCheck.transaction("works","readonly").objectStore("works").get("narou:"+ncode);req.onsuccess=()=>resolve(req.result||null);req.onerror=()=>reject(req.error)});

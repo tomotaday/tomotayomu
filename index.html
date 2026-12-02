@@ -967,10 +967,6 @@ async function refreshNarouWorkFromApi(card){
       return y+"/"+m+"/"+d+" "+h+":"+min;
     };
     const firstup=toDate(raw.general_firstup),lastup=toDate(raw.general_lastup);
-    const keywords=typeof raw.keyword==="string"?raw.keyword.trim().split(/\s+/u).filter(Boolean):[];
-    const genreFields=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"];
-    const genres=genreFields.filter(k=>Object.prototype.hasOwnProperty.call(raw,k)&&raw[k]!==null&&raw[k]!=="")
-      .map(source=>({source,value:raw[source]}));
     db=await openExistingWorksDB();
     const saved=await new Promise((resolve,reject)=>{
       const tx=db.transaction("works","readwrite"),store=tx.objectStore("works");
@@ -988,7 +984,7 @@ async function refreshNarouWorkFromApi(card){
           title:raw.title,synopsis:raw.story,authorName:raw.writer,
           authorId:isR18?(existing.authorId??null):raw.userid,
           status,episodeCount:Number(raw.general_all_no),
-          publishedAt:firstup,lastPublishedAt:lastup,keywords,genres,
+          publishedAt:firstup,lastPublishedAt:lastup,
           url:"https://"+(isR18?"novel18.syosetu.com":"ncode.syosetu.com")+"/"+n.toLowerCase()+"/"
         });
         const siteData=nextRecord.siteData&&typeof nextRecord.siteData==="object"?structuredClone(nextRecord.siteData):{};
@@ -996,8 +992,10 @@ async function refreshNarouWorkFromApi(card){
           noveltype:novelType,end,
           isR18
         });
-        for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete siteData[key];
+        for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure"])delete siteData[key];
         nextRecord.siteData=siteData;
+        delete nextRecord.keywords;
+        delete nextRecord.genres;
         if(!(nextRecord.bookmark===null||nextRecord.bookmark===undefined||nextRecord.bookmark==="R"||
           (Number.isInteger(nextRecord.bookmark)&&nextRecord.bookmark>0))){
           try{tx.abort()}catch(e){}

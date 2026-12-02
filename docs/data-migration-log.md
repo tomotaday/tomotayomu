@@ -1848,3 +1848,33 @@ iPhoneのファイル一覧で、用途ごとにまとまり、その中で日�
 5. 削除後に必須項目・本棚・読書位置・更新処理を再監査する。
 
 **この資料更新時点で、本番IndexedDBへの書き換え・削除は行っていない。**
+
+
+## 2026-12-02：ジャンル・キーワードの再生成停止（コード変更）
+
+ユーザー決定に基づき、なろう作品の新規登録・編集・API更新・Transferから、ジャンル・キーワードを作品データへ再生成しない変更を実施した。
+
+対象ファイル：
+- `index.html`
+- `register.html`
+- `app/register/work_add.html`
+- `app/register/search_excluded_edit.html`
+- `app/transfer/narou_import.html`
+- `app/transfer/narou_translator.html`
+
+変更内容：
+- `keywords` / `genres` を登録・更新・変換の出力へ含めない。
+- 既存レコードを元に編集・更新・変換する場合も、これらの項目を引き継がず除去する。
+- siteData内のジャンル・キーワード由来項目も、対象のなろう処理で除去する。
+- 検索除外作品の変更登録画面からジャンル編集UIを削除。
+- Transferの出力マッピング・検査からジャンル・キーワードを除外。
+
+検査結果：
+- 6ファイル内のJavaScript構文検査はすべて成功。
+- 6ファイルの保存マッピングにジャンル・キーワードの生成処理が残っていないことを静的確認。
+- iPhone実機での操作確認は未実施。GitHub上のコード確認と実機確認を混同しない。
+
+安全境界：
+- 本番IndexedDB・localStorage・Shortcut・GitHub Actionsへの書き込みは行っていない。
+- 既存本番worksの一括削除・書き換えは行っていない。
+- 本番DBの既存 `genres` / `keywords` を除去する作業は、別途バックアップ・対象件数確認・復元手順を確定してから行う。
