@@ -988,6 +988,7 @@ async function refreshNarouWorkFromApi(card){
           url:"https://"+(isR18?"novel18.syosetu.com":"ncode.syosetu.com")+"/"+n.toLowerCase()+"/"
         });
         const siteData=nextRecord.siteData&&typeof nextRecord.siteData==="object"?structuredClone(nextRecord.siteData):{};
+        delete siteData.legacyFields;
         Object.assign(siteData,{
           noveltype:novelType,end,
           isR18
