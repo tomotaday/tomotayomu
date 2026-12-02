@@ -105,7 +105,8 @@ function makePreview(all){
 function renderPreview(p){
  const c=p.counts,items=[["works全件",c.allRecords],["なろう作品",c.narou],["他サイト作品",c.otherSites],["整理対象",c.legacyTargets],["本棚内",c.shelfTargets],["ごみばこ",c.trashTargets]];
  $("metrics").innerHTML=items.map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString("ja-JP")+'</strong><span class="small">'+label+'</span></div>').join("");
- $("metrics").hidden=false;\n $("checks").hidden=false;
+ $("metrics").hidden=false;
+ $("checks").hidden=false;
  const missing=Object.entries(p.problems.missing).map(([k,v])=>k+":"+v).join(" / ");
  const roots=Object.entries(p.problems.rootLegacyCounts).map(([k,v])=>k+":"+v).join(" / ");
  const pass=Object.values(p.problems.missing).every(v=>v===0)&&p.problems.invalidBookmark===0&&Object.values(p.problems.rootLegacyCounts).every(v=>v===0);
