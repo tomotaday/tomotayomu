@@ -112,8 +112,6 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
    url:rawUrl||"",synopsis:String(work.story||""),
    status:work.status,episodeCount:work.episodeCount,
    publishedAt:work.publishedAt,lastPublishedAt:work.lastPublishedAt,
-   keywords:Array.isArray(work.keywords)?work.keywords:[],
-   genres:Array.isArray(work.genres)?work.genres:[],
    siteData:{
     ...(existing?.siteData||{}),isR18,noveltype:work.noveltype,end:work.end
    }};
