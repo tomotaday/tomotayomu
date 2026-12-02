@@ -51,7 +51,8 @@ ul{padding-left:20px;margin:8px 0}.danger{font-weight:700;color:#9b3434}
  <h2>3. 取込ルール</h2>
  <ul class="small">
   <li>対象DB：tomotaYomuWorksDB / version 2 / worksストア（keyPath: id）</li>
-  <li>API項目：作品名、あらすじ、作者名・作者ID、公開日、最新話更新日、総話数、状態、キーワード、ジャンル、なろうAPI属性</li>
+  <li>API項目：作品名、あらすじ、作者名・作者ID、公開日、最新話更新日、総話数、状態</li>
+  <li>ジャンル・キーワード・未使用API属性は新worksへ移行しない</li>
   <li>既存新worksの管理項目：id、shelfId、bookmark、authorKana、authorKanaFirst、authorKanaChecked等を維持</li>
   <li>新規作品はJSON内の管理項目を引き継ぐ</li>
   <li>旧works、Atom、旧作品スナップショットは参照しない</li>
