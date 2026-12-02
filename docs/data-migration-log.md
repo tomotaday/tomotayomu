@@ -1922,3 +1922,33 @@ iPhoneのファイル一覧で、用途ごとにまとまり、その中で日�
 API更新は既存レコードを複製して最新値を反映するため、更新対象の作品では `siteData.legacyFields` も削除するよう修正した。これにより、API更新を行った作品から旧legacyFieldsを段階的に解消できる。ただし、API更新されない作品・ごみばこ作品には適用されず、全件一括削除の代替にはならない。
 
 コード静的確認のみ。実機API更新は未実施。本番DBへの書き込みは行っていない。
+
+## 2026-12-02：なろうAPI日付項目の採用範囲を再確認
+
+ともたよむでAPIから取り込む日付項目は、次の2項目のみとする。
+
+- `publishedAt`：API `general_firstup`。初回登録日（初回掲載日）。
+- `lastPublishedAt`：API `general_lastup`。最新話更新日（最終掲載日）。
+
+API仕様に存在することと、ともたよむで採用することは別。次のAPI項目は採用しない。
+
+- `novelupdated_at`：作品情報等の更新時刻。保存・表示・更新判定に使用しない。
+- `isstop`：長期連載停止フラグ。保存・表示・判定に使用しない。
+- `api_fetched_at`：API取得時刻。作品データとして保存しない。
+
+したがって、過去の本節にある「現行siteData.isstop / novelupdated_atを維持する」という記述は採用仕様ではない。これらは新規登録・カードAPI更新・一括取込の保存対象から除外し、既存のsiteDataに残っている値も整理対象とする。
+
+なお、`registeredAt` はともたよむ側の登録管理日時であり、なろうAPIから取り込む日付項目ではない。API由来の日付を3項目に増やさない。
+
+## 2026-12-02：legacyFields整理ページの追加
+
+`tools/maintenance/narou_legacyFields_cleanup.html` を追加。DB v2 / worksをreadonlyで監査し、対象レコード全体のJSONバックアップを保存した後、明示的な2段階確認と実行ボタンでのみ、なろう作品の `siteData.legacyFields` プロパティを削除する。
+
+- 対象：`site === "narou"` かつ `siteData.legacyFields` を持つレコード。本棚・ごみばこを含む。
+- 他サイト作品は変更しない。
+- `siteData.legacyFields` 以外の値は変更しない。特に `publishedAt`、`lastPublishedAt`、`registeredAt`、`bookmark`、`shelfId`、`deletedAt`、読書位置を保持する。
+- 実行直前に監査時点の全レコードとDB内容が一致することをreadwrite transaction内で再確認し、差分があれば中止する。
+- 整理後に全件再読込し、残件数と変更範囲を検証する。
+- ページを開いただけではDBを書き換えない。本番DBの整理実行は、バックアップ保存後に利用者が明示的に操作する。
+
+このページの追加・公開は、本番DBの整理実行を意味しない。
