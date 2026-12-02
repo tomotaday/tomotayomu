@@ -1878,3 +1878,14 @@ iPhoneのファイル一覧で、用途ごとにまとまり、その中で日�
 - 本番IndexedDB・localStorage・Shortcut・GitHub Actionsへの書き込みは行っていない。
 - 既存本番worksの一括削除・書き換えは行っていない。
 - 本番DBの既存 `genres` / `keywords` を除去する作業は、別途バックアップ・対象件数確認・復元手順を確定してから行う。
+
+
+## 2026-12-02：未使用API補助項目の保存停止
+
+監査対象の旧項目 `isstop`（2,154件）、`novelupdated_at`（2,102件）、`api_fetched_at`（2,066件）について、現行の本棚・登録・API更新コードに参照がないことを静的確認した。作者IDについては共通項目 `authorId` があり、旧 `userid` の候補 `siteData.userid_source` は重複保持と判断した。
+
+このため、なろうの新規登録・変更登録・カードAPI更新・Translator・一括取込の保存経路から、上記4項目を保存しないよう変更した。既存レコードを元にする経路では旧値も除去する。
+
+対照的に、`siteData.noveltype` / `siteData.end` はINDEXで短編判定・作品状態表示に利用され、`siteData.isR18` はR18区分に利用されるため維持する。`siteData.sourceUrl` は変更登録画面のURL補完候補として維持する。
+
+6ファイルのJavaScript構文検査は成功。実機確認・既存DBからの一括削除は未実施。
