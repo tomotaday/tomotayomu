@@ -262,12 +262,12 @@ async function saveManualWork(){
   if(!ncode)throw new Error("メタデータからNコードを取得できません。");
   if(!title||!writer)throw new Error("作品タイトルまたは作者名がありません。");
   const urlInput=String(data.source_url||data.url||"").trim();
-  const suppliedUrl=urlInput?canonicalNarouWorkUrl(urlInput):"";
-  if(urlInput&&!suppliedUrl)throw new Error("メタデータ内の作品情報URLの形式を確認してください。");
   const detected=classifyWorkType(data,urlInput),chosenType=document.getElementById("workType").value||detected;
   if(!chosenType)throw new Error("作品区分を選択してください。");
   if(detected&&detected!==chosenType)throw new Error("自動判定結果と選択した作品区分が一致しません。メタデータを確認してください。");
-  const rawUrl=suppliedUrl||buildNarouUrl(ncode,chosenType);
+  // 取得元URLのドメインは過去データの誤りを引き継ぐ可能性があるため、
+  // 保存URLはNコードと確定した作品区分から必ず正規生成する。
+  const rawUrl=buildNarouUrl(ncode,chosenType);
   const expectedHost=chosenType==="r18"?"novel18.syosetu.com":"ncode.syosetu.com",parsedUrl=new URL(rawUrl);
   if(parsedUrl.hostname.toLowerCase()!==expectedHost||ncodeFromUrl(rawUrl)!==ncode)throw new Error("作品URLと作品区分またはNコードが一致しません。");
   const disclosure=String(data.disclosure||"").trim();
