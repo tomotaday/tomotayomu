@@ -116,6 +116,7 @@ async function saveWork(work,rawUrl,manualAuthorId=""){
     ...(existing?.siteData||{}),isR18,noveltype:work.noveltype,end:work.end
    }};
   delete saved.siteData.legacyFields;delete saved.siteData.genreText;delete saved.siteData.disclosure;
+  for(const key of ["isstop","novelupdated_at","api_fetched_at","userid_source"])delete saved.siteData[key];
   for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete saved.siteData[key];
   await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(saved);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"))});
   return {shelfName:shelf?.shelf_name||"未分類",existing:false,work:saved,authorId:matchedAuthorId};
