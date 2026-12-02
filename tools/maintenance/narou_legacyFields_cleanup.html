@@ -184,8 +184,10 @@ $("preview").addEventListener("click",async()=>{
 });
 $("backup").addEventListener("click",()=>{
  if(!previewState||working)return;
- const stamp=new Date().toISOString().replace(/[:.]/g,"-");
- downloadJson("tomotayomu-narou-legacyFields-backup-"+stamp+".json",{backup:"narou_legacyFields_cleanup_backup_v1",createdAt:new Date().toISOString(),database:previewState.database,counts:previewState.counts,records:previewState.targets});
+ const now=new Date();
+ const jst=new Date(now.getTime()+9*60*60*1000);
+ const stamp=String(jst.getUTCFullYear()).slice(-2)+String(jst.getUTCMonth()+1).padStart(2,"0")+String(jst.getUTCDate()).padStart(2,"0")+String(jst.getUTCHours()).padStart(2,"0")+String(jst.getUTCMinutes()).padStart(2,"0");
+ downloadJson("ty_bak_"+stamp+".json",{backup:"narou_legacyFields_cleanup_backup_v1",createdAt:new Date().toISOString(),database:previewState.database,counts:previewState.counts,records:previewState.targets});
  backupSaved=true;setStatus("backupStatus","バックアップJSONのダウンロードを開始しました。端末に保存されたことを確認してから、下の確認欄にチェックしてください。","ok");updateExecute();
 });
 $("confirmBackup").addEventListener("change",updateExecute);
