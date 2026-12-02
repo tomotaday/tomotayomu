@@ -41,8 +41,6 @@ th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertic
 const $=id=>document.getElementById(id);
 const BACKUP_DB_NAMES=['tomotaYomuWorksDB','tomotaYomuAtomDB','tomotaMemoDB'];
 const KNOWN_NON_BACKUP_DB_NAMES=['tomotaYomuDB','tomotaYomu_rebuild'];
-function cell(row,value,tag='td'){const el=document.createElement(tag);el.textContent=String(value);row.appendChild(el);return el}
-function table(headers){const t=document.createElement('table'),h=document.createElement('tr');headers.forEach(x=>cell(h,x,'th'));t.appendChild(h);return t}
 async function openExisting(name){
  if(typeof indexedDB.databases==='function'){
   const known=await indexedDB.databases();
@@ -55,58 +53,6 @@ async function openExisting(name){
   req.onerror=()=>{if(upgraded)resolve({missing:true});else reject(req.error||new Error(name+' を開けません'))};
   req.onblocked=()=>reject(new Error(name+' が別画面で使用中です'));
  });
-}
-function countStore(db,name){return new Promise((resolve,reject)=>{
- const tx=db.transaction(name,'readonly'),req=tx.objectStore(name).count();
- req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error||new Error(name+' の件数取得失敗'));
- tx.onabort=()=>reject(tx.error||new Error(name+' の読み取り中断'));
-})}
-async function inspectDB(name){
- const opened=await openExisting(name);if(opened.missing)return {name,missing:true};
- const db=opened.db;try{
-  const stores=Array.from(db.objectStoreNames),rows=[];
-  for(const name of stores){
-   const tx=db.transaction(name,'readonly'),st=tx.objectStore(name);
-   const keyPath=st.keyPath===null?'(なし)':Array.isArray(st.keyPath)?st.keyPath.join(', '):st.keyPath;
-   const indexes=Array.from(st.indexNames).map(n=>{const x=st.index(n);return n+' → '+(Array.isArray(x.keyPath)?x.keyPath.join(', '):x.keyPath)+(x.unique?' [unique]':'')+(x.multiEntry?' [multiEntry]':'')});
-   rows.push({name,keyPath,autoIncrement:st.autoIncrement,indexes,count:await countStore(db,name)});
-  }
-  return {name,version:db.version,rows};
- }finally{db.close()}
-}
-async function diagnose(){
- const button=$('run'),report=['【ともたよむ 保存領域調査結果】','調査日時：'+new Date().toLocaleString('ja-JP'),''];
- button.disabled=true;$('copyReport').disabled=true;$('reportText').value='調査中…';$('copyStatus').textContent='';
- $('dbStatus').textContent='調査中…';$('lsStatus').textContent='調査中…';$('dbResult').replaceChildren();$('lsResult').replaceChildren();
- try{
-  const listed=typeof indexedDB.databases==='function'?await indexedDB.databases():null;
-  const discovered=listed?listed.map(x=>x.name).filter(Boolean):[];
-  const names=Array.from(new Set([...BACKUP_DB_NAMES,...KNOWN_NON_BACKUP_DB_NAMES,...discovered]));
-  const results=[];for(const name of names)results.push(await inspectDB(name));
-  const unknown=discovered.filter(name=>!BACKUP_DB_NAMES.includes(name)&&!KNOWN_NON_BACKUP_DB_NAMES.includes(name));
-  const total=results.reduce((n,x)=>n+(x.rows||[]).reduce((m,r)=>m+r.count,0),0);
-  $('dbStatus').textContent='確認したDB：'+results.filter(x=>!x.missing).length+'｜全ストア合計レコード：'+total+'｜'+new Date().toLocaleString('ja-JP');
-  report.push('■ IndexedDB','確認したDB：'+results.filter(x=>!x.missing).length,'全ストア合計レコード：'+total+'件','通常バックアップ対象DB：'+BACKUP_DB_NAMES.join('／'),'通常対象外DB：'+KNOWN_NON_BACKUP_DB_NAMES.join('／'),'未知のDB：'+(listed?(unknown.join('／')||'なし'):'一覧取得API非対応のため確認不可'));
-  for(const result of results){
-   report.push(result.name+(result.missing?'：未作成':'：version '+result.version));
-   if(result.rows)result.rows.forEach(r=>report.push('  '+r.name+'：'+r.count+'件（keyPath：'+r.keyPath+'／自動採番：'+(r.autoIncrement?'はい':'いいえ')+'）'));else report.push('  ストア情報なし');
-   report.push('');
-   const box=document.createElement('div');box.style.marginTop='14px';const title=document.createElement('p');
-   title.textContent=result.name+' '+(result.missing?'（このブラウザでは未作成）':'｜version '+result.version);box.appendChild(title);
-   if(result.rows){const t=table(['ストア','keyPath','自動採番','インデックス','件数']);result.rows.forEach(r=>{const tr=document.createElement('tr');cell(tr,r.name);cell(tr,r.keyPath);cell(tr,r.autoIncrement?'はい':'いいえ');cell(tr,r.indexes.join('\n')||'なし');cell(tr,r.count);t.appendChild(tr)});box.appendChild(t)}
-   $('dbResult').appendChild(box);
-  }
- }catch(e){const msg=e.message||String(e);$('dbStatus').textContent='IndexedDB調査エラー：'+msg;report.push('■ IndexedDB調査エラー',msg,'')}
- try{
-  const rows=[];let total=0;for(let i=0;i<localStorage.length;i++){const key=localStorage.key(i);if(key===null)continue;const value=localStorage.getItem(key)||'';const bytes=(key.length+value.length)*2;total+=bytes;rows.push({key,bytes})}
-  rows.sort((a,b)=>b.bytes-a.bytes);
-  $('lsStatus').textContent='キー数：'+rows.length+'｜概算合計：'+(total/1024).toFixed(1)+' KB｜'+new Date().toLocaleString('ja-JP');
-  report.push('■ localStorage','キー数：'+rows.length,'概算合計：約'+(total/1024).toFixed(1)+' KB');rows.forEach(r=>report.push('  '+r.key+'（約'+r.bytes+' bytes）'));report.push('');
-  const t=table(['キー名','概算容量']);rows.forEach(r=>{const tr=document.createElement('tr');cell(tr,r.key);cell(tr,r.bytes.toLocaleString()+' bytes');t.appendChild(tr)});$('lsResult').appendChild(t);
- }catch(e){const msg=e.message||String(e);$('lsStatus').textContent='localStorage調査エラー：'+msg;report.push('■ localStorage調査エラー',msg,'')}
- report.push('■ 調査エラー');if(report.some(x=>x.includes('調査エラー')&&x!=='■ 調査エラー'))report.push('上記を確認してください');else report.push('なし');
- report.push('','※この調査は読み取り専用です。バックアップファイルの作成とは別の操作です。');
- $('reportText').value=report.join('\n');$('copyReport').disabled=false;button.disabled=false;
 }
 function validateJsonSafe(value,path,stack=new WeakSet()){
  if(value===null||typeof value==='string'||typeof value==='boolean')return;
@@ -168,7 +114,7 @@ async function exportAllData(){
   for(let i=0;i<localStorage.length;i++){
    const key=localStorage.key(i);if(key!==null)local[key]=localStorage.getItem(key);
   }
-  const payload={format:'tomotayomu-storage-backup',formatVersion:3,exportedAt,origin:location.origin,excludedDatabases,databases,localStorage:local};
+  const payload={format:'tomotayomu-storage-backup',formatVersion:3,exportedAt,origin:location.origin,excludedDatabases:excludedExisting,databases,localStorage:local};
   const json=JSON.stringify(payload);
   if(!json)throw new Error('JSONデータを作成できませんでした');
   const check=JSON.parse(json);
