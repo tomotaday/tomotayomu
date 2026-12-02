@@ -132,7 +132,7 @@ function translateNarouToCommonWork(raw,existingWork){
  if(work.siteData&&typeof work.siteData==="object"){
   work.siteData=structuredClone(work.siteData);
   delete work.siteData.legacyFields;
-  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure"])delete work.siteData[key];
+  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure","isstop","novelupdated_at","api_fetched_at","userid_source"])delete work.siteData[key];
  }
  // しおりは唯一の読書状態。欠落は未読(null)として正規化。
  if(!Object.prototype.hasOwnProperty.call(work,"bookmark"))work.bookmark=null;
