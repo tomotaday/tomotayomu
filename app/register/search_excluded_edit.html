@@ -167,7 +167,7 @@ el("save").addEventListener("click",async()=>{
   };
   db=await openDB();
   delete updated.genres;delete updated.keywords;
-  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","userid"])delete updated.siteData[key];
+  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","userid","isstop","novelupdated_at","api_fetched_at","userid_source"])delete updated.siteData[key];
   delete updated.siteData.legacyFields;delete updated.siteData.genreText;delete updated.siteData.disclosure;
   await new Promise((resolve,reject)=>{
    const tx=db.transaction("works","readwrite");
