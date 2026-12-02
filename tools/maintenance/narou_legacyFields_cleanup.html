@@ -98,7 +98,7 @@ function canonicalProblems(narou){
 function makePreview(all){
  const narou=all.filter(w=>w&&w.site==="narou"),targets=narou.filter(isLegacyTarget),trash=targets.filter(w=>!!w.deletedAt),shelf=targets.filter(w=>!w.deletedAt);
  const problems=canonicalProblems(narou);
- return {createdAt:new Date().toISOString(),database:{name:DB_NAME,version:DB_VERSION,store:STORE},counts:{allRecords:all.length,narou:narou.length,otherSites:all.length-narou.length,legacyTargets:targets.length,shelfTargets:shelf.length,trashTargets:trash.length},problems,targets:targets.map(w=>clone(w))};
+ return {createdAt:new Date().toISOString(),database:{name:DB_NAME,version:DB_VERSION,store:STORE},counts:{allRecords:all.length,narou:narou.length,otherSites:all.length-narou.length,legacyTargets:targets.length,shelfTargets:shelf.length,trashTargets:trash.length},problems,allRecords:clone(all),targets:targets.map(w=>clone(w))};
 }
 function renderPreview(p){
  const c=p.counts,items=[["works全件",c.allRecords],["なろう作品",c.narou],["他サイト作品",c.otherSites],["整理対象",c.legacyTargets],["本棚内",c.shelfTargets],["ごみばこ",c.trashTargets]];
@@ -147,12 +147,18 @@ function cleanup(){
   req.onsuccess=()=>{
    const db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains(STORE)){db.close();reject(new Error("DB構造が変化しています"));return;}
    let tx;try{tx=db.transaction(STORE,"readwrite")}catch(e){db.close();reject(e);return;}
-   const store=tx.objectStore(STORE),cursorReq=store.openCursor();let changed=0;
-   cursorReq.onsuccess=()=>{const cursor=cursorReq.result;if(!cursor)return;const w=cursor.value;
-    if(isLegacyTarget(w)){const next=clone(w);const sd=clone(next.siteData);delete sd.legacyFields;next.siteData=sd;cursor.update(next);changed++;}
-    cursor.continue();
+   const store=tx.objectStore(STORE);let changed=0;
+   const verifyReq=store.getAll();
+   verifyReq.onsuccess=()=>{
+    if(!equalJson(verifyReq.result||[],previewState.allRecords)){try{tx.abort()}catch{}return;}
+    const cursorReq=store.openCursor();
+    cursorReq.onsuccess=()=>{const cursor=cursorReq.result;if(!cursor)return;const w=cursor.value;
+     if(isLegacyTarget(w)){const next=clone(w);const sd=clone(next.siteData);delete sd.legacyFields;next.siteData=sd;cursor.update(next);changed++;}
+     cursor.continue();
+    };
+    cursorReq.onerror=()=>{try{tx.abort()}catch{}};
    };
-   cursorReq.onerror=()=>{try{tx.abort()}catch{}};
+   verifyReq.onerror=()=>{try{tx.abort()}catch{}};
    tx.oncomplete=()=>{db.close();resolve(changed);};
    tx.onabort=()=>{const err=tx.error||new Error("整理transactionが中止されました");db.close();reject(err);};
    tx.onerror=()=>{};
