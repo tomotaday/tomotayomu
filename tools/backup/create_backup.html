@@ -41,6 +41,8 @@ th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertic
 const $=id=>document.getElementById(id);
 const BACKUP_DB_NAMES=['tomotaYomuWorksDB','tomotaYomuAtomDB','tomotaMemoDB'];
 const KNOWN_NON_BACKUP_DB_NAMES=['tomotaYomuDB','tomotaYomu_rebuild'];
+const UNDEFINED_MARKER_KEY='__tomotayomu_backup_type_v1__';
+const UNDEFINED_MARKER_VALUE='undefined';
 async function openExisting(name){
  if(typeof indexedDB.databases==='function'){
   const known=await indexedDB.databases();
@@ -57,7 +59,8 @@ async function openExisting(name){
 function validateJsonSafe(value,path,stack=new WeakSet()){
  if(value===null||typeof value==='string'||typeof value==='boolean')return;
  if(typeof value==='number'){if(!Number.isFinite(value))throw new Error(path+' にJSONで安全に保存できない数値があります');return;}
- if(typeof value==='undefined'||typeof value==='bigint'||typeof value==='function'||typeof value==='symbol')throw new Error(path+' にJSONで保持できない値（'+typeof value+'）があります');
+ if(typeof value==='undefined')return;
+ if(typeof value==='bigint'||typeof value==='function'||typeof value==='symbol')throw new Error(path+' にJSONで保持できない値（'+typeof value+'）があります');
  if(typeof value!=='object')throw new Error(path+' に未対応の値があります');
  if(value instanceof Date||value instanceof Blob||value instanceof ArrayBuffer||ArrayBuffer.isView(value)||value instanceof Map||value instanceof Set||value instanceof RegExp)throw new Error(path+' にJSON化で形が変わるデータ型（'+Object.prototype.toString.call(value)+'）があります');
  const proto=Object.getPrototypeOf(value);if(!Array.isArray(value)&&proto!==Object.prototype&&proto!==null)throw new Error(path+' に未対応のオブジェクト型があります');
@@ -115,7 +118,7 @@ async function exportAllData(){
    const key=localStorage.key(i);if(key!==null)local[key]=localStorage.getItem(key);
   }
   const payload={format:'tomotayomu-storage-backup',formatVersion:3,exportedAt,origin:location.origin,excludedDatabases:excludedExisting,databases,localStorage:local};
-  const json=JSON.stringify(payload);
+  const json=JSON.stringify(payload,(key,value)=>value===undefined?{[UNDEFINED_MARKER_KEY]:UNDEFINED_MARKER_VALUE}:value);
   if(!json)throw new Error('JSONデータを作成できませんでした');
   const check=JSON.parse(json);
   const checks=[];
