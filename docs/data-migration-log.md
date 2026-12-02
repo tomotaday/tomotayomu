@@ -2003,3 +2003,50 @@ API仕様に存在することと、ともたよむで採用することは別�
 - `siteData.legacyFields` のなろう作品4,041件の整理は、iPhone実機での実行後検証まで完了。
 - 本記録が示すのは `legacyFields` の整理完了であり、なろう作品データ全体・作者管理・Atom更新・カクヨム・noteを含むプロジェクト全体の移行完了を意味しない。
 - `siteData.isstop` / `siteData.novelupdated_at` / `siteData.api_fetched_at` など、別途整理対象とした項目の既存値整理は別工程として扱う。
+
+
+## 2026-12-03：専用バックアップページ・復元テストのiPhone実機検証完了
+
+### 専用バックアップページ
+
+- 専用ページ：`tools/backup/create_backup.html`
+- 管理設定用棚に「💾 データ保全」グループを設け、「バックアップを作成」から開けるようにした。
+- 通常バックアップ対象：現役IndexedDB 3 DB（`tomotaYomuWorksDB` / `tomotaYomuAtomDB` / `tomotaMemoDB`）の全ストア・全レコード、およびlocalStorage全キー・全値。
+- 旧DB `tomotaYomuDB`、再構築用DB `tomotaYomu_rebuild`、その他未知のDBは通常バックアップ対象外。検出した対象外DB名は作成結果・JSONに記録する。
+- ファイル名：`ty_bak_YYMMDDhhmm.json`（JST）。
+- IndexedDB/localStorageは読み取り専用。バックアップ生成後にDB・ストア・レコード件数を照合してからダウンロードする。
+
+### undefined値の保持対応
+
+- 初回実機バックアップで `tomotaYomuWorksDB/works` の18番目のレコードにある `siteData.userid: undefined` がJSON検査により拒否され、バックアップ作成が停止した。
+- IndexedDBでは保持できる `undefined` をJSONで欠落させないため、専用型マーカーへ変換して保存する方式に修正。
+- 復元テストページでは同マーカーを元の `undefined` に戻してテストDBへ書き込み、復元後の比較でも同値として扱う。
+- `bigint` / function / symbol / 循環参照等、未対応値の安全検査は維持。
+- 本番DBの値を補正・変更したわけではない。
+
+### iPhone実機でのバックアップ・復元検証
+
+- 利用者が専用バックアップページからJSONを作成し、iPhoneのファイルへ保存できたことを確認。
+- 復元テストページでJSON検査成功。
+- バックアップ内容：IndexedDB 3 DB / 5ストア / 合計5,146レコード、localStorage 54キー。
+  - `tomotaYomuWorksDB` version 2：`shelves` 13件、`works` 4,150件（計4,163件）。
+  - `tomotaYomuAtomDB` version 1：`entries` 956件、`meta` 2件（計958件）。
+  - `tomotaMemoDB` version 1：`items` 25件。
+- 専用テスト領域へ全IndexedDBを復元し、全ストア・全レコード・全主キー・全インデックスの照合が成功。
+- localStorageはJSON内の54キー・値を読み取り検査。実localStorageへの復元はこのテストでは実施していない。
+- 復元結果画面で「本番領域への変更：なし」を確認。
+- 利用者が「今回作成したテスト領域を削除」を実行。テストDBの後片付け完了を確認。
+
+### 実装履歴
+
+- PR #48：専用バックアップページ、管理設定用棚の入口、ガイド追記。
+- PR #49：undefined値の型マーカー保存・復元対応。
+- 復元テストページ：`tools/diagnostic/restore_test.html`
+- バックアップガイド：`docs/guides/backup_restore_guide.html`
+
+### 完了範囲と注意
+
+- 現行3 DBとlocalStorageを対象としたJSONバックアップの作成・ファイル保存、およびIndexedDB部分のテスト復元・全件照合までiPhone実機で確認した。
+- localStorageはJSON内の検査までで、実ストレージへの復元・アプリ起動後の完全復旧試験は未実施。
+- 旧DB・再構築用DB・未知DBは通常バックアップ対象外。必要な場合は別途保全方法を決める。
+- 今回の検証はバックアップJSONの復元可能性を確認したものであり、別端末への本番復旧やアプリ全体の完全復旧を保証するものではない。
