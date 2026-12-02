@@ -68,7 +68,7 @@ async function saveToTarget(target){
    const sourceUrl="https://"+novelHost+"/"+fetchedWork.ncode.toLowerCase()+"/";
    const genreSources=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"];
    const genres=genreSources.filter(key=>Object.prototype.hasOwnProperty.call(fetchedWork,key)&&fetchedWork[key]!==null&&fetchedWork[key]!=="").map(source=>({source,value:fetchedWork[source]}));
-   const keywords=fetchedWork.keyword.trim().split(/\\s+/u).filter(Boolean);
+   const keywords=fetchedWork.keyword.trim().split(/\s+/u).filter(Boolean);
    const apiFetchedAt=new Date().toISOString();
    const record={
     id,site:"narou",workId:fetchedWork.ncode,title:fetchedWork.title||"",authorName:fetchedWork.writer||"",
