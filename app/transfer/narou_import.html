@@ -64,8 +64,7 @@ const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2,STORE="works";
 const EXPECTED=3657,EXPECTED_NORMAL=1453,EXPECTED_R18=2204;
 const $=id=>document.getElementById(id);
 let payload=null,plan=null;
-const GENRE_FIELDS=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"];
-const API_FIELDS=["title","synopsis","authorName","authorId","status","episodeCount","publishedAt","lastPublishedAt","keywords","genres","url"];
+ const API_FIELDS=["title","synopsis","authorName","authorId","status","episodeCount","publishedAt","lastPublishedAt","keywords","genres","url"];
 function fail(m){throw Error(m)}
 function clone(v){return structuredClone(v)}
 function formatApiDate(v,key){
@@ -90,27 +89,25 @@ function convertApiRow(row,existing,exportedAt){
  else if(novelType===1&&end===0)status="完結";
  else if(novelType===1&&end===1)status="連載中";
  else fail(ncode+"：novel_type/endの組合せが不正です（"+novelType+"/"+end+"）");
- const genres=GENRE_FIELDS.filter(k=>Object.prototype.hasOwnProperty.call(raw,k)&&raw[k]!==null&&raw[k]!=="").map(source=>({source,value:raw[source]}));
- const keywords=typeof raw.keyword==="string"?raw.keyword.trim().split(/\s+/u).filter(Boolean):[];
- const work=existing?clone(existing):{id:"narou:"+ncode,site:"narou",workId:ncode,shelfId:"",bookmark:null};
+  const work=existing?clone(existing):{id:"narou:"+ncode,site:"narou",workId:ncode,shelfId:"",bookmark:null};
  const api={
   title:raw.title,synopsis:raw.story,authorName:raw.writer,
   authorId:isR18?(existing?.authorId??null):raw.userid,status,
   episodeCount:raw.general_all_no,publishedAt:formatApiDate(raw.general_firstup,ncode+" general_firstup"),
-  lastPublishedAt:formatApiDate(raw.general_lastup,ncode+" general_lastup"),keywords,genres,
+  lastPublishedAt:formatApiDate(raw.general_lastup,ncode+" general_lastup"),
   url:"https://"+(isR18?"novel18.syosetu.com":"ncode.syosetu.com")+"/"+ncode.toLowerCase()+"/"
  };
  for(const key of API_FIELDS)work[key]=clone(api[key]);
  const siteData=work.siteData&&typeof work.siteData==="object"?clone(work.siteData):{};
  delete siteData.legacyFields;
  Object.assign(siteData,{
-  noveltype:novelType,end,keyword:typeof raw.keyword==="string"?raw.keyword:"",
-  genre:raw.genre??null,biggenre:raw.biggenre??null,nocgenre:raw.nocgenre??null,
+  noveltype:novelType,end,
   isstop:raw.isstop??0,novelupdated_at:raw.novelupdated_at??"",
   api_fetched_at:exportedAt,userid_source:raw.userid??0,
   authorType:isR18?"r18":"normal",isR18
  });
- for(const key of ["isr15","isbl","isgl","iszankoku","istensei","istenni"])if(Object.prototype.hasOwnProperty.call(raw,key))siteData[key]=raw[key];
+  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure"])delete siteData[key];
+ delete work.keywords;delete work.genres;
  work.siteData=siteData;
  // Canonical works has no duplicate/legacy reading fields.
  for(const key of ["updatedAt","createdAt","reading","characterCount","newUrl"])delete work[key];
