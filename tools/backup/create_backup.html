@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f7f7fb">
+<title>ともたよむ｜データバックアップ</title>
+<style>
+:root{color-scheme:light;--ink:#273044;--muted:#687386;--line:#dfe4ed;--paper:#fff;--bg:#f5f7fb;--accent:#526b9a}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:780px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 4px}h2{font-size:1.08rem;margin:0 0 10px}
+.lead,.muted,.small{color:var(--muted)}.lead{margin:0 0 16px}.small{font-size:.82rem}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+button{border:0;border-radius:10px;background:var(--accent);color:white;padding:11px 16px;font-size:1rem}
+button:disabled{opacity:.5}table{width:100%;border-collapse:collapse;font-size:.88rem;overflow-wrap:anywhere}
+th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
+.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}.tag{display:inline-block;background:#edf1f8;border-radius:6px;padding:2px 7px;font-size:.8rem}
+</style>
+</head>
+<body><main>
+<p style="margin:0 0 14px"><a href="../../index.html">← ともたよむ本棚へ戻る</a></p>
+<h1>💾 ともたよむ｜データバックアップ</h1>
+<p class="lead">本棚・作品・作者Atom・ともためも・ブラウザ設定をまとめて保存します。</p>
+<p class="small">バックアップ形式：v3（formatVersion: 3）｜ファイル名：ty_bak_YYMMDDhhmm.json（日本時間）</p>
+<section class="panel">
+<h2>バックアップを作成</h2>
+<p>次の保存データを読み取り、1つのJSONファイルにまとめます。</p>
+<ul class="small">
+<li>作品・棚DB：tomotaYomuWorksDB（全ストア・全レコード）</li>
+<li>作者Atom DB：tomotaYomuAtomDB（全ストア・全レコード）</li>
+<li>ともためもDB：tomotaMemoDB（全ストア・全レコード）</li>
+<li>localStorage：全キー・全値</li>
+</ul>
+<p class="small">旧DB tomotaYomuDB・再構築用DB tomotaYomu_rebuild・その他の未知のDBは通常バックアップ対象外です。検出した対象外DB名は、作成結果に表示します。</p>
+<p class="small">このページはデータを読み取るだけです。元のDB・localStorageを変更・削除しません。JSON作成後、件数を照合してからダウンロードを開始します。</p>
+<button id="export" type="button" style="display:block;width:100%;padding:16px;font-size:1.05rem">💾 バックアップJSONを作成・保存</button>
+<div id="exportStatus" class="status" style="margin-top:14px">バックアップ：未実行</div>
+</section>
+<script>
+(()=>{'use strict';
+const $=id=>document.getElementById(id);
+const BACKUP_DB_NAMES=['tomotaYomuWorksDB','tomotaYomuAtomDB','tomotaMemoDB'];
+const KNOWN_NON_BACKUP_DB_NAMES=['tomotaYomuDB','tomotaYomu_rebuild'];
+async function openExisting(name){
+ if(typeof indexedDB.databases==='function'){
+  const known=await indexedDB.databases();
+  if(!known.some(x=>x.name===name))return {missing:true};
+ }
+ return await new Promise((resolve,reject)=>{
+  let upgraded=false;const req=indexedDB.open(name);
+  req.onupgradeneeded=()=>{upgraded=true;try{req.transaction.abort()}catch(e){}};
+  req.onsuccess=()=>{if(upgraded){req.result.close();resolve({missing:true})}else resolve({db:req.result})};
+  req.onerror=()=>{if(upgraded)resolve({missing:true});else reject(req.error||new Error(name+' を開けません'))};
+  req.onblocked=()=>reject(new Error(name+' が別画面で使用中です'));
+ });
+}
+function validateJsonSafe(value,path,stack=new WeakSet()){
+ if(value===null||typeof value==='string'||typeof value==='boolean')return;
+ if(typeof value==='number'){if(!Number.isFinite(value))throw new Error(path+' にJSONで安全に保存できない数値があります');return;}
+ if(typeof value==='undefined'||typeof value==='bigint'||typeof value==='function'||typeof value==='symbol')throw new Error(path+' にJSONで保持できない値（'+typeof value+'）があります');
+ if(typeof value!=='object')throw new Error(path+' に未対応の値があります');
+ if(value instanceof Date||value instanceof Blob||value instanceof ArrayBuffer||ArrayBuffer.isView(value)||value instanceof Map||value instanceof Set||value instanceof RegExp)throw new Error(path+' にJSON化で形が変わるデータ型（'+Object.prototype.toString.call(value)+'）があります');
+ const proto=Object.getPrototypeOf(value);if(!Array.isArray(value)&&proto!==Object.prototype&&proto!==null)throw new Error(path+' に未対応のオブジェクト型があります');
+ if(stack.has(value))throw new Error(path+' に循環参照があります');
+ stack.add(value);
+ for(const key of Reflect.ownKeys(value)){if(typeof key==='symbol')throw new Error(path+' にシンボルキーがあります');validateJsonSafe(value[key],path+'.'+key,stack)}
+ stack.delete(value);
+}
+async function exportAllData(){
+ const button=$('export'),status=$('exportStatus');
+ button.disabled=true;status.textContent='取り出し中… DBと保存データを読み取っています。画面を閉じないでください。';
+ const exportedAt=new Date().toISOString(),databases=[];
+ try{
+  const names=BACKUP_DB_NAMES.slice();
+  let excludedExisting=[];
+  if(typeof indexedDB.databases==='function'){
+   const listed=await indexedDB.databases();
+   excludedExisting=listed.map(x=>x.name).filter(name=>name&&!BACKUP_DB_NAMES.includes(name));
+  }
+  for(const dbName of names){
+   const opened=await openExisting(dbName);
+   if(opened.missing)continue;
+   const db=opened.db;
+   try{
+    const storeNames=Array.from(db.objectStoreNames),stores={};
+    for(const storeName of storeNames){
+     const result=await new Promise((resolve,reject)=>{
+      let tx;
+      try{tx=db.transaction(storeName,'readonly')}catch(e){reject(e);return}
+      const store=tx.objectStore(storeName),getReq=store.getAll(),countReq=store.count(),keys=[];
+      const cursorReq=store.openKeyCursor();
+      const schema={keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(indexName=>{const index=store.index(indexName);return {name:index.name,keyPath:index.keyPath,unique:index.unique,multiEntry:index.multiEntry}})};
+      let records,count,gotRecords=false,gotCount=false,gotKeys=false;
+      const finish=()=>{if(gotRecords&&gotCount&&gotKeys)resolve({records,count,keys,schema})};
+      cursorReq.onsuccess=()=>{const cursor=cursorReq.result;if(cursor){keys.push(cursor.primaryKey);cursor.continue()}else{gotKeys=true;finish()}};
+      cursorReq.onerror=()=>reject(cursorReq.error||new Error(storeName+' キー取得失敗'));
+      getReq.onsuccess=()=>{records=getReq.result;gotRecords=true;finish()};
+      countReq.onsuccess=()=>{count=countReq.result;gotCount=true;finish()};
+      getReq.onerror=()=>reject(getReq.error||new Error(storeName+' getAll失敗'));
+      countReq.onerror=()=>reject(countReq.error||new Error(storeName+' count失敗'));
+      tx.onabort=()=>reject(tx.error||new Error(storeName+' 読み取り中断'));
+      tx.onerror=()=>reject(tx.error||new Error(storeName+' 読み取りエラー'));
+     });
+     if(result.records.length!==result.count)throw new Error(dbName+'/'+storeName+' 件数不一致');
+     validateJsonSafe(result.records,dbName+'/'+storeName);
+     if(result.keys.length!==result.count)throw new Error(dbName+'/'+storeName+' キー件数不一致');
+     validateJsonSafe(result.keys,dbName+'/'+storeName+' keys');
+     stores[storeName]={...result.schema,count:result.count,records:result.records,keys:result.keys};
+    }
+    databases.push({name:dbName,version:db.version,stores});
+   }finally{db.close()}
+  }
+  const local={};
+  for(let i=0;i<localStorage.length;i++){
+   const key=localStorage.key(i);if(key!==null)local[key]=localStorage.getItem(key);
+  }
+  const payload={format:'tomotayomu-storage-backup',formatVersion:3,exportedAt,origin:location.origin,excludedDatabases:excludedExisting,databases,localStorage:local};
+  const json=JSON.stringify(payload);
+  if(!json)throw new Error('JSONデータを作成できませんでした');
+  const check=JSON.parse(json);
+  const checks=[];
+  for(const db of check.databases)for(const [storeName,store] of Object.entries(db.stores)){
+   if(!Array.isArray(store.records)||store.records.length!==store.count||!Array.isArray(store.keys)||store.keys.length!==store.count)throw new Error(db.name+'/'+storeName+' 保存後照合失敗');
+   checks.push({db:db.name,store:storeName,count:store.count});
+  }
+  const localCount=Object.keys(check.localStorage).length;
+  if(localCount!==Object.keys(local).length)throw new Error('localStorage件数照合失敗');
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');
+  const now=new Date(),jst=new Date(now.getTime()+9*60*60*1000),pad=n=>String(n).padStart(2,'0');
+  const stamp=String(jst.getUTCFullYear()).slice(-2)+pad(jst.getUTCMonth()+1)+pad(jst.getUTCDate())+pad(jst.getUTCHours())+pad(jst.getUTCMinutes());
+  a.href=url;a.download='ty_bak_'+stamp+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const total=checks.reduce((n,x)=>n+x.count,0);
+  status.textContent='取り出しデータを作成しました。\nDB：'+databases.length+'個／ストア：'+checks.length+'個／IndexedDBレコード：'+total+'件／localStorage：'+localCount+'キー\n通常対象外として除外した既存DB：'+(excludedExisting.join('、')||'検出なし')+'\nJSON内の件数照合：すべて一致\nファイル名：'+a.download+'\n\n重要：この表示はブラウザが保存処理を開始したことを示します。iPhoneの「ファイル」アプリ等でファイルが実際に保存されたことを確認してください。ファイルを開き、formatが tomotayomu-storage-backup であることも確認してください。';
+ }catch(e){status.textContent='取り出し失敗：'+(e.message||String(e))+'\nファイルは完成していない可能性があります。元データは変更していません。'}
+ finally{button.disabled=false}
+}
+$('export').addEventListener('click',exportAllData);
+})();
+</script></body></html>

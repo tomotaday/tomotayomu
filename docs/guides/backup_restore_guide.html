@@ -31,11 +31,12 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <h2>1. 関連ページと役割</h2>
 <table>
 <tr><th>ファイル</th><th>役割</th></tr>
-<tr><td><code>tools/diagnostic/storage_inventory.html</code></td><td>保存領域を読み取り専用で調査し、IndexedDB・localStorage等をJSONへ書き出すバックアップ作成ページ。</td></tr>
+<tr><td><code>tools/backup/create_backup.html</code></td><td>管理設定用棚から開く、日常利用向けのバックアップ専用ページ。現役3 DBの全ストア・全レコードとlocalStorage全件をJSONへ保存する。</td></tr>
+<tr><td><code>tools/diagnostic/storage_inventory.html</code></td><td>保存領域を読み取り専用で調査し、DB構成・件数・対象外DBを確認する診断ページ。従来のバックアップ出力機能も維持する。</td></tr>
 <tr><td><code>tools/diagnostic/restore_test.html</code></td><td>バックアップJSONを検査し、専用の検証用DBへ復元して読み戻し照合するページ。</td></tr>
 
 </table>
-<p><code>storage_inventory.html</code> は保存領域を調査してバックアップJSONを作成する。<code>restore_test.html</code> はバックアップ内のIndexedDBを専用DBへ復元し、全件照合する。localStorageは現行コードではJSON内のキー・値・文字列長を検査するだけで、専用localStorageへの書き戻しは行わない。復元した専用DBで本体アプリを起動する機能とも異なるため、アプリ全体の起動・表示まで確認したとは扱わない。</p>
+<p><code>create_backup.html</code> は日常的なバックアップ作成専用ページ。<code>storage_inventory.html</code> は保存領域を調査し、必要に応じてバックアップJSONも作成できる診断ページ。<code>restore_test.html</code> はバックアップ内のIndexedDBを専用DBへ復元し、全件照合する。localStorageは現行コードではJSON内のキー・値・文字列長を検査するだけで、専用localStorageへの書き戻しは行わない。復元した専用DBで本体アプリを起動する機能とも異なるため、アプリ全体の起動・表示まで確認したとは扱わない。</p>
 
 <h2>2. バックアップ形式 v3 の実績</h2>
 <p>2026/11/08に実際に書き出したバックアップの情報。</p>
