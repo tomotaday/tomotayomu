@@ -1889,3 +1889,27 @@ iPhoneのファイル一覧で、用途ごとにまとまり、その中で日�
 対照的に、`siteData.noveltype` / `siteData.end` はINDEXで短編判定・作品状態表示に利用され、`siteData.isR18` はR18区分に利用されるため維持する。`siteData.sourceUrl` は変更登録画面のURL補完候補として維持する。
 
 6ファイルのJavaScript構文検査は成功。実機確認・既存DBからの一括削除は未実施。
+
+## 2026-12-02 13:04 UTC 監査JSONの追加確認
+
+対象ファイル：`narou-legacy-detail-2026-12-02T13-04-48-349Z.json`
+
+- 対象：legacyFieldsあり 4,041作品
+- genre_text：36件すべて候補なし。うち旧値が空でないもの18件、空文字18件。
+- 空でないgenre_textは「ハイファンタジー〔ファンタジー〕」「異世界〔恋愛〕」等の旧表示ラベル。旧genreコードはこの18件すべて0で、現行のgenresへ移すための確かな対応関係はない。
+- 現行コードではジャンル・キーワードを登録／更新／Transferに保存しない（PR #39）。したがってgenre_textは移行せず、legacyFields削除時に一緒に廃止する。個別の代替項目は作らない。
+- disclosureは36件（現行値一致6件、候補なし30件）。検索除外作品の手動登録時に「検索除外中」を確認するための入力時マーカーであり、作品の継続的な属性としては保存しない。登録・編集・API更新・Transfer時に除去する。
+- lengthは548件、character_countは3件が旧値のみ。作品カード・読書進捗の正本としては採用せず、DBへ移行しない。登録画面のAPI取得直後に表示する一時値としてのlengthとは別扱い。
+- isstopは38件で旧値0／現行siteData.isstop 1の差。なろう公式API上の意味は「長期連載停止中」。現行値を維持し、旧legacyFields側は参照しない。
+- noveltypeは73件で旧値0／現行siteData.noveltype 1の差。現行API値を正とし、旧値を移行しない。
+- endは3件で旧値1／現行siteData.end 0。現行API値を正とし、旧値を移行しない。
+- novelupdated_atは旧値が空の不一致2,065件が中心。現行siteData.novelupdated_atはAPIの「作品の更新時刻」で、lastPublishedAt（最終掲載日）とは別概念。現行siteData側を維持し、legacyFields側は移行しない。
+- api_fetched_atは旧取得時刻より現行siteData.api_fetched_atが新しいものが2,061件。現行siteData側を維持し、旧値は移行しない。
+- useridは旧値0が多く、現行authorId / siteData.userid_sourceを正とする。旧値は移行しない。
+- source_urlの唯一の不一致N8463HFは旧URL形式 `/novelview/infotop/ncode/N8463HF/` と現行正規URL `/n8463hf/` の差。現行url / siteData.sourceUrlを維持する。
+- general_lastupとgeneral_all_noの2件ずつの不一致は、現行lastPublishedAt / episodeCountが旧値より新しい。現行値を維持する。
+- 既存の正規データは更新・削除していない。以上は読み取り専用監査の評価であり、本番DBの一括クリーンアップは別工程。
+
+### API項目の意味の確認
+
+なろう公式API仕様では、`isstop` は長期連載停止中フラグ、`novelupdated_at` は作品の更新時刻、`general_lastup` は最終掲載日と定義されている。後者2つは別の意味なので、現行siteDataの `novelupdated_at` を削除対象と混同しない。
