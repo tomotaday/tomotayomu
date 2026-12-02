@@ -97,13 +97,15 @@ function canonicalProblems(narou){
 }
 function makePreview(all){
  const narou=all.filter(w=>w&&w.site==="narou"),targets=narou.filter(isLegacyTarget),trash=targets.filter(w=>!!w.deletedAt),shelf=targets.filter(w=>!w.deletedAt);
- // 正本必須項目・旧ルート項目の検査は本棚内のなろう作品に限定。ごみばこは通常の正本項目検査から除外するが、legacyFields整理対象には含める。\n const shelfNarou=narou.filter(w=>!w.deletedAt);\n const problems=canonicalProblems(shelfNarou);
+ // 正本必須項目・旧ルート項目の検査は本棚内のなろう作品に限定。ごみばこは通常の正本項目検査から除外するが、legacyFields整理対象には含める。
+ const shelfNarou=narou.filter(w=>!w.deletedAt);
+ const problems=canonicalProblems(shelfNarou);
  return {createdAt:new Date().toISOString(),database:{name:DB_NAME,version:DB_VERSION,store:STORE},counts:{allRecords:all.length,narou:narou.length,otherSites:all.length-narou.length,legacyTargets:targets.length,shelfTargets:shelf.length,trashTargets:trash.length},problems,allRecords:clone(all),targets:targets.map(w=>clone(w))};
 }
 function renderPreview(p){
  const c=p.counts,items=[["works全件",c.allRecords],["なろう作品",c.narou],["他サイト作品",c.otherSites],["整理対象",c.legacyTargets],["本棚内",c.shelfTargets],["ごみばこ",c.trashTargets]];
  $("metrics").innerHTML=items.map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString("ja-JP")+'</strong><span class="small">'+label+'</span></div>').join("");
- $("metrics").hidden=false;\n $("checks").hidden=false;\n $("checks").hidden=false;
+ $("metrics").hidden=false;\n $("checks").hidden=false;
  const missing=Object.entries(p.problems.missing).map(([k,v])=>k+":"+v).join(" / ");
  const roots=Object.entries(p.problems.rootLegacyCounts).map(([k,v])=>k+":"+v).join(" / ");
  const pass=Object.values(p.problems.missing).every(v=>v===0)&&p.problems.invalidBookmark===0&&Object.values(p.problems.rootLegacyCounts).every(v=>v===0);
