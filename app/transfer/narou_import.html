@@ -103,11 +103,9 @@ function convertApiRow(row,existing,exportedAt){
  delete siteData.legacyFields;
  Object.assign(siteData,{
   noveltype:novelType,end,
-  isstop:raw.isstop??0,novelupdated_at:raw.novelupdated_at??"",
-  api_fetched_at:exportedAt,userid_source:raw.userid??0,
-  authorType:isR18?"r18":"normal",isR18
+   authorType:isR18?"r18":"normal",isR18
  });
-  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure"])delete siteData[key];
+  for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure","isstop","novelupdated_at","api_fetched_at","userid_source"])delete siteData[key];
  delete work.keywords;delete work.genres;
  work.siteData=siteData;
  // Canonical works has no duplicate/legacy reading fields.

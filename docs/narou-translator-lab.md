@@ -816,3 +816,19 @@ Atom取得失敗時の再取得方法、未取得作品が残る場合のカー�
 - 各ファイルの作品保存マッピングに、`keywords:` / `genres:` / `.keywords =` / `.genres =` の生成処理が残っていないことを確認。
 - これはGitHub上の静的コード確認。iPhone実機での新規登録・変更登録・API更新・Translator出力・一括取込の動作確認は未実施。
 - 本番IndexedDB・localStorage・Shortcut・GitHub Actionsへの書き込みなし。既存本番作品データの削除も未実施。
+
+
+### 19-2. 未使用API補助項目の保存停止（2026-12-02）
+
+詳細監査の候補照合と現行コード参照を確認し、次のsiteData項目を現行画面・更新処理で参照していないことを確認したため、なろうの登録・更新・Transferで新たに保存しない方針を反映した。
+
+- `isstop`
+- `novelupdated_at`
+- `api_fetched_at`
+- `userid_source`（作者IDは共通項目 `authorId` を使用）
+
+対象は `index.html`、`register.html`、`app/register/work_add.html`、`app/register/search_excluded_edit.html`、`app/transfer/narou_import.html`、`app/transfer/narou_translator.html`。既存レコードを元にする処理では、これらの旧siteData項目も引き継がず除去する。
+
+一方、`siteData.isR18`、`siteData.noveltype`、`siteData.end` は現行INDEXのR18区分・短編判定・作品状態表示で参照されるため、今回削除しない。`siteData.sourceUrl` は変更登録画面のURL補完候補として残す。これらの必要性は別途見直す。
+
+6ファイルのJavaScript構文検査は成功。これは静的確認であり、iPhone実機確認は未実施。本番DBへの既存値の削除・書き換えは行っていない。
