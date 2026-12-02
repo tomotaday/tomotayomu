@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>なろう legacyFields 整理｜ともたよむ</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#252525;--muted:#777;--line:#c9c0b4;--accent:#315d9b;--danger:#9b3434;--ok:#edf7f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.6}
+main{width:min(760px,100%);margin:auto;padding:18px 14px 48px}
+header,.panel{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:15px;margin:12px 0}
+h1{font-size:21px;margin:0 0 6px}h2{font-size:16px;margin:0 0 8px}.small{font-size:12px;color:var(--muted)}
+button{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;background:#fff;margin:6px 0;color:var(--ink);font:inherit;font-weight:650}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}button.danger{background:#9b3434;border-color:#9b3434;color:#fff}
+button:disabled{opacity:.45}.status{white-space:pre-wrap;overflow-wrap:anywhere;padding:11px;border-radius:9px;background:#f1f2f4;font-size:13px;margin-top:9px}
+.status.ok{background:var(--ok)}.status.bad{background:#fff0f0}
+.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.metric{background:#f1f2f4;border-radius:8px;padding:9px}.metric strong{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+label{display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:14px}input{margin-top:5px;flex:0 0 auto}
+.dangerText{color:var(--danger);font-weight:700}
+</style>
+</head>
+<body><main>
+<header>
+ <p class="small">MAINTENANCE / READ → BACKUP → EXPLICIT CLEANUP</p>
+ <h1>なろう legacyFields 整理</h1>
+ <p>新works正本DBに残っている、なろう作品の <code>siteData.legacyFields</code> だけを整理するための保守ページです。</p>
+ <p class="small">DB：tomotaYomuWorksDB v2 / works。ページを開いただけではDBを変更しません。</p>
+</header>
+<section class="panel">
+ <h2>1. 読み取り監査・対象確認</h2>
+ <button id="preview" class="primary">DBを読み取り、対象を確認</button>
+ <div id="previewStatus" class="status">未実行</div>
+ <div id="metrics" class="metrics" hidden></div>
+ <div id="checks" class="status" hidden></div>
+</section>
+<section class="panel">
+ <h2>2. 対象レコードのバックアップ</h2>
+ <p class="small">削除対象となるレコード全体をJSONで保存します。legacyFields以外の情報も含むため、万一の復元用として保管してください。</p>
+ <button id="backup" disabled>対象レコードのバックアップJSONを保存</button>
+ <div id="backupStatus" class="status">先に読み取り監査を実行してください。</div>
+</section>
+<section class="panel">
+ <h2>3. 明示的な整理実行</h2>
+ <p class="dangerText">この操作は、このブラウザのIndexedDBから legacyFields プロパティを削除します。元に戻すにはバックアップが必要です。</p>
+ <label><input type="checkbox" id="confirmBackup" disabled>バックアップJSONを保存し、端末で保管したことを確認しました。</label>
+ <label><input type="checkbox" id="confirmScope" disabled>対象は site="narou" のレコードだけで、削除対象は siteData.legacyFields だけであることを確認しました。</label>
+ <button id="execute" class="danger" disabled>確認したうえで legacyFields を整理する</button>
+ <div id="executeStatus" class="status">監査・バックアップ・確認が完了するまで実行できません。</div>
+</section>
+<section class="panel">
+ <h2>安全条件</h2>
+ <ul class="small">
+  <li>DB名・バージョン・worksストアを検証。不一致やDB更新要求があれば停止。</li>
+  <li>site === "narou" かつ siteData に legacyFields があるレコードだけが対象。ごみばこも対象に含む。</li>
+  <li>他サイト作品は読み取り件数に含めるが、更新しない。</li>
+  <li>レコード全体をバックアップしてから、ユーザーの2つの確認と実行ボタンでのみ書き込む。</li>
+  <li>書き込みは単一readwrite transaction。更新するのは siteData.legacyFields のプロパティだけ。</li>
+  <li>実行後に再読込して残件数を確認する。失敗時はtransactionを中止する。</li>
+  <li>publishedAt / lastPublishedAt / registeredAt / bookmark / shelfId / deletedAt / 読書位置を変更しない。</li>
+ </ul>
+</section>
+<p class="small"><a href="../../index.html">← ともたよむ本棚へ戻る</a></p>
+</main>
+<script>
+(()=>{
+"use strict";
+const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2,STORE="works";
+const $=id=>document.getElementById(id);
+let previewState=null,backupSaved=false,working=false;
+const has=(o,k)=>Object.prototype.hasOwnProperty.call(o||{},k);
+const clone=v=>structuredClone(v);
+function setStatus(id,message,kind=""){$(id).className="status"+(kind?" "+kind:"");$(id).textContent=message;}
+function openDb(){return new Promise((resolve,reject)=>{
+ const req=indexedDB.open(DB_NAME);
+ req.onupgradeneeded=()=>{try{req.transaction.abort()}catch{}reject(new Error("DB更新が必要と判定したため停止しました。DBは変更していません。"));};
+ req.onsuccess=()=>{const db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains(STORE)){db.close();reject(new Error("DBバージョンまたはworksストアが想定外です。"));return;}resolve(db);};
+ req.onerror=()=>reject(req.error||new Error("DBを開けません。"));
+ req.onblocked=()=>reject(new Error("DBが別タブで使用中です。ほかの本棚タブを閉じて再実行してください。"));
+ });}
+function readAll(db){return new Promise((resolve,reject)=>{
+ const tx=db.transaction(STORE,"readonly"),req=tx.objectStore(STORE).getAll();
+ req.onsuccess=()=>resolve(req.result||[]);
+ req.onerror=()=>reject(req.error||new Error("works読込失敗"));
+ tx.onabort=()=>reject(tx.error||new Error("readonly transaction中止"));
+ tx.onerror=()=>reject(tx.error||new Error("readonly transaction失敗"));
+ });}
+function isLegacyTarget(w){return !!(w&&w.site==="narou"&&w.siteData&&typeof w.siteData==="object"&&!Array.isArray(w.siteData)&&has(w.siteData,"legacyFields"));}
+function canonicalProblems(narou){
+ const required=["publishedAt","lastPublishedAt","registeredAt","bookmark"];
+ const missing={};for(const key of required)missing[key]=narou.filter(w=>!has(w,key)).length;
+ const invalidBookmark=narou.filter(w=>!(w.bookmark===null||w.bookmark===undefined||w.bookmark==="R"||typeof w.bookmark==="number"||typeof w.bookmark==="string")).length;
+ const rootLegacy=["reading","characterCount","updatedAt","createdAt"];
+ const rootLegacyCounts={};for(const key of rootLegacy)rootLegacyCounts[key]=narou.filter(w=>has(w,key)).length;
+ return {missing,invalidBookmark,rootLegacyCounts};
+}
+function makePreview(all){
+ const narou=all.filter(w=>w&&w.site==="narou"),targets=narou.filter(isLegacyTarget),trash=targets.filter(w=>!!w.deletedAt),shelf=targets.filter(w=>!w.deletedAt);
+ const problems=canonicalProblems(narou);
+ return {createdAt:new Date().toISOString(),database:{name:DB_NAME,version:DB_VERSION,store:STORE},counts:{allRecords:all.length,narou:narou.length,otherSites:all.length-narou.length,legacyTargets:targets.length,shelfTargets:shelf.length,trashTargets:trash.length},problems,targets:targets.map(w=>clone(w))};
+}
+function renderPreview(p){
+ const c=p.counts,items=[["works全件",c.allRecords],["なろう作品",c.narou],["他サイト作品",c.otherSites],["整理対象",c.legacyTargets],["本棚内",c.shelfTargets],["ごみばこ",c.trashTargets]];
+ $("metrics").innerHTML=items.map(([label,value])=>'<div class="metric"><strong>'+value.toLocaleString("ja-JP")+'</strong><span class="small">'+label+'</span></div>').join("");
+ $("metrics").hidden=false;
+ const missing=Object.entries(p.problems.missing).map(([k,v])=>k+":"+v).join(" / ");
+ const roots=Object.entries(p.problems.rootLegacyCounts).map(([k,v])=>k+":"+v).join(" / ");
+ const pass=Object.values(p.problems.missing).every(v=>v===0)&&p.problems.invalidBookmark===0&&Object.values(p.problems.rootLegacyCounts).every(v=>v===0);
+ setStatus("checks","必須正本項目の欠落："+missing+"\nbookmark形式不正："+p.problems.invalidBookmark+"\n旧ルート項目の残存："+roots+"\n監査日時："+p.createdAt+"\n\n"+(pass?"事前検査OK。バックアップへ進めます。":"事前検査に問題があります。整理操作は許可しません。"),pass?"ok":"bad");
+ $("backup").disabled=!pass||c.legacyTargets===0;
+ $("confirmBackup").disabled=!pass||c.legacyTargets===0;
+ $("confirmScope").disabled=!pass||c.legacyTargets===0;
+ updateExecute();
+ return pass;
+}
+function updateExecute(){
+ $("execute").disabled=working||!previewState||!backupSaved||!$("confirmBackup").checked||!$("confirmScope").checked||previewState.counts.legacyTargets===0;
+}
+function downloadJson(filename,data){
+ const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download=filename;document.body.appendChild(a);a.click();a.remove();
+ setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function snapshotCheck(before,after){
+ const beforeById=new Map(before.map(w=>[String(w.id),w]));
+ const afterById=new Map(after.map(w=>[String(w.id),w]));
+ if(beforeById.size!==afterById.size)return "works件数が変化しています";
+ for(const [id,old] of beforeById){
+  const now=afterById.get(id);if(!now)return "レコードが消失しています: "+id;
+  if(old.site!=="narou"&&!equalJson(old,now))return "他サイト作品が変化しています: "+id;
+  if(old.site==="narou"){
+   const a=clone(old),b=clone(now);
+   if(a.siteData&&has(a.siteData,"legacyFields"))delete a.siteData.legacyFields;
+   if(b.siteData&&has(b.siteData,"legacyFields"))delete b.siteData.legacyFields;
+   if(!equalJson(a,b))return "legacyFields以外の値が変化しています: "+id;
+  }
+ }
+ return "";
+}
+function equalJson(a,b){try{return JSON.stringify(a)===JSON.stringify(b)}catch{return false}}
+function cleanup(){
+ return new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME);
+  req.onupgradeneeded=()=>{try{req.transaction.abort()}catch{}reject(new Error("DB更新要求により停止"));};
+  req.onsuccess=()=>{
+   const db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains(STORE)){db.close();reject(new Error("DB構造が変化しています"));return;}
+   let tx;try{tx=db.transaction(STORE,"readwrite")}catch(e){db.close();reject(e);return;}
+   const store=tx.objectStore(STORE),cursorReq=store.openCursor();let changed=0;
+   cursorReq.onsuccess=()=>{const cursor=cursorReq.result;if(!cursor)return;const w=cursor.value;
+    if(isLegacyTarget(w)){const next=clone(w);const sd=clone(next.siteData);delete sd.legacyFields;next.siteData=sd;cursor.update(next);changed++;}
+    cursor.continue();
+   };
+   cursorReq.onerror=()=>{try{tx.abort()}catch{}};
+   tx.oncomplete=()=>{db.close();resolve(changed);};
+   tx.onabort=()=>{const err=tx.error||new Error("整理transactionが中止されました");db.close();reject(err);};
+   tx.onerror=()=>{};
+  };
+  req.onerror=()=>reject(req.error||new Error("DBを開けません"));
+  req.onblocked=()=>reject(new Error("DBが別タブで使用中です"));
+ });
+}
+$("preview").addEventListener("click",async()=>{
+ if(working)return;working=true;$("preview").disabled=true;
+ setStatus("previewStatus","DBをreadonlyで検査しています…");
+ try{const db=await openDb();let all;try{all=await readAll(db)}finally{db.close();}
+  previewState=makePreview(all);backupSaved=false;$("confirmBackup").checked=false;$("confirmScope").checked=false;
+  const pass=renderPreview(previewState);
+  setStatus("previewStatus",pass?"読み取り監査完了。DBへの変更はありません。":"読み取り監査完了。ただし事前検査に問題があるため停止します。",pass?"ok":"bad");
+  setStatus("backupStatus",previewState.counts.legacyTargets?"対象を確認しました。バックアップを保存してください。":"整理対象はありません。");
+  setStatus("executeStatus","バックアップと2つの確認が完了するまで実行できません。");
+ }catch(e){previewState=null;$("backup").disabled=true;$("confirmBackup").disabled=true;$("confirmScope").disabled=true;setStatus("previewStatus","監査停止："+e.message,"bad");}
+ finally{working=false;$("preview").disabled=false;updateExecute();}
+});
+$("backup").addEventListener("click",()=>{
+ if(!previewState||working)return;
+ const stamp=new Date().toISOString().replace(/[:.]/g,"-");
+ downloadJson("tomotayomu-narou-legacyFields-backup-"+stamp+".json",{backup:"narou_legacyFields_cleanup_backup_v1",createdAt:new Date().toISOString(),database:previewState.database,counts:previewState.counts,records:previewState.targets});
+ backupSaved=true;setStatus("backupStatus","バックアップJSONのダウンロードを開始しました。端末に保存されたことを確認してから、下の確認欄にチェックしてください。","ok");updateExecute();
+});
+$("confirmBackup").addEventListener("change",updateExecute);
+$("confirmScope").addEventListener("change",updateExecute);
+$("execute").addEventListener("click",async()=>{
+ if($("execute").disabled||working)return;
+ if(!confirm("バックアップを保管済みですか？\nなろう作品の siteData.legacyFields だけを削除します。\n実行しますか？"))return;
+ working=true;updateExecute();$("preview").disabled=true;$("backup").disabled=true;
+ setStatus("executeStatus","整理を実行しています…");
+ try{
+  const before=previewState.targets;
+  const changed=await cleanup();
+  const db=await openDb();let afterAll;try{afterAll=await readAll(db)}finally{db.close();}
+  const afterNarou=afterAll.filter(w=>w&&w.site==="narou"),remaining=afterNarou.filter(isLegacyTarget).length;
+  const invariant=snapshotCheck(
+   // preview時に保持した全レコードの比較基準を別途再取得できるよう、初回監査の全件を保持する。
+   previewState.allRecords,
+   afterAll
+  );
+  if(remaining!==0)throw new Error("実行後もlegacyFieldsが"+remaining+"件残っています。");
+  if(changed!==before.length)throw new Error("対象件数が監査時と異なります（監査時"+before.length+" / 実行時"+changed+"）。");
+  if(invariant)throw new Error("変更範囲検証に失敗："+invariant);
+  setStatus("executeStatus","整理完了。\n削除したlegacyFields："+changed+"件\n実行後残件数："+remaining+"件\n他サイト作品・その他のレコード項目に差分がないことを確認しました。","ok");
+  previewState=null;backupSaved=false;$("confirmBackup").checked=false;$("confirmScope").checked=false;
+  $("backup").disabled=true;$("confirmBackup").disabled=true;$("confirmScope").disabled=true;$("execute").disabled=true;
+  setStatus("previewStatus","整理後の再監査が完了しました。必要ならページを再読み込みして最終確認してください。","ok");
+ }catch(e){setStatus("executeStatus","整理後検証または実行で問題が発生しました："+e.message+"\nバックアップJSONを保管し、追加操作をせずに状態を確認してください。","bad");}
+ finally{working=false;$("preview").disabled=false;updateExecute();}
+});
+})();
+</script></body></html>
