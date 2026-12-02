@@ -66,9 +66,6 @@ async function saveToTarget(target){
    const publishedAt=formatApiDate(fetchedWork.general_firstup,"初回掲載日時");
    const lastPublishedAt=formatApiDate(fetchedWork.general_lastup,"最新話更新日時");
    const sourceUrl="https://"+novelHost+"/"+fetchedWork.ncode.toLowerCase()+"/";
-   const genreSources=["biggenre","genre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"];
-   const genres=genreSources.filter(key=>Object.prototype.hasOwnProperty.call(fetchedWork,key)&&fetchedWork[key]!==null&&fetchedWork[key]!=="").map(source=>({source,value:fetchedWork[source]}));
-   const keywords=fetchedWork.keyword.trim().split(/\s+/u).filter(Boolean);
    const apiFetchedAt=new Date().toISOString();
    const record={
     id,site:"narou",workId:fetchedWork.ncode,title:fetchedWork.title||"",authorName:fetchedWork.writer||"",
@@ -77,9 +74,9 @@ async function saveToTarget(target){
     shelfId:target.unclassified?"":String(target.shelf_id||""),
     status,episodeCount,publishedAt,lastPublishedAt,
     registeredAt:new Date().toISOString(),registeredAtType:"actual",
-    url:sourceUrl,synopsis:fetchedWork.story||"",keywords,genres,
+    url:sourceUrl,synopsis:fetchedWork.story||"",
     bookmark:null,
-    siteData:{isR18:fetchedR18,noveltype,end,sourceUrl,keyword:fetchedWork.keyword,genre:fetchedWork.genre??null,biggenre:fetchedWork.biggenre??null,nocgenre:fetchedWork.nocgenre??null,isstop:fetchedWork.isstop??0,novelupdated_at:fetchedWork.novelupdated_at||"",api_fetched_at:apiFetchedAt,userid_source:fetchedWork.userid??0,authorType:fetchedR18?"r18":"normal",...Object.fromEntries(["isr15","isbl","isgl","iszankoku","istensei","istenni"].filter(key=>Object.prototype.hasOwnProperty.call(fetchedWork,key)).map(key=>[key,fetchedWork[key]]))}
+    siteData:{isR18:fetchedR18,noveltype,end,sourceUrl,isstop:fetchedWork.isstop??0,novelupdated_at:fetchedWork.novelupdated_at||"",api_fetched_at:apiFetchedAt,userid_source:fetchedWork.userid??0,authorType:fetchedR18?"r18":"normal"}
    };
    await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").add(record);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存に失敗しました"));tx.onabort=()=>reject(tx.error||new Error("保存が中止されました"))});
    setSaveStatus("新DBへ自動登録しました："+String(target.shelf_name||"指定本棚")+"。","ok");return "ok";
