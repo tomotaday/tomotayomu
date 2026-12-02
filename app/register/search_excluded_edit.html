@@ -6,6 +6,7 @@
 <section class="card"><div id="ncode" class="ncode">Nコードを読み込み中…</div>
 <label for="title">作品タイトル</label><input id="title" autocomplete="off"><label for="writer">作者名</label><input id="writer" autocomplete="off"><label for="authorId">作者ID（通常：数字／R18：英数字）</label><input id="authorId" autocomplete="off" autocapitalize="characters"><label for="workType">作品区分</label><select id="workType"><option value="">選択してください</option><option value="normal">全年齢対象</option><option value="r18">R18</option></select><small class="note" id="workTypeNote">登録済み情報から自動判定します。判定できない場合は選択してください。</small>
 <label for="sourceUrl">作品URL</label><input id="sourceUrl" autocomplete="url" placeholder="URLを入力、または下のボタンで生成">
+<button id="generateUrl" type="button">Nコードから作品URLを生成</button>
 <button id="generateUrl" type="button">Nコードから作品URLを生成</button><label for="story">あらすじ</label><textarea id="story" rows="5"></textarea><label for="statusValue">作品状態（連載中・完結・短編）</label><input id="statusValue"><label for="episodeCount">エピソード数</label><input id="episodeCount" inputmode="numeric"><label for="publishedAt">掲載日時（YYYY/MM/DD HH:mm）</label><input id="publishedAt" placeholder="2023/09/01 14:05"><label for="latestAt">最新掲載日時（YYYY/MM/DD HH:mm）</label><input id="latestAt" placeholder="2023/09/01 14:14"><button id="save" class="primary" type="button">変更を保存</button><a class="button" href="../../index.html">本棚へ戻る</a><div id="status" role="status">登録済みデータを読み込んでいます…</div></section></main>
 <script>
 "use strict";
