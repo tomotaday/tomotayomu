@@ -186,4 +186,21 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <p>調査機能では既知の旧DB・再構築用DBと、<code>indexedDB.databases()</code> で検出できた未知のDBも一覧に表示する。バックアップ出力ではこれらを取り込まず、除外した既存DB名を結果に表示する。DBの削除・変更は行わない。</p>
 <p>この更新はGitHub上のコード反映まで。iPhone実機での調査・バックアップ・ファイル保存確認は未実施。バックアップJSONの形式は既存のformatVersion 3を維持している。</p>
 </section>
+
+<section class="card current">
+<strong>2026/12/03 追記：専用バックアップページの実機検証完了</strong>
+<p>管理設定用棚の「💾 データ保全」から <code>tools/backup/create_backup.html</code> を開き、現役3 DB（Works / Atom / Memo）の全ストア・全レコードとlocalStorage全キー・全値をJSONへ保存できることをiPhone実機で確認した。ファイル名は <code>ty_bak_YYMMDDhhmm.json</code>（JST）。</p>
+<p>初回試験でIndexedDBレコード内の <code>undefined</code> 値がJSON検査に拒否されたため、専用型マーカーで保持し、復元時に元の <code>undefined</code> へ戻す修正を行った。</p>
+<table>
+<tr><th>バックアップ対象</th><th>内訳</th><th>件数</th></tr>
+<tr><td><code>tomotaYomuWorksDB</code> v2</td><td><code>shelves</code> 13 + <code>works</code> 4,150</td><td>4,163</td></tr>
+<tr><td><code>tomotaYomuAtomDB</code> v1</td><td><code>entries</code> 956 + <code>meta</code> 2</td><td>958</td></tr>
+<tr><td><code>tomotaMemoDB</code> v1</td><td><code>items</code> 25</td><td>25</td></tr>
+<tr><td>IndexedDB合計</td><td>3 DB / 5ストア</td><td>5,146</td></tr>
+<tr><td>localStorage</td><td>JSON内に保存・読み取り検査</td><td>54キー</td></tr>
+</table>
+<p>復元テストページ <code>tools/diagnostic/restore_test.html</code> で専用テストDBへ復元し、全ストア・全レコード・全主キー・全インデックスの照合に成功した。localStorageはJSON内の54キー・値を検査したが、実ストレージへの復元は行っていない。</p>
+<p>利用者が今回作成したテスト領域を削除し、後片付けも完了。本番領域への変更はなし。</p>
+<p><strong>検証範囲：</strong>JSONバックアップ作成・ファイル保存・IndexedDBのテスト復元と照合。別端末での本番復旧、localStorageの実復元、アプリ全体の完全復旧試験は未実施。</p>
+</section>
 </main></body></html>
