@@ -992,7 +992,7 @@ async function refreshNarouWorkFromApi(card){
           noveltype:novelType,end,
           isR18
         });
-        for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni"])delete siteData[key];
+        for(const key of ["keyword","genre","biggenre","nocgenre","isr15","isbl","isgl","iszankoku","istensei","istenni","genreText","disclosure"])delete siteData[key];
         nextRecord.siteData=siteData;
         delete nextRecord.keywords;
         delete nextRecord.genres;
