@@ -796,3 +796,23 @@ Atom取得失敗時の再取得方法、未取得作品が残る場合のカー�
 この決定は本番DBの既存値をこの時点で削除したことを意味しない。Translatorの出力・既存作品更新・登録処理から不要項目を除くコード変更、および既存works内の値の削除は、参照箇所の調査・バックアップ・別途の実施確認を経て行う。
 
 **今後の標準works仕様では、過去のgenres/keywords採用記録より本節を優先する。**
+
+
+### 19-1. 不要項目を再生成しないコード変更（2026-12-02）
+
+第19節の決定を、なろう作品の登録・更新・取込経路へ反映した。
+
+対象：
+- `index.html`：作品カードのAPI更新で `keywords` / `genres` を再生成しない。既存値も削除する。siteData内の旧ジャンル・キーワード項目、`genreText`、`disclosure` も更新時に除去。
+- `register.html`：APIからの通常登録時にジャンル・キーワード・各属性フラグを作品データへ保存しない。
+- `app/register/work_add.html`：検索除外作品の手動登録でジャンル・キーワードを解析・保存しない。保存レコードに含めない。
+- `app/register/search_excluded_edit.html`：ジャンル編集UIを削除。変更登録時に既存 `genres` / `keywords` を引き継がず、siteData内の旧項目も除去。
+- `app/transfer/narou_import.html`：一括取込マッピングから `keywords` / `genres` を除外し、既存値・siteData内の旧項目も出力作品へ残さない。
+- `app/transfer/narou_translator.html`：再取得DBからの変換時にジャンル・キーワードを生成・検査せず、既存値も出力から除去。
+
+#### 確認範囲
+
+- 上記6ファイルのscript構文検査：すべて成功。
+- 各ファイルの作品保存マッピングに、`keywords:` / `genres:` / `.keywords =` / `.genres =` の生成処理が残っていないことを確認。
+- これはGitHub上の静的コード確認。iPhone実機での新規登録・変更登録・API更新・Translator出力・一括取込の動作確認は未実施。
+- 本番IndexedDB・localStorage・Shortcut・GitHub Actionsへの書き込みなし。既存本番作品データの削除も未実施。
