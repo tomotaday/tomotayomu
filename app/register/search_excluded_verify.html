@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>検索除外作品・区分検証｜ともたよむ</title>
+<style>
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--accent:#426d9a;--selected:#e5eef8;--good:#286747}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.55}
+main{width:min(100%,760px);margin:auto;padding:18px 14px 48px}
+a{color:inherit}
+.back{font-size:14px;text-decoration:none;border-bottom:1px solid var(--line)}
+h1{font-size:23px;margin:16px 0 5px}
+.note{font-size:13px;color:var(--muted);margin:4px 0 14px}
+.panel,.work{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px;margin:10px 0}
+.progress-line{height:8px;border-radius:99px;background:#e5dfd5;overflow:hidden;margin:8px 0}
+.progress-fill{height:100%;width:0;background:#668a70;transition:width .15s}
+.progress-meta{display:flex;justify-content:space-between;align-items:center;font-size:14px}
+.work-head{display:flex;align-items:flex-start;gap:9px}
+.work-head input{width:21px;height:21px;flex:0 0 auto;margin:2px 0 0;accent-color:var(--good)}
+.work-main{min-width:0;flex:1}
+.ncode{font-size:15px;font-weight:800}
+.work-title{font-size:14px;margin:3px 0 8px}
+.open-url{display:block;color:#245d94;font-size:13px;overflow-wrap:anywhere;margin:5px 0 10px}
+.open-url:before{content:"↗ "}
+.actions{display:flex;gap:8px}
+.actions button{flex:1;min-width:0;padding:9px 5px;border:1px solid var(--line);border-radius:8px;background:#fffdf9;color:var(--ink);font:inherit;font-size:14px}
+.actions button[aria-pressed="true"]{background:var(--selected);border:2px solid var(--accent);font-weight:800;padding:8px 4px}
+.result-line{font-size:12px;color:var(--muted);margin-top:7px}
+.result-line strong{color:var(--ink)}
+textarea{width:100%;min-height:190px;resize:vertical;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:13px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+button.primary{width:100%;padding:11px;border:1px solid #365b7f;border-radius:9px;background:#e5eef8;color:#183b5d;font:inherit;font-weight:700;margin:8px 0}
+button.secondary{padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);font:inherit}
+.footer-actions{display:flex;justify-content:flex-end;margin-top:8px}
+.small{font-size:12px;color:var(--muted)}
+@media(max-width:360px){main{padding-left:10px;padding-right:10px}.work{padding:11px}.actions{gap:5px}.actions button{font-size:13px}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a>
+<h1>🔎 検索除外作品・区分検証</h1>
+<p class="note">23作品の作品ページを開き、実際の区分を確認して記録するページです。ここでの操作は確認メモだけで、本棚DB・作品データは変更しません。</p>
+<section class="panel">
+ <div class="progress-meta"><strong>確認進捗</strong><strong id="progress">0 / 23</strong></div>
+ <div class="progress-line"><div class="progress-fill" id="progressFill"></div></div>
+ <div class="small" id="progressDetail">区分を選ぶと確認済みになります。チェックだけを先につけることもできます。</div>
+</section>
+<div id="workList"></div>
+<section class="panel">
+ <h2 style="font-size:17px;margin:0 0 5px">📋 検証結果・報告用</h2>
+ <p class="note">下の内容をコピーして、ししょーに貼り付けてね。未確認の作品も含めて23件を出力します。</p>
+ <textarea id="report" readonly spellcheck="false"></textarea>
+ <button class="primary" id="copyReport" type="button">検証結果をコピー</button>
+ <div id="copyStatus" class="small" role="status" aria-live="polite"></div>
+ <div class="footer-actions"><button class="secondary" id="reset" type="button">検証メモをリセット</button></div>
+</section>
+<p class="small">確認メモはこの端末のブラウザ内に保存します。ページを閉じても続きから確認できます。リセットすると、この検証ページのメモだけを消去します。</p>
+</main>
+<script>
+"use strict";
+const STORAGE_KEY="tomotayomu_narou_excluded_verify_v1";
+const works=[
+{n:"N0445HS",t:"（連載版）会ったこともないけど好きなひとの話をしていたら、先輩の反応がだんだん不自然になってきた。",r:true},
+{n:"N0576BK",t:"灰銀の狼あったかい！",r:true},
+{n:"N1806FV",t:"婚約なんて破棄します！～私は裸で過ごしたい～",r:true},
+{n:"N2662DU",t:"幼馴染みの狼族の男の子の執愛が重すぎます",r:true},
+{n:"N2954IL",t:"【Kindle化】第二王子ですが、潘神のお嫁さんになります！",r:true},
+{n:"N4133FZ",t:"雨の日に、後輩と（R１８版）",r:true},
+{n:"N4713EQ",t:"義弟のこじらせ日記",r:true},
+{n:"N5607FX",t:"転生ポンコツヒロインですが人生謳歌したいです！",r:true},
+{n:"N5815GQ",t:"殿下の嫌がらせ",r:true},
+{n:"N5838GI",t:"恋がわからない君へ",r:true},
+{n:"N6385HL",t:"このたび、魔王さまに求婚されました",r:true},
+{n:"N6472HK",t:"ココロの距離が離れたら",r:true},
+{n:"N6599FO",t:"あやしい薬の作り方",r:true},
+{n:"N7146HX",t:"偽装婚約だから、婚約解消までがお約束だと思っていたのに！？",r:true},
+{n:"N9085IA",t:"追放聖女の娘ですが、このたび元推しの王様と結婚することになりました！？~乙女ゲームエンディングから２０年後~",r:true},
+{n:"N9325HM",t:"成り上がりの次期騎士団長は新妻が可愛くて仕方がない",r:true},
+{n:"N9344IO",t:"竜姉妹小噺。",r:true},
+{n:"N9440GK",t:"【悪役令嬢と鬼畜騎士の番外小話】現パロ編",r:true},
+{n:"N9696HP",t:"戦地を駆ける令嬢は敵国の王子に見初められる",r:true},
+{n:"N1096HN",t:"エメラルドはダンジョンの鍵",r:false},
+{n:"N1788HF",t:"竜王陛下の番……の妹様は、隣国で溺愛される",r:false},
+{n:"N2143HG",t:"聖女になったら初恋の人と結婚できたけれど、代わりに嫌われてしまいました。",r:false},
+{n:"N5371CD",t:"魔術師の婚約者",r:false}
+];
+let state={};
+function loadState(){
+ try{const v=JSON.parse(localStorage.getItem(STORAGE_KEY)||"{}");if(v&&typeof v==="object"&&!Array.isArray(v))state=v;}catch(e){state={};}
+}
+function saveState(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(state));}catch(e){document.getElementById("copyStatus").textContent="端末内保存ができませんでした。報告内容はコピーして残してね。";}}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function label(v){return v==="r18"?"R18":v==="normal"?"全年齢対象":"未判定";}
+function render(){
+ const host=document.getElementById("workList");
+ host.innerHTML="";
+ works.forEach((w,i)=>{
+  const s=state[w.n]||{checked:false,type:""};
+  const url=(w.r?"https://novel18.syosetu.com/":"https://ncode.syosetu.com/")+w.n.toLowerCase()+"/";
+  const card=document.createElement("section");card.className="work";
+  card.innerHTML='<div class="work-head"><input type="checkbox" class="checked" aria-label="確認済みにする"><div class="work-main"><div class="ncode">'+(i+1)+'. '+w.n+'</div><div class="work-title"></div><a class="open-url" target="_blank" rel="noopener noreferrer"></a><div class="actions"><button type="button" data-type="r18" aria-pressed="false">🔞 R18</button><button type="button" data-type="normal" aria-pressed="false">全年齢対象</button></div><div class="result-line">確認結果：<strong class="result"></strong></div></div></div>';
+  card.querySelector(".work-title").textContent=w.t;
+  const a=card.querySelector(".open-url");a.href=url;a.textContent=url;
+  const checkbox=card.querySelector(".checked");checkbox.checked=!!s.checked;
+  checkbox.addEventListener("change",()=>{state[w.n]=Object.assign({},state[w.n],{checked:checkbox.checked});saveState();updateReport();});
+  card.querySelectorAll("button[data-type]").forEach(btn=>{
+   const type=btn.dataset.type;btn.setAttribute("aria-pressed",String(s.type===type));
+   btn.addEventListener("click",()=>{
+    state[w.n]=Object.assign({},state[w.n],{type:type,checked:true});
+    saveState();render();
+   });
+  });
+  card.querySelector(".result").textContent=label(s.type)+(s.checked?" ／確認済み":" ／未チェック");
+  host.appendChild(card);
+ });
+ updateReport();
+}
+function updateReport(){
+ const completed=works.filter(w=>state[w.n]?.checked).length;
+ document.getElementById("progress").textContent=completed+" / "+works.length;
+ document.getElementById("progressFill").style.width=(completed/works.length*100)+"%";
+ const r=works.filter(w=>state[w.n]?.type==="r18").length;
+ const n=works.filter(w=>state[w.n]?.type==="normal").length;
+ document.getElementById("progressDetail").textContent="確認済み："+completed+"件 ／ R18："+r+"件 ／ 全年齢："+n+"件 ／ 区分未判定："+(works.length-r-n)+"件";
+ const lines=["検索除外作品・区分検証結果","確認済み："+completed+"/23",""];
+ works.forEach((w,i)=>{
+  const s=state[w.n]||{};
+  lines.push((i+1)+". "+w.n+"："+label(s.type)+"："+(s.checked?"確認済み":"未確認"));
+ });
+ document.getElementById("report").value=lines.join("\n");
+}
+document.getElementById("copyReport").addEventListener("click",async()=>{
+ const area=document.getElementById("report"),status=document.getElementById("copyStatus");
+ try{
+  if(navigator.clipboard&&navigator.clipboard.writeText){await navigator.clipboard.writeText(area.value);status.textContent="検証結果をコピーしたよ。ししょーに貼り付けてね。";}
+  else{area.focus();area.select();const ok=document.execCommand("copy");status.textContent=ok?"検証結果をコピーしたよ。":"コピーできませんでした。本文を長押ししてコピーしてね。";}
+ }catch(e){area.focus();area.select();status.textContent="コピーできませんでした。本文を長押ししてコピーしてね。";}
+});
+document.getElementById("reset").addEventListener("click",()=>{
+ if(!window.confirm("この検証ページの23作品分のチェック・区分メモをすべて消去します。よろしいですか？"))return;
+ state={};saveState();render();document.getElementById("copyStatus").textContent="検証メモをリセットしました。";
+});
+loadState();render();
+</script>
+</body></html>
