@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "source": "tomotaYomuWorksDB.works",
-  "exported_at": "2026-11-30T21:11:32.293Z",
+  "exported_at": "2026-12-03T21:26:49.999Z",
   "author_count": 1353,
   "authors": [
     {
@@ -210,10 +210,6 @@
     },
     {
       "author_id": "160178",
-      "author_type": "normal"
-    },
-    {
-      "author_id": "160782",
       "author_type": "normal"
     },
     {
@@ -1602,6 +1598,10 @@
     },
     {
       "author_id": "1574082",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "1574116",
       "author_type": "normal"
     },
     {
