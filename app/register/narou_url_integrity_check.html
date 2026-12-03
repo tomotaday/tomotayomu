@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>ともたよむ｜作品URL整合性チェック</title>
+<style>
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--bad:#a52c27;--warn:#8a5b00;--ok:#28754b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.55}
+main{width:min(100%,760px);margin:auto;padding:18px 14px 44px}h1{font-size:24px;margin:12px 0 5px}.note{font-size:13px;color:var(--muted);margin:5px 0 14px}
+button{font:inherit;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);padding:9px 12px;margin:4px 5px 4px 0}
+.primary{font-weight:700;background:#e9e2d6}.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.metric,.item,.panel{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:11px}
+.metric strong{display:block;font-size:24px}.metric span{font-size:12px;color:var(--muted)}
+h2{font-size:17px;margin:20px 0 8px}.item{margin:8px 0;overflow-wrap:anywhere}.item strong{display:block}.meta{font-size:12px;color:var(--muted);margin:3px 0}
+.bad{color:var(--bad);font-weight:700}.warn{color:var(--warn);font-weight:700}.ok{color:var(--ok);font-weight:700}
+.item a{color:inherit;overflow-wrap:anywhere}.empty{color:var(--ok);padding:8px 2px}
+#status{white-space:pre-wrap;font-size:14px;margin:12px 0}.small{font-size:12px;color:var(--muted)}
+@media(min-width:560px){.summary{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body><main>
+<a href="../../index.html">← ともたよむ本棚へ戻る</a>
+<h1>🔎 作品URL整合性チェック</h1>
+<p class="note">新works正本DBのなろう作品を読み取り専用で確認します。作品データ・IndexedDB・localStorageは変更しません。</p>
+<div class="panel">
+<strong>判定ルール</strong>
+<div class="small">R18：https://novel18.syosetu.com/{小文字Nコード}/</div>
+<div class="small">全年齢：https://ncode.syosetu.com/{小文字Nコード}/</div>
+<div class="small">URL文字列全体を照合します。ホスト・Nコード・パス・末尾スラッシュなどの不一致も検出します。</div>
+<button id="run" class="primary">正本DBを読み取って確認</button>
+<button id="download" disabled>結果JSONを保存</button>
+</div>
+<div id="status" role="status">まだ確認していません。</div>
+<div id="summary" class="summary"></div>
+<div id="results"></div>
+<script>
+"use strict";
+const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2;
+const $=id=>document.getElementById(id);
+let lastReport=null;
+function openDB(){return new Promise((resolve,reject)=>{
+ const req=indexedDB.open(DB_NAME);
+ req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("新DBが未作成、またはバージョンが異なります。データベースは変更していません。"));};
+ req.onsuccess=()=>{const db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains("works")){db.close();reject(new Error("新works正本DB v2 / works が見つかりません。"));return;}resolve(db);};
+ req.onerror=()=>reject(req.error||new Error("DBを開けません。"));
+ });}
+function getAll(db){return new Promise((resolve,reject)=>{
+ const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();
+ req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("作品一覧を読み取れません。"));
+ });}
+function isNarou(w){return /^N[0-9]+[A-Z]{1,5}$/i.test(String(w?.workId||""));}
+function expectedUrl(code,isR18){return (isR18?"https://novel18.syosetu.com/":"https://ncode.syosetu.com/")+String(code).toLowerCase()+"/";}
+function inspect(w){
+ const code=String(w.workId||"").toUpperCase(),raw=w.url,missing=typeof raw!=="string"||raw.trim()==="";
+ const known=typeof w.siteData?.isR18==="boolean",isR18=known?w.siteData.isR18:null;
+ const expected=known?expectedUrl(code,isR18):"";
+ let reason="";
+ if(missing)reason="作品URLなし";
+ else if(!known)reason="年齢区分不明（siteData.isR18 が true / false ではない）";
+ else if(raw!==expected){
+  let parsed=null;try{parsed=new URL(raw);}catch(e){}
+  if(!parsed)reason="URL形式不正";
+  else if(parsed.protocol!=="https:")reason="HTTPSではない";
+  else if(parsed.hostname.toLowerCase()!==(isR18?"novel18.syosetu.com":"ncode.syosetu.com"))reason="年齢区分とホストが不一致";
+  else if(parsed.pathname!=="/"+code.toLowerCase()+"/")reason="Nコードまたはパス形式が不一致";
+  else reason="URLに余分な文字（クエリ・フラグメント等）または表記ゆれ";
+ }
+ return {workId:code,title:String(w.title||""),authorName:String(w.authorName||""),isR18,deletedAt:w.deletedAt||null,url:missing?"":String(raw),expectedUrl:expected,issue:reason};
+}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function renderGroup(title,rows){
+ let html="<h2>"+esc(title)+"（"+rows.length+"件）</h2>";
+ if(!rows.length)return html+'<div class="empty">該当なし</div>';
+ for(const r of rows){
+  html+='<div class="item"><strong>'+esc(r.workId)+"："+esc(r.title)+'</strong><div class="meta">'+esc(r.authorName)+(r.deletedAt?" ／ ごみばこ内":"")+'</div><div class="bad">'+esc(r.issue)+'</div><div class="small">現在：'+(r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(r.url)+'</a>':"（未設定）")+'</div>'+(r.expectedUrl?'<div class="small">正規URL：'+esc(r.expectedUrl)+'</div>':"")+'</div>';
+ }
+ return html;
+}
+async function run(){
+ $("run").disabled=true;$("download").disabled=true;$("status").textContent="新works正本DBを読み取り中…";$("summary").innerHTML="";$("results").innerHTML="";
+ let db;
+ try{
+  db=await openDB();const all=await getAll(db);db.close();db=null;
+  const works=all.filter(isNarou),active=works.filter(w=>!w.deletedAt),trash=works.filter(w=>!!w.deletedAt);
+  const rows=works.map(inspect);
+  const missing=rows.filter(r=>r.issue==="作品URLなし");
+  const r18=rows.filter(r=>r.issue&&r.isR18===true);
+  const normal=rows.filter(r=>r.issue&&r.isR18===false);
+  const unknown=rows.filter(r=>r.issue&&r.isR18===null);
+  const valid=rows.filter(r=>!r.issue);
+  const activeIssues=rows.filter(r=>!r.deletedAt&&r.issue),trashIssues=rows.filter(r=>!!r.deletedAt&&r.issue);
+  lastReport={createdAt:new Date().toISOString(),database:DB_NAME,version:DB_VERSION,store:"works",mode:"readonly",scope:"Narou records identified by workId; includes trash and reports active/trash separately",counts:{narouTotal:works.length,active:active.length,trash:trash.length,valid:valid.length,issues:rows.length-valid.length,activeIssues:activeIssues.length,trashIssues:trashIssues.length,missingUrl:missing.length,r18UrlMismatch:r18.length,allAgesUrlMismatch:normal.length,ageClassificationUnknown:unknown.length},missingUrl:missing,r18UrlMismatch:r18,allAgesUrlMismatch:normal,ageClassificationUnknown:unknown,activeIssues,trashIssues};
+  const metrics=[["なろう作品",works.length],["本棚内",active.length],["ごみばこ",trash.length],["問題なし",valid.length],["要確認",rows.length-valid.length],["URLなし",missing.length],["R18 URL不一致",r18.length],["全年齢 URL不一致",normal.length]];
+  $("summary").innerHTML=metrics.map(([k,v])=>'<div class="metric"><strong>'+v+'</strong><span>'+k+'</span></div>').join("");
+  $("results").innerHTML=renderGroup("作品URLなし",missing)+renderGroup("R18作品・URL不一致",r18)+renderGroup("全年齢作品・URL不一致",normal)+renderGroup("年齢区分不明",unknown);
+  $("status").textContent="確認完了。"+works.length+"件のなろう作品を読み取りました。本棚内の問題："+activeIssues.length+"件／ごみばこ内の問題："+trashIssues.length+"件。";
+  $("download").disabled=false;
+ }catch(e){if(db)db.close();$("status").textContent="確認できませんでした："+e.message;}
+ finally{$("run").disabled=false;}
+}
+$("run").addEventListener("click",run);
+$("download").addEventListener("click",()=>{
+ if(!lastReport)return;
+ const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob),a=document.createElement("a");
+ a.href=url;a.download="tomotayomu-narou-url-integrity-report.json";a.click();URL.revokeObjectURL(url);
+});
+</script></main></body></html>
