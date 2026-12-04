@@ -112,8 +112,10 @@ async function diagnose(){
  report.push('','※この調査は読み取り専用です。バックアップファイルの作成とは別の操作です。');
  $('reportText').value=report.join('\n');$('copyReport').disabled=false;button.disabled=false;
 }
+const UNDEFINED_MARKER_KEY='__tomotayomu_backup_type_v1__';
+const UNDEFINED_MARKER_VALUE='undefined';
 function validateJsonSafe(value,path,stack=new WeakSet()){
- if(value===null||typeof value==='string'||typeof value==='boolean')return;
+ if(value===null||typeof value==='string'||typeof value==='boolean'||typeof value==='undefined')return;
  if(typeof value==='number'){if(!Number.isFinite(value))throw new Error(path+' にJSONで安全に保存できない数値があります');return;}
  if(typeof value==='undefined'||typeof value==='bigint'||typeof value==='function'||typeof value==='symbol')throw new Error(path+' にJSONで保持できない値（'+typeof value+'）があります');
  if(typeof value!=='object')throw new Error(path+' に未対応の値があります');
@@ -173,7 +175,7 @@ async function exportAllData(){
    const key=localStorage.key(i);if(key!==null)local[key]=localStorage.getItem(key);
   }
   const payload={format:'tomotayomu-storage-backup',formatVersion:3,exportedAt,origin:location.origin,databases,localStorage:local};
-  const json=JSON.stringify(payload);
+  const json=JSON.stringify(payload,(key,value)=>value===undefined?{[UNDEFINED_MARKER_KEY]:UNDEFINED_MARKER_VALUE}:value);
   if(!json)throw new Error('JSONデータを作成できませんでした');
   const check=JSON.parse(json);
   const checks=[];
