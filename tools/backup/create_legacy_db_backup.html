@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f7fb">
+<title>ともたよむ｜旧DB専用バックアップ</title>
+<style>
+:root{color-scheme:light;--ink:#263247;--muted:#66738a;--line:#dce3ee;--paper:#fff;--bg:#f4f6fa;--accent:#526b9a}
+*{box-sizing:border-box}body{margin:0;padding:18px 14px 40px;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:780px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 5px}h2{font-size:1.05rem;margin:0 0 9px}.lead,.muted,.small{color:var(--muted)}.lead{margin:0 0 16px}.small{font-size:.86rem}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:15px;margin:13px 0}
+button{display:block;width:100%;border:0;border-radius:10px;background:var(--accent);color:white;padding:14px 16px;font-size:1rem;font-weight:600}
+button:disabled{opacity:.45}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);margin-top:12px}
+.notice{padding:11px 12px;border-radius:10px;background:#fff5df;color:#765016;font-size:.88rem}
+table{width:100%;border-collapse:collapse;font-size:.88rem}th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}th{color:var(--muted)}
+</style>
+</head>
+<body><main>
+<p style="margin:0 0 14px"><a href="../../index.html">← ともたよむ本棚へ戻る</a></p>
+<h1>🧰 旧DB専用バックアップ</h1>
+<p class="lead">移行完了後の保全用に、旧DB tomotaYomuDB だけを独立したJSONへ保存します。</p>
+<section class="panel">
+<h2>対象データ</h2>
+<ul class="small">
+<li>DB：tomotaYomuDB（既存DBのみ。新規作成しません）</li>
+<li>ストア：authors / reading_position / shelf_names / shelf_placement / works_cache</li>
+<li>各ストアの全レコード・全主キー・keyPath・自動採番・インデックス構造</li>
+</ul>
+<div class="notice">このページは読み取り専用です。元DBへの追加・更新・削除は一切行いません。旧DBの削除はこのページでは実行できません。バックアップJSONを保存し、別の復元テストで全件照合してから、削除を検討してください。</div>
+</section>
+<section class="panel">
+<h2>バックアップ作成</h2>
+<p class="small">作成時点の実データ件数を読み取り、JSON化できる値か検査します。Date・Blob・ArrayBuffer・Map・Setなど、JSON化で型が変わる値や未対応値が見つかった場合は、安全のため保存を中止します。</p>
+<button id="exportBtn" type="button">旧DBのバックアップJSONを作成・保存</button>
+<div id="status" class="status">未実行</div>
+<div id="result"></div>
+</section>
+<section class="panel">
+<h2>保存後に確認すること</h2>
+<ol class="small">
+<li>iPhoneの「ファイル」アプリにJSONが保存されたこと。</li>
+<li>ファイル名が ty_legacy_bak_ で始まること。</li>
+<li>JSON内の format が tomotayomu-legacy-db-backup、formatVersion が 1 であること。</li>
+<li>5ストアすべての件数・records・keysが一致していること。</li>
+<li>ファイルをiPhone以外の場所にも保管すること。</li>
+</ol>
+</section>
+<script>
+(()=>{'use strict';
+const DB_NAME='tomotaYomuDB';
+const EXPECTED_STORES=['authors','reading_position','shelf_names','shelf_placement','works_cache'];
+const MARKER='__tomotayomu_backup_type_v1__';
+const $=id=>document.getElementById(id);
+function validateJsonSafe(value,path,stack=new WeakSet()){
+ if(value===null||typeof value==='string'||typeof value==='boolean')return;
+ if(typeof value==='number'){if(!Number.isFinite(value))throw Error(path+' に有限でない数値があります');return}
+ if(typeof value==='undefined')return;
+ if(typeof value==='bigint'||typeof value==='function'||typeof value==='symbol')throw Error(path+' にJSON非対応の値（'+typeof value+'）があります');
+ if(typeof value!=='object')throw Error(path+' に未対応の値があります');
+ if(value instanceof Date||value instanceof Blob||value instanceof ArrayBuffer||ArrayBuffer.isView(value)||value instanceof Map||value instanceof Set||value instanceof RegExp)throw Error(path+' にJSON化で型が変わる値（'+Object.prototype.toString.call(value)+'）があります');
+ const proto=Object.getPrototypeOf(value);
+ if(!Array.isArray(value)&&proto!==Object.prototype&&proto!==null)throw Error(path+' に未対応のオブジェクト型があります');
+ if(stack.has(value))throw Error(path+' に循環参照があります');
+ stack.add(value);
+ for(const key of Reflect.ownKeys(value)){if(typeof key==='symbol')throw Error(path+' にシンボルキーがあります');validateJsonSafe(value[key],path+'.'+key,stack)}
+ stack.delete(value);
+}
+function openExisting(){
+ if(typeof indexedDB.databases!=='function')throw Error('このブラウザでは既存DB一覧を安全に確認できません。DBを新規作成する危険を避けるため中止しました。');
+ return indexedDB.databases().then(list=>{
+  if(!list.some(x=>x.name===DB_NAME))throw Error('旧DB tomotaYomuDB が見つかりません。DBは作成していません。');
+  return new Promise((resolve,reject)=>{
+   let upgraded=false;const req=indexedDB.open(DB_NAME);
+   req.onupgradeneeded=()=>{upgraded=true;try{req.transaction.abort()}catch(e){}};
+   req.onsuccess=()=>{if(upgraded){req.result.close();reject(Error('既存DBではないため中止しました'))}else resolve(req.result)};
+   req.onerror=()=>reject(req.error||Error('旧DBを開けません'));
+   req.onblocked=()=>reject(Error('旧DBが別画面で使用中です。ほかのタブを閉じて再試行してください'));
+  });
+ });
+}
+function readStore(db,name){
+ return new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(name,'readonly')}catch(e){reject(e);return}
+  const store=tx.objectStore(name),records=[],keys=[];
+  const schema={keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(n=>{const ix=store.index(n);return{name:ix.name,keyPath:ix.keyPath,unique:ix.unique,multiEntry:ix.multiEntry}})};
+  let count;
+  const countReq=store.count();countReq.onsuccess=()=>{count=countReq.result};countReq.onerror=()=>reject(countReq.error||Error(name+' 件数取得失敗'));
+  const cursorReq=store.openCursor();
+  cursorReq.onsuccess=()=>{const c=cursorReq.result;if(c){records.push(c.value);keys.push(c.primaryKey);c.continue()}else{
+   try{validateJsonSafe(records,DB_NAME+'/'+name);validateJsonSafe(keys,DB_NAME+'/'+name+' keys')}catch(e){reject(e);return}
+   if(records.length!==count||keys.length!==count){reject(Error(name+' の件数と読み取り件数が一致しません'));return}
+   resolve({...schema,count,records,keys});
+  }};
+  cursorReq.onerror=()=>reject(cursorReq.error||Error(name+' 読み取り失敗'));
+  tx.onabort=()=>reject(tx.error||Error(name+' 読み取りtransaction中断'));
+  tx.onerror=()=>reject(tx.error||Error(name+' 読み取りtransactionエラー'));
+ });
+}
+async function run(){
+ const btn=$('exportBtn'),status=$('status'),result=$('result');btn.disabled=true;result.replaceChildren();
+ status.textContent='旧DBの存在と構造を確認しています。画面を閉じないでください。';
+ let db;
+ try{
+  db=await openExisting();
+  const actual=Array.from(db.objectStoreNames).sort(),expected=EXPECTED_STORES.slice().sort();
+  if(JSON.stringify(actual)!==JSON.stringify(expected))throw Error('旧DBのストア構成が想定と異なります。安全のため中止しました。\n検出：'+actual.join(', ')+'\n想定：'+expected.join(', '));
+  const stores={};let total=0;
+  for(const name of EXPECTED_STORES){status.textContent='読み取り中：'+name;stores[name]=await readStore(db,name);total+=stores[name].count}
+  const payload={format:'tomotayomu-legacy-db-backup',formatVersion:1,exportedAt:new Date().toISOString(),database:{name:DB_NAME,version:db.version,stores}};
+  const json=JSON.stringify(payload,(key,value)=>value===undefined?{[MARKER]:'undefined'}:value);
+  const parsed=JSON.parse(json);
+  for(const name of EXPECTED_STORES){const s=parsed.database.stores[name];if(s.count!==s.records.length||s.count!==s.keys.length)throw Error(name+' JSON化後の件数照合に失敗')}
+  if(Object.keys(parsed.database.stores).length!==EXPECTED_STORES.length)throw Error('JSON化後のストア数が一致しません');
+  const blob=new Blob([json],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+  const now=new Date(),jst=new Date(now.getTime()+9*60*60*1000),p=n=>String(n).padStart(2,'0');
+  const stamp=String(jst.getUTCFullYear()).slice(-2)+p(jst.getUTCMonth()+1)+p(jst.getUTCDate())+p(jst.getUTCHours())+p(jst.getUTCMinutes());
+  a.href=url;a.download='ty_legacy_bak_'+stamp+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const table=document.createElement('table');const head=document.createElement('tr');['ストア','レコード数','主キー数','インデックス数'].forEach(v=>{const th=document.createElement('th');th.textContent=v;head.appendChild(th)});table.appendChild(head);
+  for(const name of EXPECTED_STORES){const s=stores[name],tr=document.createElement('tr');[name,s.count,s.keys.length,s.indexes.length].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td)});table.appendChild(tr)}
+  result.appendChild(table);
+  status.textContent='JSONを作成し、件数照合に成功しました。\nDB version：'+db.version+'\nストア：'+EXPECTED_STORES.length+'\n合計レコード：'+total+'件\nファイル名：'+a.download+'\n\nブラウザが保存処理を開始しました。iPhoneの「ファイル」アプリで実際に保存されたことを確認してください。元DBは変更していません。';
+ }catch(e){status.textContent='バックアップ作成を中止しました：'+(e.message||String(e))+'\n元DBは変更していません。'}
+ finally{if(db)db.close();btn.disabled=false}
+}
+$('exportBtn').addEventListener('click',run);
+})();
+</script></main></body></html>

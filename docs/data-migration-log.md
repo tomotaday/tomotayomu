@@ -2082,3 +2082,31 @@ API仕様に存在することと、ともたよむで採用することは別�
 - ともたが明示的にレビュー・マージ待ちを指定した場合を除き、PRを開いたまま確認待ちにしない。
 - 実機で初めて分かる表示崩れ・操作不具合・環境依存エラーがあるため、コード確認だけで完成と判断しない。実機で確認できる状態まで公開してから、ともたの確認結果を受けて必要な修正を続ける。
 - この運用は毎回ともたに再説明を求めず、プロジェクトの既定手順として適用する。
+
+
+## 2026-12-04：旧DB専用バックアップ・隔離復元テストページを追加
+
+### 対象・背景
+
+iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残存を確認。ストア件数は authors 2,412、reading_position 414、shelf_names 14、shelf_placement 3,596、works_cache 3,596、合計10,032件。これは現時点の新DBとの全レコード再照合を意味しない。過去の2026-11-10照合結果は歴史的な比較記録として扱う。
+
+### 追加ページ
+
+- `tools/backup/create_legacy_db_backup.html`：旧DBのみを読み取り専用で開き、5ストアの全レコード・全主キー・keyPath・autoIncrement・インデックス定義をJSONへ保存。
+- `tools/backup/test_legacy_db_restore.html`：JSONを検査し、`tomotaYomuLegacyRestoreTest_...` という隔離DBへ復元。全レコード値・主キー・件数・ストア定義・インデックス名を照合し、作成したテストDBだけを削除可能。
+- ファイル名：`ty_legacy_bak_YYMMDDhhmm.json`（JST）。
+
+### 安全境界・制約
+
+- バックアップページは既存DB一覧で旧DBの存在を確認し、想定した5ストア構成と異なる場合は中止。既存DBを新規作成しない。
+- 元DBへの書き込み・変更・削除は行わず、現行3 DBやlocalStorageにも触れない。
+- JSON化で型が変わるDate / Blob / ArrayBuffer / typed array / Map / Set / RegExp等、BigInt・function・symbol・循環参照等を検出した場合はバックアップを中止。undefinedは専用マーカーで保持。
+- 復元テストは隔離DBのみを作成・削除する。旧DB本体の削除機能は設けない。
+- 旧DB削除はJSONの実保存確認、隔離復元の全件照合、別媒体保管後に、利用者の明示承認を得て別工程で実施する。
+
+### 現在の状態
+
+- GitHub実装：ブランチ `backup/legacy-db-export` に追加済み。
+- iPhone実機でのバックアップ作成・保存：未確認。
+- 隔離DBへの復元・全件照合：未確認。
+- 旧DB削除：未実施。利用者の明示承認が必要。
