@@ -97,7 +97,7 @@ Braveの実機で new/diagnostics/indexeddb-profile.html v1.0.0 を実行した�
 - reading：存在1件。新版の正規スキーマには含めず、読み書きしない。既存レコードの残存値は変更しない。
 - siteData.legacyFields：カクヨム1件に存在。新版では読み書きせず、既存レコードも変更しない。
 - 文字数関連フィールド（character_count / characterCount / characterCountSource / length等）は新版では不要。正規スキーマに含めない。
-- 棚参照は既存棚一致474件、棚IDなし3,592件。利用者から「棚IDなしは未分類作品」と確認済み。実際の保存値が空文字列かどうかは追加監査で確認する。
+- 棚参照は既存棚一致474件、棚IDなし3,592件。利用者から「棚IDなしは未分類作品」と確認済み。v1.1.0の追加監査で、3,592件すべて空文字列と確認済み。
 
 利用者と確認した正規化方針：
 
@@ -108,3 +108,31 @@ Braveの実機で new/diagnostics/indexeddb-profile.html v1.0.0 を実行した�
 - readingは廃止済み。新版では項目自体を設けず、既存DBの残存値を引き継がない。
 
 詳細確認ページ：new/diagnostics/indexeddb-profile.html v1.1.0。空のshelfIdと空白のみを分離し、bookmarkの値分類・objectキー構成、site別authorId型/形式、sourceUrl別名の共存・一致、authorTypeの格納位置・一致を件数で集計する。実値は出力せず、readonly cursorのみを使用する。
+
+
+## 10. 2026-12-05：v1.1.0実機全件監査結果
+
+利用者がBrave実機でv1.1.0を実行。tomotaYomuWorksDB v2のworks 4,066件・shelves 13件を再集計。DB変更なし。
+
+### 確認済みの分布
+
+- site：narou 4,061、kakuyomu 3、note 2。
+- shelf：13件すべてshelf_idはユニーク。worksのshelfIdは全4,066件に存在し、既存棚ID一致474件、空文字列3,592件。空文字列が未分類を表す。
+- authorId：number 749、string 3,317。narouはnumber 749、数字のみstring 1,049、英数字string 2,263。kakuyomu 3・note 2は英数字string。
+- bookmark：null 3,617、正の整数341、文字列R 103、object 5。objectはkakuyomu 3件（episodeId+position+url）、note 2件（episodeId+urlが1、urlのみが1）。ネスト型はepisodeId string 4、position number 3、url string 5。
+- authorType：siteDataのみ1,785、トップレベルのみ453、両方あり1,821、両方なし7。両方ある1,821件は全件値一致。存在値はすべてstring。
+- source URL別名：narouはsource_urlのみ1,098、sourceUrlのみ645、両方あり2、両方なし2,316。両方ある2件は値不一致。kakuyomuはsourceUrlのみ2、両方なし1。noteは両方なし2。
+- siteData.legacyFields：kakuyomu 1件。新版では読み書きせず、既存データも変更しない。
+- reading：トップレベル1件。新版では存在件数も内容も利用せず、正規スキーマに含めない。
+- siteDataのundefined：narouのgenre 1、isstop 1、keyword 1、userid 51。新版でAPI由来データを保存する際はundefined値の項目を除外する。
+- 文字数関連フィールドは新版の正規スキーマに採用しない。
+
+### 正規化方針
+
+- authorIdはstringに統一。数字だけのIDも数値化しない。
+- 未分類のshelfIdは空文字列。
+- authorTypeの正規位置はsiteData.authorType。トップレベルのみの453件は読み込み時に補完元として扱う。両方ある場合は一致確認済みのためsiteData側を優先。既存DBの書き換えはしない。
+- bookmarkはサイト別の既存形式を保持し、共通の単一数値型に押し込まない。objectはepisodeId/position/urlを任意項目として扱う方向で設計し、欠損項目を捏造しない。
+- source_url/sourceUrlはsourceUrlへ統一する候補。ただし両方ある2件の値が不一致のため、どちらを優先するかは未決定。追加の意味確認まで既存値を捨てない。
+- API由来siteDataのundefined値は新版の保存前正規化で除外する。
+- 既存DBの一括更新・修復は行わない。
