@@ -19,7 +19,8 @@
 - `tomotaYomuDB` を `indexedDB.open()` しない。
 - 旧DBのストア名（`works_cache`、`reading_position`、`shelf_placement`、`shelf_names`、`authors`）を新版の保存先として使わない。
 - `siteData.legacyFields` を作成・参照・更新しない。
-- 旧DB・旧形式からの暗黙の自動移行を実装しない。
+- 旧DB `tomotaYomuDB` からデータを取得・移行しない。旧DBから取り込むデータは0件とし、旧DB向けの移行・互換処理も実装しない。
+- 既存の正本DB（`tomotaYomuWorksDB`・`tomotaYomuAtomDB`・`tomotaMemoDB`）は、その保存データを維持したまま新版から直接利用する。
 - 現行版と新版で同じlocalStorageキーを不用意に共有しない。
 - 既存DBのversion・objectStore・index・レコードを、合意なく変更しない。
 
