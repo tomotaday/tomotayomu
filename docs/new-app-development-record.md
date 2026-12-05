@@ -187,3 +187,15 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 - 旧DB tomotaYomuDBから取得・移行するデータは0件。移行ページ・取り込み処理・旧DB互換処理を作らない。
 
 追加監査ページをv1.1.0へ更新。shelfId空文字列/空白/参照一致・不一致、bookmark文字列/数値/object構造、site別authorId形式、sourceUrl別名の共存と値一致、authorTypeの格納位置と値一致を件数で確認する。レコード実値は出力しない。実機での再実行待ち。
+
+
+### PR #69・詳細監査ページv1.1.0
+
+- PR #69「新ともたよむの作品データ詳細監査を追加」を2026-12-05にmainへマージ。
+- merge commit：e1b48c1fed371eca343f774bf12d98f94308d35f
+- 変更ファイル：new/diagnostics/indexeddb-profile.html、new/docs/architecture.md、new/README.md、docs/new-app-development-record.md
+- 診断ページをv1.1.0へ更新し、shelfId・bookmark・authorId・sourceUrl・authorTypeの追加分類を実装。
+- 静的確認：対象DB、readonly transaction、IndexedDB書き込みAPI不使用、reading内容の非調査、追加集計項目、ページバージョンを確認。
+- main上のファイルを再取得し、v1.1.0と旧DB非移行方針の反映を確認。
+- GitHub Pagesのデプロイ成功と公開URLの実取得は、現時点では未確認。
+- Braveでの再実行・集計結果の回収待ち。
