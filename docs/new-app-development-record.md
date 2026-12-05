@@ -50,7 +50,8 @@
 - サンプル値は表示・出力しない。
 - 旧DB `tomotaYomuDB` には接続しない。
 - 結果は画面上でコピーできる。利用者がiPhone等の実機で実行し、結果を開発スレッドへ共有する。
-- このページはコード作成済みであり、Pages公開・URL取得・iPhone実機実行は未確認。
+- GitHub Pages workflow #47515290124 は2026-12-05にsuccess。main commit `c850596234d2ba6d02ebcebd7cd056735f813b62` をデプロイ対象として完了。
+- 公開URL候補は `https://tomotaday.github.io/tomotayomu/new/diagnostics/indexeddb-audit.html`。この環境からPagesのURL実取得は確認できていないため、URL実取得・iPhone実機実行は利用者側で確認待ち。
 
 ## 4. 新版の基本設計
 
