@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>ともたよむ｜なろう isR18 全件検証</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:15px/1.7 system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:820px;margin:0 auto}
+h1{font-size:1.35rem;margin:0 0 5px}
+h2{font-size:1.05rem;margin:0 0 10px}
+p{margin:7px 0}
+a{color:var(--accent)}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:16px;margin:13px 0}
+.muted,.small{color:var(--muted)}.small{font-size:.85rem}
+.safe{background:#edf2e9;border-radius:9px;padding:11px}
+button{border:0;border-radius:10px;background:var(--accent);color:#fff;padding:13px 17px;font-size:1rem;font-weight:700;width:100%}
+button:disabled{opacity:.5}
+.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:8px 5px;border-bottom:1px solid var(--line)}
+td:last-child,th:last-child{text-align:right;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:300px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#fff;color:#222;font:12px/1.55 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.tag{display:inline-block;padding:2px 8px;border-radius:6px;background:#e7efe3;color:#365b31;font-size:.8rem;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../../docs/new-app-portal.html">← 新ともたよむ 開発ポータル</a></p>
+<h1>なろう作品｜isR18 全件検証</h1>
+<p class="muted">authorType整理の前段階・読み取り専用調査</p>
+<section class="panel">
+<p><span class="tag">診断ページ v1.0.0</span> <span class="small">2026-12-06</span></p>
+<div class="safe"><strong>安全設計</strong><br>
+既存の <code>tomotaYomuWorksDB v2</code> の <code>works</code> ストアだけをreadonlyで走査します。作品名・作者名・作者ID・作品ID・URLなどの実値は表示・出力しません。件数と整合性の集計だけを表示します。</div>
+<ul class="small">
+<li>DBの存在を確認してから、version指定なしで開きます。</li>
+<li>アップグレード要求が発生した場合は中止します。</li>
+<li>readwrite transaction、追加・更新・削除は一切行いません。</li>
+<li>なろう作品（<code>site === "narou"</code>）だけを集計します。</li>
+<li>旧DB、AtomDB、MemoDB、localStorage、サーバーには接続しません。</li>
+</ul>
+<button id="run" type="button">なろう作品を全件検証する</button>
+<div id="status" class="status" style="margin-top:12px">未実行</div>
+</section>
+<section class="panel">
+<h2>検証結果</h2>
+<div id="results" class="status">調査前です。</div>
+</section>
+<section class="panel">
+<h2>結果テキスト</h2>
+<p class="small">このテキストをコピーして、ししょーに貼り付けてね。個別の作者IDや作品情報は含みません。</p>
+<button id="copy" type="button" disabled>結果をコピー</button>
+<textarea id="report" readonly placeholder="検証後に集計結果が表示されます"></textarea>
+<div id="copyStatus" class="small"></div>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+const DB_NAME='tomotaYomuWorksDB';
+const EXPECTED_VERSION=2;
+const runButton=document.getElementById('run');
+const copyButton=document.getElementById('copy');
+const status=document.getElementById('status');
+const results=document.getElementById('results');
+const report=document.getElementById('report');
+const copyStatus=document.getElementById('copyStatus');
+
+function own(o,k){return Object.prototype.hasOwnProperty.call(o,k)}
+function typeKey(v){return typeof v+':'+String(v)}
+function normAuthorType(v){
+ if(typeof v!=='string') return 'other';
+ const s=v.trim().toLowerCase();
+ if(['r18','18','adult','成年','r-18'].includes(s)) return 'r18';
+ if(['normal','general','全年齢','全年齡'].includes(s)) return 'normal';
+ return 'other';
+}
+function openExisting(){
+ return new Promise((resolve,reject)=>{
+  let upgrade=false;
+  const req=indexedDB.open(DB_NAME);
+  req.onupgradeneeded=()=>{upgrade=true;try{req.transaction.abort()}catch(e){}};
+  req.onsuccess=()=>{if(upgrade){req.result.close();resolve(null)}else resolve(req.result)};
+  req.onerror=()=>{if(upgrade)resolve(null);else reject(req.error||new Error('DBを開けません'))};
+  req.onblocked=()=>reject(new Error('DBが別画面で使用中です'));
+ });
+}
+function scan(db){
+ return new Promise((resolve,reject)=>{
+  let tx;
+  try{tx=db.transaction('works','readonly')}catch(e){reject(e);return}
+  const req=tx.objectStore('works').openCursor();
+  const s={
+   total:0, narou:0, otherSite:0,
+   isR18:{true:0,false:0,missing:0,other:0},
+   topAuthorType:{present:0,missing:0,r18:0,normal:0,other:0},
+   nestedAuthorType:{present:0,missing:0,r18:0,normal:0,other:0},
+   authorTypeVsFlag:{comparable:0,agree:0,disagree:0,unclassifiable:0},
+   missingFlagWithAuthorType:{top:0,nested:0,either:0,neither:0},
+   authors:{withKnownFlags:0,mixedIsR18:0,withMissingAndKnown:0,mixedAuthorType:0,authorTypeFlagConflict:0,missingAuthorId:0},
+   authorMap:new Map()
+  };
+  req.onsuccess=()=>{
+   const c=req.result;
+   if(!c)return;
+   const w=c.value;
+   s.total++;
+   if(!w||w.site!=='narou'){s.otherSite++;c.continue();return}
+   s.narou++;
+   const sd=w.siteData&&typeof w.siteData==='object'&&!Array.isArray(w.siteData)?w.siteData:{};
+   const flag=own(sd,'isR18')?(sd.isR18===true?'true':sd.isR18===false?'false':'other'):'missing';
+   s.isR18[flag]++;
+   const top=own(w,'authorType')?normAuthorType(w.authorType):'missing';
+   const nested=own(sd,'authorType')?normAuthorType(sd.authorType):'missing';
+   if(top==='missing')s.topAuthorType.missing++;else{s.topAuthorType.present++;s.topAuthorType[top]++}
+   if(nested==='missing')s.nestedAuthorType.missing++;else{s.nestedAuthorType.present++;s.nestedAuthorType[nested]++}
+   const flagType=flag==='true'?'r18':flag==='false'?'normal':null;
+   const knownTypes=[top,nested].filter(x=>x==='r18'||x==='normal');
+   if(flagType){
+    if(knownTypes.length){
+     s.authorTypeVsFlag.comparable++;
+     if(knownTypes.every(x=>x===flagType))s.authorTypeVsFlag.agree++;
+     else{s.authorTypeVsFlag.disagree++}
+    }else s.authorTypeVsFlag.unclassifiable++;
+   }
+   if(flag==='missing'){
+    const hasTop=top!=='missing',hasNested=nested!=='missing';
+    if(hasTop)s.missingFlagWithAuthorType.top++;
+    if(hasNested)s.missingFlagWithAuthorType.nested++;
+    if(hasTop||hasNested)s.missingFlagWithAuthorType.either++;
+    else s.missingFlagWithAuthorType.neither++;
+   }
+   if(!own(w,'authorId')||w.authorId===null||String(w.authorId).trim()===''){
+    s.authors.missingAuthorId++;
+   }else{
+    const key=typeKey(w.authorId);
+    if(!s.authorMap.has(key))s.authorMap.set(key,{known:new Set(),hasMissing:false,types:new Set(),flagConflict:false});
+    const a=s.authorMap.get(key);
+    if(flagType)a.known.add(flagType); else if(flag==='missing')a.hasMissing=true;
+    knownTypes.forEach(x=>a.types.add(x));
+    if(flagType&&knownTypes.some(x=>x!==flagType))a.flagConflict=true;
+   }
+   c.continue();
+  };
+  req.onerror=()=>reject(req.error||new Error('works cursor読込に失敗しました'));
+  tx.oncomplete=()=>{
+   for(const a of s.authorMap.values()){
+    if(a.known.size)s.authors.withKnownFlags++;
+    if(a.known.size>1)s.authors.mixedIsR18++;
+    if(a.hasMissing&&a.known.size)s.authors.withMissingAndKnown++;
+    if(a.types.size>1)s.authors.mixedAuthorType++;
+    if(a.flagConflict)s.authors.authorTypeFlagConflict++;
+   }
+   delete s.authorMap;
+   resolve(s);
+  };
+  tx.onabort=()=>reject(tx.error||new Error('readonly transactionが中断されました'));
+ });
+}
+function tableRows(rows){
+ return '<table><tbody>'+rows.map(r=>'<tr><th>'+r[0]+'</th><td>'+r[1].toLocaleString('ja-JP')+'件</td></tr>').join('')+'</tbody></table>';
+}
+function buildText(s,dbVersion){
+ const data={
+  generatedAt:new Date().toISOString(),database:DB_NAME,databaseVersion:dbVersion,
+  scope:{allWorks:s.total,narouWorks:s.narou,otherSiteWorks:s.otherSite},
+  siteDataIsR18:s.isR18,
+  topLevelAuthorType:s.topAuthorType,
+  siteDataAuthorType:s.nestedAuthorType,
+  authorTypeComparedWithIsR18:s.authorTypeVsFlag,
+  missingIsR18WithAuthorType:s.missingFlagWithAuthorType,
+  authorIdGroupConsistency:s.authors
+ };
+ return 'なろう作品 isR18 全件検証（読み取り専用）\n'+JSON.stringify(data,null,2)+'\n\n個別レコード値・作者ID・作品IDは出力していません。DBへの書き込みは行っていません。';
+}
+function render(s,dbVersion){
+ const html=[
+  '<h2>対象範囲</h2>'+tableRows([['WorksDB version',dbVersion],['全works',s.total],['なろう作品',s.narou],['他サイト作品',s.otherSite]]),
+  '<h2 style="margin-top:18px">siteData.isR18</h2>'+tableRows([['true',s.isR18.true],['false',s.isR18.false],['欠損',s.isR18.missing],['boolean以外',s.isR18.other]]),
+  '<h2 style="margin-top:18px">authorType の所在と値分類</h2>'+tableRows([['トップレベル：存在',s.topAuthorType.present],['トップレベル：欠損',s.topAuthorType.missing],['トップレベル：r18 / normal / その他',s.topAuthorType.r18+' / '+s.topAuthorType.normal+' / '+s.topAuthorType.other],['siteData：存在',s.nestedAuthorType.present],['siteData：欠損',s.nestedAuthorType.missing],['siteData：r18 / normal / その他',s.nestedAuthorType.r18+' / '+s.nestedAuthorType.normal+' / '+s.nestedAuthorType.other]]),
+  '<h2 style="margin-top:18px">区分の整合性</h2>'+tableRows([['比較可能な作品',s.authorTypeVsFlag.comparable],['authorTypeとisR18が一致',s.authorTypeVsFlag.agree],['authorTypeとisR18が不一致',s.authorTypeVsFlag.disagree],['比較できない作品（authorTypeなし等）',s.authorTypeVsFlag.unclassifiable],['isR18欠損かつauthorTypeあり',s.missingFlagWithAuthorType.either],['isR18欠損かつauthorTypeもなし',s.missingFlagWithAuthorType.neither]]),
+  '<h2 style="margin-top:18px">作者ID単位の整合性</h2>'+tableRows([['作者IDあり・既知区分あり',s.authors.withKnownFlags],['同一作者ID内でisR18が混在',s.authors.mixedIsR18],['同一作者ID内にisR18欠損と既知値が混在',s.authors.withMissingAndKnown],['同一作者ID内でauthorTypeが混在',s.authors.mixedAuthorType],['同一作者ID内でauthorTypeとisR18の不一致あり',s.authors.authorTypeFlagConflict],['作者ID欠損作品',s.authors.missingAuthorId]])
+ ].join('');
+ results.innerHTML=html;
+}
+async function run(){
+ runButton.disabled=true;copyButton.disabled=true;status.textContent='DBを確認し、なろう作品をreadonlyで集計しています…';results.textContent='集計中です。';report.value='';
+ let db=null;
+ try{
+  if(!window.indexedDB||typeof indexedDB.databases!=='function')throw new Error('IndexedDBの安全確認機能が利用できません。');
+  const list=await indexedDB.databases();
+  if(!list.some(x=>x.name===DB_NAME))throw new Error('対象DBがこのブラウザにありません。DBは作成していません。');
+  db=await openExisting();
+  if(!db)throw new Error('DBのアップグレード要求を検知したため中止しました。');
+  if(db.version!==EXPECTED_VERSION)throw new Error('想定外のDB versionです。検証を中止しました。');
+  if(!Array.from(db.objectStoreNames).includes('works'))throw new Error('worksストアがありません。');
+  const s=await scan(db);
+  render(s,db.version);
+  report.value=buildText(s,db.version);
+  status.textContent='検証完了。readonly transactionのみを使用しました。DBへの変更はありません。';
+ }catch(e){
+  status.textContent='安全停止：'+(e.message||String(e));
+  results.textContent='検証できませんでした。DBへの変更はありません。';
+  report.value='検証停止：'+(e.message||String(e))+'\nDBへの変更はありません。';
+ }finally{
+  if(db)db.close();
+  runButton.disabled=false;
+  copyButton.disabled=!report.value;
+ }
+}
+async function copy(){
+ try{await navigator.clipboard.writeText(report.value);copyStatus.textContent='コピーしました。ChatGPTに貼り付けてね。';}
+ catch(e){report.focus();report.select();copyStatus.textContent=document.execCommand('copy')?'コピーしました。':'テキスト欄を長押ししてコピーしてください。';}
+}
+runButton.addEventListener('click',run);
+copyButton.addEventListener('click',copy);
+})();
+</script>
+</body>
+</html>
