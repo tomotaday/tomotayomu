@@ -26,6 +26,7 @@
 
 - [アーキテクチャ方針](docs/architecture.md)
 - [データフロー設計](docs/data-flow.md)
+- [なろうAPI取得フロー](docs/narou-api-flow.md)
 - [機能移植台帳](docs/feature-inventory.md)
 - [コード作成・保守ルール](docs/code-style.md)
 - [既存DBの実スキーマ調査](diagnostics/indexeddb-audit.html)
