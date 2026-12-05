@@ -289,3 +289,13 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 1. なろうAPIの返却項目を整理し、正規Works共通項目と `siteData` のallowlist対応表を作る。通常APIとR18 APIの項目差を分け、R18作品の `authorId` 取得元も確定する。
 2. 必須項目・任意項目・欠損値・型変換・作者区分・作品区分を分けて検証ルールを定義する。
 3. 項目対応表が確定した後、登録・個別更新・一括更新のフローを定義する。
+
+
+### なろうAPI項目対応表の作成
+- `new/docs/narou-api-field-map.md` を作成。公式APIの通常/R18項目差と、既存Works正規項目への対応候補を整理。
+- 共通候補：`ncode → workId`、`title → title`、`writer → authorName`、`story → synopsis`、`general_firstup → publishedAt`、`general_lastup → lastPublishedAt`、`general_all_no → episodeCount`。
+- 通常APIの `userid` は `authorId` 候補として文字列化する。R18 APIには公開項目一覧上 `userid` がないため、新規登録時のR18作者ID取得元は未確定。
+- `novel_type/noveltype` と `end` の組み合わせで作品状態を作る案は、実際のJSONキーと値型を確認するまで保留。
+- `length`・`time`・`updated_at`・`novelupdated_at` は正規保存候補から除外。文字数項目と更新時刻項目を新アプリへ持ち込まない。
+- API項目の採用は未確定。表示・検索・更新機能が必要とする項目を照合し、通常/R18それぞれの `of` 指定を決めてから実装する。
+- 公式R18 APIマニュアルの年齢制限条件を確認事項として記録。R18情報を扱う画面の年齢制限を公開要件として設計する。
