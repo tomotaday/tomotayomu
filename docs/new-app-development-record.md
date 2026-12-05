@@ -3,7 +3,7 @@
 最終更新：2026-12-05  
 対象リポジトリ：`tomotaday/tomotayomu`  
 開発領域：`new/`  
-状態：開発基盤作成済み・既存DBの実スキーマ調査待ち
+状態：開発基盤作成済み・初回DB構造確認済み・作品フィールド詳細監査中
 
 ## 1. 開発方針
 
@@ -24,7 +24,8 @@
 
 上表は既存資料・現行コードから読み取った想定であり、実スキーマ調査完了までは実機確認済みの事実として扱わない。
 
-- 旧DB `tomotaYomuDB` には新版から接続しない。
+- 旧DB `tomotaYomuDB` には新版から接続しない。旧DBから取得・移行するデータは0件とし、旧DB向けの移行ページ・取り込み処理・互換処理を作らない。
+- `tomotaYomuWorksDB`・`tomotaYomuAtomDB`・`tomotaMemoDB` は旧DBからの移行先ではなく、現在利用中の既存正本DBとして新版から直接利用する。
 - `siteData.legacyFields` は作成・参照・更新しない。
 - サイト別情報は正本の `siteData` に整理し、作品共通情報・読書状態・しおり等は定義済みの正本フィールドを使う。
 - API由来データはそのまま保存せず、新版で定めた正本スキーマへ変換する。
@@ -162,3 +163,27 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 - 公開URL候補：`https://tomotaday.github.io/tomotayomu/new/diagnostics/indexeddb-profile.html`
 - この環境から公開URLの実取得は確認できていない。Pages workflow successと公開URLの実取得確認は別扱いとする。
 - BraveでのiPhone実機実行・集計結果の回収は未実施。
+
+
+## 2026-12-05：works全件集計結果と追加監査
+
+利用者がBraveの実機で new/diagnostics/indexeddb-profile.html v1.0.0 を実行。tomotaYomuWorksDB v2のworks 4,066件・shelves 13件をreadonlyで全件集計した。
+
+- site別作品数：narou 4,061、kakuyomu 3、note 2
+- authorId：number 749、string 3,317
+- bookmark：null 3,617、number 341、string 103、object 5
+- reading：1件に残存。新版では廃止済みとして使用しない。
+- siteData.legacyFields：kakuyomu 1件に残存。新版では読み書きしない。
+- 文字数関連項目は不要。新版では採用しない。
+- 棚参照：既存棚一致474件、棚IDなし3,592件。利用者確認により、棚IDなしは未分類作品。空文字列かどうかは詳細監査で分けて確認する。
+
+利用者と確認した方針：
+
+- authorIdは新版でstringに統一する。数字のみのIDも文字列として保持する。
+- source_url / sourceUrlはsourceUrlに統一する方向で正規化する。
+- トップレベルauthorTypeとsiteData.authorTypeの意味・正規位置は、追加監査結果を見て決める。
+- bookmarkは既定のnull / 正の整数 / "R"と現存値を照合し、object 5件等の実態を追加監査する。
+- readingは新版の正規スキーマに含めず、読み書きしない。既存DBの残存値は変更しない。
+- 旧DB tomotaYomuDBから取得・移行するデータは0件。移行ページ・取り込み処理・旧DB互換処理を作らない。
+
+追加監査ページをv1.1.0へ更新。shelfId空文字列/空白/参照一致・不一致、bookmark文字列/数値/object構造、site別authorId形式、sourceUrl別名の共存と値一致、authorTypeの格納位置と値一致を件数で確認する。レコード実値は出力しない。実機での再実行待ち。

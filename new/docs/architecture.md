@@ -19,7 +19,8 @@
 - `tomotaYomuDB` を `indexedDB.open()` しない。
 - 旧DBのストア名（`works_cache`、`reading_position`、`shelf_placement`、`shelf_names`、`authors`）を新版の保存先として使わない。
 - `siteData.legacyFields` を作成・参照・更新しない。
-- 旧DB・旧形式からの暗黙の自動移行を実装しない。
+- 旧DB `tomotaYomuDB` からデータを取得・移行しない。旧DBから取り込むデータは0件とし、旧DB向けの移行・互換処理も実装しない。
+- 既存の正本DB（`tomotaYomuWorksDB`・`tomotaYomuAtomDB`・`tomotaMemoDB`）は、その保存データを維持したまま新版から直接利用する。
 - 現行版と新版で同じlocalStorageキーを不用意に共有しない。
 - 既存DBのversion・objectStore・index・レコードを、合意なく変更しない。
 
@@ -82,4 +83,28 @@ Braveで通常利用しているともたよむと同じブラウザ環境から
 
 この確認はDBの構造・件数・サンプルフィールド型を調べたものであり、全件のフィールド統一やデータ品質を保証するものではない。実データを変更せず、DB version・store・indexの変更も行っていない。
 
-追加集計ページ：`new/diagnostics/indexeddb-profile.html`。works・shelves全件をreadonly cursorで走査し、サイト別件数、フィールド存在数・型分布、legacyFields残存数、bookmark/readingの形、shelfId参照整合性を集計する。レコードの値は出力しない。
+追加集計ページ：`new/diagnostics/indexeddb-profile.html`。works・shelves全件をreadonly cursorで走査し、サイト別件数、フィールド存在数・型分布、legacyFieldsの存在数、bookmarkの形、readingの存在数（中身は調べない）、shelfId参照整合性を集計する。レコードの実値は出力しない。
+
+
+## 9. 2026-12-05：works全件集計と正規化前の確認事項
+
+Braveの実機で new/diagnostics/indexeddb-profile.html v1.0.0 を実行した全件集計結果（利用者提供）。
+
+- works：4,066件（なろう4,061・カクヨム3・note2）
+- shelves：13件、shelf_idは13件すべてユニーク
+- authorId：number 749件、string 3,317件
+- bookmark：null 3,617件、number 341件、string 103件、object 5件
+- reading：存在1件。新版の正規スキーマには含めず、読み書きしない。既存レコードの残存値は変更しない。
+- siteData.legacyFields：カクヨム1件に存在。新版では読み書きせず、既存レコードも変更しない。
+- 文字数関連フィールド（character_count / characterCount / characterCountSource / length等）は新版では不要。正規スキーマに含めない。
+- 棚参照は既存棚一致474件、棚IDなし3,592件。利用者から「棚IDなしは未分類作品」と確認済み。実際の保存値が空文字列かどうかは追加監査で確認する。
+
+利用者と確認した正規化方針：
+
+- authorIdはサイトごとのID形式を保持できるよう、新版ではstringに統一する。数字だけのIDも文字列として扱う。
+- source_url / sourceUrlはsourceUrlを統一名とする方向で整理する。既存worksレコードを一括書き換えせず、読み込み時の正規化方法を設計する。
+- トップレベルauthorTypeとsiteData.authorTypeは同じ意味か未確定。追加監査で格納位置・型・両方ある場合の一致状況を確認してから正規位置を決める。
+- bookmarkは既定仕様（null / 正の整数 / "R"）と現存値の整合を確認する。文字列の内訳とobjectのキー構造を追加監査する。
+- readingは廃止済み。新版では項目自体を設けず、既存DBの残存値を引き継がない。
+
+詳細確認ページ：new/diagnostics/indexeddb-profile.html v1.1.0。空のshelfIdと空白のみを分離し、bookmarkの値分類・objectキー構成、site別authorId型/形式、sourceUrl別名の共存・一致、authorTypeの格納位置・一致を件数で集計する。実値は出力せず、readonly cursorのみを使用する。

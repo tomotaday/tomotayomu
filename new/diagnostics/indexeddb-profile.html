@@ -35,15 +35,15 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
 <h1>作品データ構造・読み取り専用集計</h1>
 <p class="muted">新ともたよむ 第1段階｜全件フィールド分布・整合性確認</p>
 <section class="panel">
-<p><span class="version">診断ページ v1.0.0</span> <span class="small">更新日：2026-12-05</span></p>
+<p><span class="version">診断ページ v1.1.0</span> <span class="small">更新日：2026-12-05</span></p>
 <div class="warning"><strong>安全設計</strong><br>
-このページは既存の <code>tomotaYomuWorksDB</code> を読み取り専用で調査します。全作品の値をメモリ内で集計しますが、タイトル・あらすじ・作者名・URL・作品ID・棚名などのレコード値は結果に出力しません。出力するのは件数、フィールド名、値の型、サイト区分別の分布、棚IDの参照整合性だけです。</div>
+このページは既存の <code>tomotaYomuWorksDB</code> を読み取り専用で調査します。全作品の値をメモリ内で集計しますが、タイトル・あらすじ・作者名・URL・作品ID・棚名などのレコード値は結果に出力しません。出力するのは件数、フィールド名、値の型・形式分類・サイト区分別の件数だけです。文字列や数値などのレコード値は出力しません。</div>
 <ul class="small">
 <li><code>indexedDB.databases()</code> でDBの存在を確認してから開きます。</li>
 <li>DB versionを指定せずに開き、アップグレード要求を検知した場合は中止します。</li>
 <li>全トランザクションは <code>readonly</code>。追加・更新・削除は行いません。</li>
 <li>旧DB <code>tomotaYomuDB</code>、AtomDB、MemoDB、localStorageには接続しません。</li>
-<li>棚IDは照合処理のためにメモリ内だけで使用し、値そのものは出力しません。</li>
+<li>棚ID・作者ID・しおり値は分類のためメモリ内だけで使用し、実値は出力しません。readingは廃止済み項目として存在件数だけを数え、中身は調べません。</li>
 </ul>
 <button id="run" type="button">works・shelvesを全件集計する</button>
 <div id="status" class="status" style="margin-top:12px">未実行</div>
@@ -65,7 +65,7 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
   const DATABASE_NAME = 'tomotaYomuWorksDB';
   const EXPECTED_DATABASE_VERSION = 2;
   const EXPECTED_STORES = ['works', 'shelves'];
-  const PAGE_VERSION = '1.0.0';
+  const PAGE_VERSION = '1.1.0';
   const PAGE_UPDATED_AT = '2026-12-05';
 
   const elements = {
@@ -232,7 +232,9 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
   function recordFieldStatistics(statistics, record) {
     Object.keys(record).forEach(function (fieldName) {
       increment(statistics.presence, fieldName);
-      incrementNested(statistics.types, fieldName, getValueType(record[fieldName]));
+      if (fieldName !== 'reading') {
+        incrementNested(statistics.types, fieldName, getValueType(record[fieldName]));
+      }
     });
   }
 
@@ -246,9 +248,17 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
       legacyFieldsBySite: new Map(),
       bookmarkKinds: new Map(),
       bookmarkFieldTypes: new Map(),
-      readingKinds: new Map(),
-      readingFieldTypes: new Map(),
       authorIdTypes: new Map(),
+      authorIdTypesBySite: new Map(),
+      authorIdFormatsBySite: new Map(),
+      bookmarkStringKindsBySite: new Map(),
+      bookmarkNumberKindsBySite: new Map(),
+      bookmarkObjectKeySetsBySite: new Map(),
+      sourceUrlAliasKindsBySite: new Map(),
+      sourceUrlValueComparisonBySite: new Map(),
+      authorTypeLocationKindsBySite: new Map(),
+      authorTypeValueComparisonBySite: new Map(),
+      authorTypeValueTypesBySite: new Map(),
       shelfReferenceKinds: new Map()
     };
   }
@@ -285,6 +295,90 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
     });
   }
 
+  function analyzeAuthorId(statistics, record, siteGroup) {
+    if (!hasOwn(record, 'authorId')) {
+      incrementNested(statistics.authorIdTypesBySite, siteGroup, '欠損');
+      incrementNested(statistics.authorIdFormatsBySite, siteGroup, '欠損');
+      return;
+    }
+
+    const value = record.authorId;
+    const valueType = getValueType(value);
+    incrementNested(statistics.authorIdTypesBySite, siteGroup, valueType);
+
+    let format = valueType;
+    if (typeof value === 'string') {
+      if (value.length === 0) format = '空文字列';
+      else if (value.trim().length === 0) format = '空白のみ';
+      else if (/^\d+$/.test(value)) format = '数字のみの文字列';
+      else if (/^[A-Za-z0-9]+$/.test(value) && /[A-Za-z]/.test(value)) format = '英数字の文字列';
+      else format = 'その他の文字列';
+    }
+    incrementNested(statistics.authorIdFormatsBySite, siteGroup, format);
+  }
+
+  function analyzeBookmarkDetails(statistics, record, siteGroup) {
+    if (!hasOwn(record, 'bookmark')) return;
+
+    const value = record.bookmark;
+    if (typeof value === 'string') {
+      const category = value === 'R' ? '読了記号R' : value.length === 0 ? '空文字列' : 'その他の文字列';
+      incrementNested(statistics.bookmarkStringKindsBySite, siteGroup, category);
+      return;
+    }
+
+    if (typeof value === 'number') {
+      let category = '非有限数';
+      if (Number.isFinite(value)) {
+        if (!Number.isInteger(value)) category = '小数';
+        else if (value > 0) category = '正の整数';
+        else if (value === 0) category = 'ゼロ';
+        else category = '負の整数';
+      }
+      incrementNested(statistics.bookmarkNumberKindsBySite, siteGroup, category);
+      return;
+    }
+
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      const keySet = Object.keys(value).sort().join('+') || '(キーなし)';
+      incrementNested(statistics.bookmarkObjectKeySetsBySite, siteGroup, keySet);
+    }
+  }
+
+  function analyzeSiteDataConventions(statistics, record, siteData, siteGroup) {
+    const hasSnakeCaseSourceUrl = hasOwn(siteData, 'source_url');
+    const hasCamelCaseSourceUrl = hasOwn(siteData, 'sourceUrl');
+    let sourceUrlCategory = '両方なし';
+    if (hasSnakeCaseSourceUrl && hasCamelCaseSourceUrl) sourceUrlCategory = '両方あり';
+    else if (hasSnakeCaseSourceUrl) sourceUrlCategory = 'source_urlのみ';
+    else if (hasCamelCaseSourceUrl) sourceUrlCategory = 'sourceUrlのみ';
+    incrementNested(statistics.sourceUrlAliasKindsBySite, siteGroup, sourceUrlCategory);
+
+    if (hasSnakeCaseSourceUrl && hasCamelCaseSourceUrl) {
+      const comparison = siteData.source_url === siteData.sourceUrl ? '値が一致' : '値が不一致';
+      incrementNested(statistics.sourceUrlValueComparisonBySite, siteGroup, comparison);
+    }
+
+    const hasTopLevelAuthorType = hasOwn(record, 'authorType');
+    const hasSiteDataAuthorType = hasOwn(siteData, 'authorType');
+    let authorTypeLocation = '両方なし';
+    if (hasTopLevelAuthorType && hasSiteDataAuthorType) authorTypeLocation = '両方あり';
+    else if (hasTopLevelAuthorType) authorTypeLocation = 'トップレベルのみ';
+    else if (hasSiteDataAuthorType) authorTypeLocation = 'siteDataのみ';
+    incrementNested(statistics.authorTypeLocationKindsBySite, siteGroup, authorTypeLocation);
+
+    if (hasTopLevelAuthorType) {
+      incrementNested(statistics.authorTypeValueTypesBySite, siteGroup, 'トップレベル [' + getValueType(record.authorType) + ']');
+    }
+    if (hasSiteDataAuthorType) {
+      incrementNested(statistics.authorTypeValueTypesBySite, siteGroup, 'siteData [' + getValueType(siteData.authorType) + ']');
+    }
+    if (hasTopLevelAuthorType && hasSiteDataAuthorType) {
+      const comparison = record.authorType === siteData.authorType ? '値が一致' : '値が不一致';
+      incrementNested(statistics.authorTypeValueComparisonBySite, siteGroup, comparison);
+    }
+  }
+
   function analyzeWorkRecord(statistics, record, knownShelfIds) {
     statistics.total += 1;
     recordFieldStatistics(statistics.topLevelFields, record);
@@ -298,14 +392,18 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
       increment(statistics.authorIdTypes, '欠損');
     }
 
+    analyzeAuthorId(statistics, record, siteGroup);
     classifyOptionalObject(record, 'bookmark', statistics.bookmarkKinds, statistics.bookmarkFieldTypes);
-    classifyOptionalObject(record, 'reading', statistics.readingKinds, statistics.readingFieldTypes);
+    analyzeBookmarkDetails(statistics, record, siteGroup);
 
     if (record.siteData !== null && typeof record.siteData === 'object' && !Array.isArray(record.siteData)) {
       Object.keys(record.siteData).forEach(function (fieldName) {
         incrementNested(statistics.siteDataPresenceBySite, siteGroup, fieldName);
-        incrementNested(statistics.siteDataTypesBySite, siteGroup, fieldName + ' [' + getValueType(record.siteData[fieldName]) + ']');
+        if (fieldName !== 'legacyFields') {
+          incrementNested(statistics.siteDataTypesBySite, siteGroup, fieldName + ' [' + getValueType(record.siteData[fieldName]) + ']');
+        }
       });
+      analyzeSiteDataConventions(statistics, record, record.siteData, siteGroup);
 
       if (hasOwn(record.siteData, 'legacyFields')) {
         increment(statistics.legacyFieldsBySite, siteGroup);
@@ -316,8 +414,14 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
 
     if (!hasOwn(record, 'shelfId')) {
       increment(statistics.shelfReferenceKinds, 'shelfId欠損');
-    } else if (record.shelfId === null || record.shelfId === '') {
-      increment(statistics.shelfReferenceKinds, '棚IDなし');
+    } else if (record.shelfId === null) {
+      increment(statistics.shelfReferenceKinds, 'null');
+    } else if (typeof record.shelfId !== 'string') {
+      increment(statistics.shelfReferenceKinds, '文字列以外');
+    } else if (record.shelfId.length === 0) {
+      increment(statistics.shelfReferenceKinds, '空文字列');
+    } else if (record.shelfId.trim().length === 0) {
+      increment(statistics.shelfReferenceKinds, '空白のみ');
     } else if (knownShelfIds.has(record.shelfId)) {
       increment(statistics.shelfReferenceKinds, '既存棚に一致');
     } else {
@@ -370,10 +474,18 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
       siteCounts: sortedObject(statistics.siteCounts),
       topLevelFields: formatFieldStatistics(statistics.topLevelFields),
       authorIdTypeCounts: sortedObject(statistics.authorIdTypes),
+      authorIdTypeCountsBySite: nestedSortedObject(statistics.authorIdTypesBySite),
+      authorIdFormatCountsBySite: nestedSortedObject(statistics.authorIdFormatsBySite),
       bookmarkKinds: sortedObject(statistics.bookmarkKinds),
       bookmarkNestedFieldTypes: nestedSortedObject(statistics.bookmarkFieldTypes),
-      readingKinds: sortedObject(statistics.readingKinds),
-      readingNestedFieldTypes: nestedSortedObject(statistics.readingFieldTypes),
+      bookmarkStringKindsBySite: nestedSortedObject(statistics.bookmarkStringKindsBySite),
+      bookmarkNumberKindsBySite: nestedSortedObject(statistics.bookmarkNumberKindsBySite),
+      bookmarkObjectKeySetsBySite: nestedSortedObject(statistics.bookmarkObjectKeySetsBySite),
+      sourceUrlAliasKindsBySite: nestedSortedObject(statistics.sourceUrlAliasKindsBySite),
+      sourceUrlValueComparisonBySite: nestedSortedObject(statistics.sourceUrlValueComparisonBySite),
+      authorTypeLocationKindsBySite: nestedSortedObject(statistics.authorTypeLocationKindsBySite),
+      authorTypeValueComparisonBySite: nestedSortedObject(statistics.authorTypeValueComparisonBySite),
+      authorTypeValueTypesBySite: nestedSortedObject(statistics.authorTypeValueTypesBySite),
       siteDataFieldPresenceBySite: nestedSortedObject(statistics.siteDataPresenceBySite),
       siteDataFieldTypeCountsBySite: nestedSortedObject(statistics.siteDataTypesBySite),
       legacyFieldsRecordCountsBySite: sortedObject(statistics.legacyFieldsBySite),
@@ -398,7 +510,7 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
       'shelves：' + reportData.shelves.recordCount + '件',
       'legacyFieldsを持つレコード：' +
         Object.values(reportData.works.legacyFieldsRecordCountsBySite).reduce(function (sum, count) { return sum + count; }, 0) + '件',
-      '棚ID参照：' + JSON.stringify(reportData.works.shelfReferenceCounts)
+      '棚ID分類：' + JSON.stringify(reportData.works.shelfReferenceCounts)
     ];
     summary.textContent = lines.join('\n');
     elements.results.replaceChildren(summary);
@@ -412,8 +524,8 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
       'ページ更新日：' + PAGE_UPDATED_AT,
       '対象DB：' + DATABASE_NAME,
       'DB version：' + reportData.databaseVersion,
-      '安全方式：indexedDB.databases()で存在確認後、version指定なしでopen。works/shelvesをreadonly cursorで全件走査。レコード値は出力しない。',
-      '出力対象外：作品タイトル・あらすじ・作者名・URL・作品ID・棚ID・棚名・本文などのレコード値。',
+      '安全方式：indexedDB.databases()で存在確認後、version指定なしでopen。works/shelvesをreadonly cursorで全件走査。DBへの書き込みなし。',
+      '出力対象外：作品タイトル・あらすじ・作者名・URL・作品ID・棚ID・棚名・本文・bookmark値・authorId値などの実値。',
       '',
       '■ 集計結果（JSON）',
       JSON.stringify(reportData, null, 2),

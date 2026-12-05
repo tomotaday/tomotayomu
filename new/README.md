@@ -7,7 +7,8 @@
 - 現行版（リポジトリ直下の `index.html` と既存ファイル）は、並行稼働・比較検証用として維持する。
 - 新版の関連ファイルは原則としてすべて `new/` 配下に置く。
 - 現行版のコードを安易にコピーせず、確定した機能仕様・画面要件・デザイン上の知見を引き継ぐ。
-- 新版は旧DB `tomotaYomuDB` に接続しない。旧ストア名・旧データ形式への互換処理も持ち込まない。
+- 新版は旧DB `tomotaYomuDB` に接続しない。旧DBから取得・移行するデータは0件とし、移行ページ・取り込み処理・旧DB向け互換処理も作らない。
+- `tomotaYomuWorksDB`・`tomotaYomuAtomDB`・`tomotaMemoDB` は現在利用中の既存正本DBとして、そのまま新版から利用する。
 - `siteData.legacyFields` を新設・読み書きしない。
 - 作品の正本は既存 `tomotaYomuWorksDB` v2 の `works`、棚の正本は同DBの `shelves` とする。
 - Atomとともためもは既存の独立DBを利用し、それぞれの責務を分離する。
