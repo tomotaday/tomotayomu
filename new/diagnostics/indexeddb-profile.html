@@ -310,7 +310,7 @@ textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;
     if (typeof value === 'string') {
       if (value.length === 0) format = '空文字列';
       else if (value.trim().length === 0) format = '空白のみ';
-      else if (/^\\d+$/.test(value)) format = '数字のみの文字列';
+      else if (/^\d+$/.test(value)) format = '数字のみの文字列';
       else if (/^[A-Za-z0-9]+$/.test(value) && /[A-Za-z]/.test(value)) format = '英数字の文字列';
       else format = 'その他の文字列';
     }
