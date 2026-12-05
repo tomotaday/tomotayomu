@@ -373,3 +373,13 @@ GitHub main上の主要な現行画面13ファイルをコード検索し、旧D
 - 新版のコード・CSS・画像・manifest・service worker・テスト・資料は原則 `new/` 配下に置き、現行版のルート資産やキャッシュを不用意に共有しない。
 - 機能移植は仕様確認、実装、静的検査、データ比較、iPhone実機確認を分けて記録する。
 - 新版の公開切替と旧DBの廃止・削除は別判断とする。
+
+
+## 2026-12-05 新ともたよむ追加ファイル
+
+| パス | 役割 | 状態・注意 |
+|---|---|---|
+| `new/diagnostics/indexeddb-profile.html` | WorksDBのworks/shelves全件を読み取り専用で集計 | site別件数、フィールド存在数・型、legacyFields残存数、bookmark/reading形状、棚ID参照を集計。レコード値は出力しない |
+| `new/docs/code-style.md` | 新版のコード作成・保守ルール | 責務分割、命名、単一責務、コメント、DB安全ルール、検査手順を定義 |
+
+新ともたよむの入口 `new/index.html` から、既存DB構造調査・作品データ全件集計・コード作成ルールへ移動できる。新版の詳細な開発段階・DB実機確認結果は `new/docs/architecture.md` と `docs/new-app-development-record.md` を正本とする。
