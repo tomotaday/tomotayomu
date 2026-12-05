@@ -149,3 +149,16 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 - ともたがBraveで全件集計ページを実行し、結果を共有する。
 - 集計結果を確認してから、正本スキーマとデータアクセス層を設計する。
 - 既存DBのversion・store・index・レコードは変更しない。
+
+
+### PR #68・GitHub Pages反映状況
+
+- PR #68「新ともたよむの既存works全件集計とコード保守ルールを追加」をmainへマージ。
+- merge commit：`8feab742e30ebbe1f8ecf47d4c7fbc15cfb438af`
+- GitHub Pages workflow run：#47518005530
+- workflow URL：https://github.com/tomotaday/tomotayomu/actions/runs/47518005530
+- 2026-12-05 12:08:35Zに `completed / success` を確認。build・upload・deployの各jobがsuccess。
+- GitHub上のmainから診断ページ本文を再取得し、対象DB・readonly transaction・DB存在確認後のopen・version未指定・ページバージョンを確認。
+- 公開URL候補：`https://tomotaday.github.io/tomotayomu/new/diagnostics/indexeddb-profile.html`
+- この環境から公開URLの実取得は確認できていない。Pages workflow successと公開URLの実取得確認は別扱いとする。
+- BraveでのiPhone実機実行・集計結果の回収は未実施。
