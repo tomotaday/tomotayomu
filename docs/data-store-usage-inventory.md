@@ -46,13 +46,13 @@ DB：`tomotaYomuWorksDB` version 2
 - 読み取り：登録先決定のため `shelves`、重複確認のため `works` を読む。
 - 書き込み：新規作品レコードを `works.add(record)` で登録。既存作品は上書きしない。
 - 中間保存：確認したコード内に、作品情報をsessionStorage/localStorageへ永続保存する処理は見当たらない。ページ内変数で一時保持している。
-- 変換：共通項目の一部を設定し、取得APIデータ全体を `siteData.legacyFields` に保持している。共通項目への変換不足・欠損状況の詳細は `narou-translator-lab.md` で調査する。
+- 変換：現行コードでは `status`・`episodeCount`・`publishedAt`・`lastPublishedAt`・`synopsis` 等の正規項目と、`siteData.isR18`・`noveltype`・`end`・`sourceUrl`・`authorType` 等のサイト固有情報を保存する。**現行 `register.html` は取得APIデータ全体を `siteData.legacyFields` に保存していない**（2026-12-05コード確認）。旧版仕様の記述を引き継がないこと。
 - 今後の実験：`register.html` は現行本番経路として保護し、`narou_translator_lab.html` と独立LabDBで変換設計を検証する。実験中は本番DB・本番localStorage・Shortcutを変更しない。
 
 | 手動登録・検索除外作品管理 | `works` / `shelves` | `works` | `app/register/work_add.html` |
 | 検索除外作品の既存情報編集 | 対象の `works` レコード | `works` | `app/register/search_excluded_edit.html` |
-| あらすじ補完 | 対象の `works` レコード | `works.synopsis` / `siteData.legacyFields` | `app/shelf/synopsis_repair.html` |
-| noteマガジン登録 | `shelves`、既存作品確認に `works` | `works` | `note_magazine_add.html` |
+| あらすじ補完 | 対象の `works` レコード | `works.synopsis` のみ | `app/shelf/synopsis_repair.html` |
+| noteマガジン登録 | `shelves`、既存作品確認に `works` | `works`（現行コードに `siteData.legacyFields` の生成・保存あり。修正対象） | `note_magazine_add.html` |
 | カクヨム登録 | `shelves`、Actions結果・TOC JSON | `works` | `app/kakuyomu/kakuyomu_write.html` |
 | カクヨム作品編集 | 対象作品を `works` から取得 | `works` | `app/kakuyomu/kakuyomu_edit.html` |
 | 判定センター | 新DB `works`、Atom公開JSON、検索除外リスト | 作品DBへの書き込みなし。進捗・作者確認・作品確認を診断専用localStorageへ保存 | `tools/diagnostic/ncode_extract.html` |
@@ -139,7 +139,7 @@ Object Store：`items`（keyPath `id`、index `parentId`）
 | ファイル | 読み取り | 書き込み・出力 |
 |---|---|---|
 | `app/register/search_excluded_edit.html` | 新DB `works` の対象なろう作品 | 同レコードの作品名・作者・あらすじ・話数・更新情報等を `works` へ保存 |
-| `app/shelf/synopsis_repair.html` | 新DB `works` のなろう作品 | あらすじが空の作品に限り `synopsis` と互換用 `siteData.legacyFields.story` を補完 |
+| `app/shelf/synopsis_repair.html` | 新DB `works` のなろう作品 | あらすじが空の作品に限り `synopsis` のみを保存。`siteData.legacyFields.story` は書き込まない（2026-12-05コード確認） |
 | `app/settings/color_studio.html` | テーマ・カスタム色・文字設定のlocalStorage | 表示設定キーのみ |
 | `tools/export/export_ncodes.html` | 新DB `works` | Nコードのテキストファイルを出力。DB書き込みなし |
 | `tools/diagnostic/work_db_production_card_audit.html` | 新DB `works` | なし。読み取り専用 |
@@ -212,3 +212,38 @@ Object Store：`items`（keyPath `id`、index `parentId`）
 - iPhone実機上の現在のDB一覧・件数・バックアップファイルの保存状態。
 - 現行コードの直接参照が見つからないことだけを根拠に、旧DBを削除してよいとは判断しない。
 
+
+## 10. legacyFields再発経路の追加調査（2026-12-05）
+
+### 確認済み：現行コードの書き込み経路
+
+- **`note_magazine_add.html`（要修正）**：登録・更新時に既存の `old.siteData.legacyFields` を展開して引き継ぎ、マガジン情報（id/title/author/authorId/shelfId/url/bookmarkUrl/createdAt/lastIndexFetchedAt/indexItemCount/indexFile/lastPublishedAt 等）を `legacy` オブジェクトへ組み立てる。そのうえで `siteData.legacyFields: legacy` として `works` に保存する。既存値の温存だけでなく、登録・更新のたびに `legacyFields` を再生成する現行経路である。**撤廃対象**。
+- **`app/shelf/synopsis_repair.html`（誤記訂正）**：現行コードは `st.put({...current,synopsis:story})` により `synopsis` だけを更新する。`siteData.legacyFields.story` は書き込まない。旧記載は誤りとして訂正。
+- **`register.html`（誤記訂正）**：現行コードの `siteData` 保存内容は `isR18`・`noveltype`・`end`・`sourceUrl`・`authorType` 等であり、取得APIデータ全体を `siteData.legacyFields` に保存する処理は確認されなかった。旧記載は現行コードと不一致のため訂正。
+- **既存データを更新する一部画面**：`app/register/work_add.html`、`app/register/search_excluded_edit.html`、`app/transfer/narou_import.html`、`app/kakuyomu/kakuyomu_edit.html`、`app/transfer/narou_translator.html`、`index.html` には、保存・変換時に `siteData.legacyFields` を削除する処理が確認された。これは既存値の除去であり、これらの確認箇所が新規生成経路であることを意味しない。
+- **保守ページ**：`tools/maintenance/narou_legacyFields_cleanup.html` は新DBのなろう作品を対象に、明示確認と事前バックアップの後で `siteData.legacyFields` を削除する保守ツール。通常画面の登録経路とは区別する。実行はユーザーの明示判断なしに行わない。
+
+### 資料の訂正
+
+- 本資料の「なろう通常作品登録」説明にあった「取得APIデータ全体を `siteData.legacyFields` に保持」は、現行 `register.html` と一致しないため訂正した。
+- あらすじ補完の保存先にあった `siteData.legacyFields` および `legacyFields.story` の記述は、現行 `app/shelf/synopsis_repair.html` と一致しないため訂正した。
+- noteマガジン登録の保存先には、現行コードで `legacyFields` を生成・保存する問題があることを追記した。
+
+### 未完了・未確定
+
+- note登録以外の全サイト・全登録・編集・更新・取込・復元・実験ページを網羅した再発経路調査は未完了。今回の確認だけで、note以外に生成経路が存在しないとは断定しない。
+- リポジトリ内の実験用・保守用・アーカイブHTML、外部Shortcut、端末に残る旧ページも含めた全経路の調査が必要。
+- 既存works内に残る `siteData.legacyFields` の全件数・全キー・サイト別内訳は、今回のコード監査では確定していない。実データの読み取り監査で別途確認する。
+- `legacyFields` を参照する読み取り処理・診断処理が完全に消えたかどうかも、全リポジトリ横断調査が必要。
+- 今回はGitHub上のコードと資料を読み取り確認した段階。本番DB・localStorage・Shortcutは変更していない。note登録コードの修正、既存データ削除、PRマージ、iPhone実機確認は未実施。
+
+### 撤廃完了の判定条件
+
+1. 全登録・編集・更新・取込・復元経路で `legacyFields` を新規生成・再保存しない。
+2. 必要なサイト固有情報を正規の `siteData` 項目へ移行し、読み書き両方の参照先を統一する。
+3. 全ページ・実験・保守・アーカイブ・Workflowを含めて `legacyFields` の参照・書き込み箇所を棚卸しする。
+4. 本番worksの残存データをバックアップ後に読み取り監査し、対象範囲・件数・キーを確定する。
+5. 削除前に復元可能性と他項目への影響を検証し、明示承認を得てから残存 `legacyFields` を整理する。
+6. 削除後に再監査し、必要項目の欠落・他項目の差分・再生成がないことを確認する。
+
+この調査記録は撤廃作業の途中経過であり、`legacyFields` 撤廃完了を意味しない。
