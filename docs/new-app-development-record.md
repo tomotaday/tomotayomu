@@ -104,3 +104,48 @@ PR #65「資料室に新ともたよむの開発記録と管理設定棚を追�
 - PR作成、mainマージ、Pages workflow成功、公開URL実取得、iPhone実機確認を別々に報告する。
 - 新版の開発中も現行版と既存DBを不用意に変更しない。
 - 公開切替の際は、URL・相対パス・Shortcut/Workflow・manifest・service worker・キャッシュをまとめて検証する。
+
+
+## 2026-12-05：既存DBの実機構造確認と全件集計ページの追加
+
+### 初回の読み取り専用調査結果（ともた提供）
+
+Braveで通常利用しているともたよむと同じ環境から、`new/diagnostics/indexeddb-audit.html` を実行。DB・store構造と件数を確認した。DBへの追加・更新・削除は行っていない。
+
+| DB / store | version | 件数 | keyPath | index |
+|---|---:|---:|---|---|
+| `tomotaYomuWorksDB / shelves` | 2 | 13 | `shelf_id` | なし |
+| `tomotaYomuWorksDB / works` | 2 | 4,066 | `id` | `authorId`、`shelfId`、`site`、`workId` |
+| `tomotaYomuAtomDB / entries` | 1 | 1,117 | `entryId` | なし |
+| `tomotaYomuAtomDB / meta` | 1 | 2 | `key` | なし |
+| `tomotaMemoDB / items` | 1 | 20 | `id` | `parentId` |
+
+全ストアでautoIncrementはfalse。WorksDBのworksサンプルではauthorIdのstring/number混在、bookmarkのobject/null混在、readingフィールドの残存、siteData.legacyFieldsの残存が見つかった。サンプル最大8件の確認であり、全件の残存数・分布は未確定。
+
+ブラウザが列挙したDB一覧には旧DB・各種LabDBも含まれていたが、今回の調査ページは指定した3 DBだけを対象とし、旧DB `tomotaYomuDB` は開いていない。
+
+### 追加の全件集計ページ
+
+- `new/diagnostics/indexeddb-profile.html` を追加。
+- 対象は既存 `tomotaYomuWorksDB` の `works` と `shelves`。
+- works全件のsite別件数、トップレベルフィールド存在数・型分布、authorIdの型分布、bookmark/readingの形、siteDataフィールド分布、legacyFields残存数を集計する。
+- shelves全件のフィールド構造を集計し、works.shelfIdとshelves.shelf_idの参照整合性も件数で照合する。
+- レコード値（タイトル・あらすじ・作者名・URL・作品ID・棚ID・棚名・本文等）は出力しない。棚IDはメモリ内で照合するだけ。
+- DB存在確認後にversion指定なしでopenし、アップグレード要求時は中止。全走査はreadonly cursorのみ。
+- 診断ページのバージョンと更新日を画面・結果に含める。
+
+### コード可読性ルール
+
+ともたの希望により、後から読んでも役割・処理・設計理由が追えるコードを新版の標準とする。責務ごとのファイル分割、対象と動作が分かる命名、単一責務の関数、設計理由を残すコメント、DBアクセス層への集約、仕様書とコードの同時更新をルール化した。
+
+正本資料：
+- `new/docs/code-style.md`：コード作成・保守ルール
+- `new/docs/architecture.md`：実機確認したDB構造とアーキテクチャ方針
+- `new/README.md`：開発段階と資料案内
+
+### 未完了・次の確認
+
+- 全件集計ページの静的検査とGitHub Pagesデプロイ確認。
+- ともたがBraveで全件集計ページを実行し、結果を共有する。
+- 集計結果を確認してから、正本スキーマとデータアクセス層を設計する。
+- 既存DBのversion・store・index・レコードは変更しない。

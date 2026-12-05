@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>新ともたよむ｜作品データ構造・読み取り専用集計</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43;--danger:#9a3f32}
+*{box-sizing:border-box}
+body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:900px;margin:0 auto}
+h1{font-size:1.35rem;margin:0 0 6px}
+h2{font-size:1.05rem;margin:0 0 9px}
+p{margin:7px 0}
+a{color:var(--accent)}
+.muted,.small{color:var(--muted)}
+.small{font-size:.84rem}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+.warning{border-left:4px solid var(--accent);padding:9px 11px;background:#edf2e9;border-radius:8px}
+button{border:0;border-radius:10px;background:var(--accent);color:white;padding:11px 16px;font-size:1rem;font-weight:700}
+button:disabled{opacity:.5}
+.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.86rem;overflow-wrap:anywhere}
+th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+pre,textarea{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,monospace}
+textarea{display:block;width:100%;min-height:320px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222}
+.version{display:inline-block;padding:2px 8px;border-radius:6px;background:#e7efe3;color:#365b31;font-size:.8rem;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../index.html">← 新ともたよむへ戻る</a></p>
+<h1>作品データ構造・読み取り専用集計</h1>
+<p class="muted">新ともたよむ 第1段階｜全件フィールド分布・整合性確認</p>
+<section class="panel">
+<p><span class="version">診断ページ v1.0.0</span> <span class="small">更新日：2026-12-05</span></p>
+<div class="warning"><strong>安全設計</strong><br>
+このページは既存の <code>tomotaYomuWorksDB</code> を読み取り専用で調査します。全作品の値をメモリ内で集計しますが、タイトル・あらすじ・作者名・URL・作品ID・棚名などのレコード値は結果に出力しません。出力するのは件数、フィールド名、値の型、サイト区分別の分布、棚IDの参照整合性だけです。</div>
+<ul class="small">
+<li><code>indexedDB.databases()</code> でDBの存在を確認してから開きます。</li>
+<li>DB versionを指定せずに開き、アップグレード要求を検知した場合は中止します。</li>
+<li>全トランザクションは <code>readonly</code>。追加・更新・削除は行いません。</li>
+<li>旧DB <code>tomotaYomuDB</code>、AtomDB、MemoDB、localStorageには接続しません。</li>
+<li>棚IDは照合処理のためにメモリ内だけで使用し、値そのものは出力しません。</li>
+</ul>
+<button id="run" type="button">works・shelvesを全件集計する</button>
+<div id="status" class="status" style="margin-top:12px">未実行</div>
+</section>
+<section class="panel"><h2>集計結果</h2><div id="results" class="status">調査前です。</div></section>
+<section class="panel">
+<h2>結果テキスト</h2>
+<p class="small">結果には作品のタイトル・本文・URL・作者名・IDなどの値は含まれません。実行後にコピーして、ししょーに貼り付けてね。</p>
+<button id="copy" type="button" disabled>結果をコピー</button>
+<textarea id="report" readonly placeholder="まだ調査結果はありません"></textarea>
+<div id="copyStatus" class="small"></div>
+</section>
+</main>
+<script>
+(function () {
+  'use strict';
+
+  // 診断対象は作品・棚の正本DBだけ。旧DBや他用途DBは開かない。
+  const DATABASE_NAME = 'tomotaYomuWorksDB';
+  const EXPECTED_DATABASE_VERSION = 2;
+  const EXPECTED_STORES = ['works', 'shelves'];
+  const PAGE_VERSION = '1.0.0';
+  const PAGE_UPDATED_AT = '2026-12-05';
+
+  const elements = {
+    runButton: document.getElementById('run'),
+    copyButton: document.getElementById('copy'),
+    status: document.getElementById('status'),
+    results: document.getElementById('results'),
+    report: document.getElementById('report'),
+    copyStatus: document.getElementById('copyStatus')
+  };
+
+  function hasOwn(object, key) {
+    return Object.prototype.hasOwnProperty.call(object, key);
+  }
+
+  function getValueType(value) {
+    if (value === null) return 'null';
+    if (Array.isArray(value)) return 'array';
+    if (value instanceof Date) return 'Date';
+    return typeof value;
+  }
+
+  function increment(map, key, amount) {
+    map.set(key, (map.get(key) || 0) + (amount || 1));
+  }
+
+  function incrementNested(map, groupKey, itemKey) {
+    if (!map.has(groupKey)) map.set(groupKey, new Map());
+    increment(map.get(groupKey), itemKey);
+  }
+
+  function sortedObject(map) {
+    return Object.fromEntries(
+      Array.from(map.entries()).sort(function (a, b) {
+        return String(a[0]).localeCompare(String(b[0]), 'ja');
+      })
+    );
+  }
+
+  function nestedSortedObject(map) {
+    return Object.fromEntries(
+      Array.from(map.entries())
+        .sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'ja'); })
+        .map(function (entry) { return [entry[0], sortedObject(entry[1])]; })
+    );
+  }
+
+  // DB一覧に存在することを確認したDBだけを開く。version指定はしない。
+  async function openExistingDatabase(databaseName) {
+    if (typeof indexedDB.databases !== 'function') {
+      throw new Error('indexedDB.databases() が利用できないため、安全のため停止しました。');
+    }
+
+    const databaseList = await indexedDB.databases();
+    const exists = databaseList.some(function (database) {
+      return database.name === databaseName;
+    });
+
+    if (!exists) {
+      return { missing: true };
+    }
+
+    return new Promise(function (resolve, reject) {
+      let upgradeWasRequested = false;
+      const request = indexedDB.open(databaseName);
+
+      request.onupgradeneeded = function () {
+        upgradeWasRequested = true;
+        try {
+          request.transaction.abort();
+        } catch (error) {
+          // abortできない場合も、成功扱いせず後続イベントで中止状態にする。
+        }
+      };
+
+      request.onsuccess = function () {
+        if (upgradeWasRequested) {
+          request.result.close();
+          resolve({ missing: true, upgradeAborted: true });
+          return;
+        }
+        resolve({ database: request.result });
+      };
+
+      request.onerror = function () {
+        if (upgradeWasRequested) {
+          resolve({ missing: true, upgradeAborted: true });
+          return;
+        }
+        reject(request.error || new Error('DBを開けませんでした。'));
+      };
+
+      request.onblocked = function () {
+        reject(new Error('DBが別の画面で使用中のため、openがblockedになりました。'));
+      };
+    });
+  }
+
+  // 1ストアをreadonly cursorで走査する。visitorにはレコードを渡すが、呼出元で値を出力しない。
+  function scanStore(database, storeName, visitor) {
+    return new Promise(function (resolve, reject) {
+      let transaction;
+      let recordCount = 0;
+      let cursorFinished = false;
+      let settled = false;
+
+      function rejectOnce(error) {
+        if (settled) return;
+        settled = true;
+        reject(error);
+      }
+
+      try {
+        transaction = database.transaction(storeName, 'readonly');
+      } catch (error) {
+        rejectOnce(error);
+        return;
+      }
+
+      const store = transaction.objectStore(storeName);
+      const request = store.openCursor();
+
+      request.onsuccess = function () {
+        const cursor = request.result;
+        if (!cursor) {
+          cursorFinished = true;
+          return;
+        }
+
+        try {
+          recordCount += 1;
+          visitor(cursor.value, cursor.primaryKey);
+          cursor.continue();
+        } catch (error) {
+          try { transaction.abort(); } catch (abortError) {}
+          rejectOnce(error);
+        }
+      };
+
+      request.onerror = function () {
+        rejectOnce(request.error || new Error(storeName + ' のcursor読込に失敗しました。'));
+      };
+
+      transaction.oncomplete = function () {
+        if (settled) return;
+        settled = true;
+        resolve({ recordCount: recordCount, cursorFinished: cursorFinished });
+      };
+
+      transaction.onabort = function () {
+        rejectOnce(transaction.error || new Error(storeName + ' のreadonly transactionが中断されました。'));
+      };
+
+      transaction.onerror = function () {
+        // 最終的な失敗通知はabortで受け取る。
+      };
+    });
+  }
+
+  function createFieldStatistics() {
+    return { presence: new Map(), types: new Map() };
+  }
+
+  function recordFieldStatistics(statistics, record) {
+    Object.keys(record).forEach(function (fieldName) {
+      increment(statistics.presence, fieldName);
+      incrementNested(statistics.types, fieldName, getValueType(record[fieldName]));
+    });
+  }
+
+  function createWorksStatistics() {
+    return {
+      total: 0,
+      siteCounts: new Map(),
+      topLevelFields: createFieldStatistics(),
+      siteDataPresenceBySite: new Map(),
+      siteDataTypesBySite: new Map(),
+      legacyFieldsBySite: new Map(),
+      bookmarkKinds: new Map(),
+      bookmarkFieldTypes: new Map(),
+      readingKinds: new Map(),
+      readingFieldTypes: new Map(),
+      authorIdTypes: new Map(),
+      shelfReferenceKinds: new Map()
+    };
+  }
+
+  function getSiteGroup(record) {
+    if (!hasOwn(record, 'site')) return '(site欠損)';
+    if (record.site === null) return '(site=null)';
+    const site = String(record.site);
+    return site.length > 80 ? '(site値が長すぎるため省略)' : site;
+  }
+
+  function classifyOptionalObject(record, fieldName, kindCounts, nestedTypes) {
+    if (!hasOwn(record, fieldName)) {
+      increment(kindCounts, '欠損');
+      return;
+    }
+
+    const value = record[fieldName];
+    const valueType = getValueType(value);
+
+    if (value === null) {
+      increment(kindCounts, 'null');
+      return;
+    }
+
+    if (valueType !== 'object') {
+      increment(kindCounts, valueType);
+      return;
+    }
+
+    increment(kindCounts, 'object');
+    Object.keys(value).forEach(function (key) {
+      incrementNested(nestedTypes, key, getValueType(value[key]));
+    });
+  }
+
+  function analyzeWorkRecord(statistics, record, knownShelfIds) {
+    statistics.total += 1;
+    recordFieldStatistics(statistics.topLevelFields, record);
+
+    const siteGroup = getSiteGroup(record);
+    increment(statistics.siteCounts, siteGroup);
+
+    if (hasOwn(record, 'authorId')) {
+      increment(statistics.authorIdTypes, getValueType(record.authorId));
+    } else {
+      increment(statistics.authorIdTypes, '欠損');
+    }
+
+    classifyOptionalObject(record, 'bookmark', statistics.bookmarkKinds, statistics.bookmarkFieldTypes);
+    classifyOptionalObject(record, 'reading', statistics.readingKinds, statistics.readingFieldTypes);
+
+    if (record.siteData !== null && typeof record.siteData === 'object' && !Array.isArray(record.siteData)) {
+      Object.keys(record.siteData).forEach(function (fieldName) {
+        incrementNested(statistics.siteDataPresenceBySite, siteGroup, fieldName);
+        incrementNested(statistics.siteDataTypesBySite, siteGroup, fieldName + ' [' + getValueType(record.siteData[fieldName]) + ']');
+      });
+
+      if (hasOwn(record.siteData, 'legacyFields')) {
+        increment(statistics.legacyFieldsBySite, siteGroup);
+      }
+    } else if (hasOwn(record, 'siteData')) {
+      incrementNested(statistics.siteDataPresenceBySite, siteGroup, '(siteDataがobject以外)');
+    }
+
+    if (!hasOwn(record, 'shelfId')) {
+      increment(statistics.shelfReferenceKinds, 'shelfId欠損');
+    } else if (record.shelfId === null || record.shelfId === '') {
+      increment(statistics.shelfReferenceKinds, '棚IDなし');
+    } else if (knownShelfIds.has(record.shelfId)) {
+      increment(statistics.shelfReferenceKinds, '既存棚に一致');
+    } else {
+      increment(statistics.shelfReferenceKinds, '棚マスターに存在しないID');
+    }
+  }
+
+  async function collectShelfIds(database) {
+    const shelfIds = new Set();
+    const fieldStatistics = createFieldStatistics();
+
+    const scanResult = await scanStore(database, 'shelves', function (record, primaryKey) {
+      if (record && typeof record === 'object') {
+        recordFieldStatistics(fieldStatistics, record);
+        if (hasOwn(record, 'shelf_id')) shelfIds.add(record.shelf_id);
+      }
+    });
+
+    return {
+      ids: shelfIds,
+      recordCount: scanResult.recordCount,
+      fields: fieldStatistics
+    };
+  }
+
+  async function collectWorksStatistics(database, shelfIds) {
+    const statistics = createWorksStatistics();
+    const scanResult = await scanStore(database, 'works', function (record) {
+      if (record && typeof record === 'object') {
+        analyzeWorkRecord(statistics, record, shelfIds);
+      } else {
+        statistics.total += 1;
+        increment(statistics.siteCounts, '(レコードがobject以外)');
+      }
+    });
+
+    return { statistics: statistics, recordCount: scanResult.recordCount };
+  }
+
+  function formatFieldStatistics(statistics) {
+    return {
+      presenceCount: sortedObject(statistics.presence),
+      valueTypeCounts: nestedSortedObject(statistics.types)
+    };
+  }
+
+  function formatWorksStatistics(statistics) {
+    return {
+      recordCount: statistics.total,
+      siteCounts: sortedObject(statistics.siteCounts),
+      topLevelFields: formatFieldStatistics(statistics.topLevelFields),
+      authorIdTypeCounts: sortedObject(statistics.authorIdTypes),
+      bookmarkKinds: sortedObject(statistics.bookmarkKinds),
+      bookmarkNestedFieldTypes: nestedSortedObject(statistics.bookmarkFieldTypes),
+      readingKinds: sortedObject(statistics.readingKinds),
+      readingNestedFieldTypes: nestedSortedObject(statistics.readingFieldTypes),
+      siteDataFieldPresenceBySite: nestedSortedObject(statistics.siteDataPresenceBySite),
+      siteDataFieldTypeCountsBySite: nestedSortedObject(statistics.siteDataTypesBySite),
+      legacyFieldsRecordCountsBySite: sortedObject(statistics.legacyFieldsBySite),
+      shelfReferenceCounts: sortedObject(statistics.shelfReferenceKinds)
+    };
+  }
+
+  function formatShelfStatistics(shelves) {
+    return {
+      recordCount: shelves.recordCount,
+      uniqueShelfIdCount: shelves.ids.size,
+      fields: formatFieldStatistics(shelves.fields)
+    };
+  }
+
+  function renderSummary(reportData) {
+    const summary = document.createElement('div');
+    const lines = [
+      '調査ページ：v' + PAGE_VERSION + '（' + PAGE_UPDATED_AT + '）',
+      'WorksDB version：' + reportData.databaseVersion,
+      'works：' + reportData.works.recordCount + '件',
+      'shelves：' + reportData.shelves.recordCount + '件',
+      'legacyFieldsを持つレコード：' +
+        Object.values(reportData.works.legacyFieldsRecordCountsBySite).reduce(function (sum, count) { return sum + count; }, 0) + '件',
+      '棚ID参照：' + JSON.stringify(reportData.works.shelfReferenceCounts)
+    ];
+    summary.textContent = lines.join('\n');
+    elements.results.replaceChildren(summary);
+  }
+
+  function buildReport(reportData) {
+    return [
+      '新ともたよむ｜作品データ構造・読み取り専用集計',
+      '調査日時：' + reportData.generatedAt,
+      '調査ページ：v' + PAGE_VERSION,
+      'ページ更新日：' + PAGE_UPDATED_AT,
+      '対象DB：' + DATABASE_NAME,
+      'DB version：' + reportData.databaseVersion,
+      '安全方式：indexedDB.databases()で存在確認後、version指定なしでopen。works/shelvesをreadonly cursorで全件走査。レコード値は出力しない。',
+      '出力対象外：作品タイトル・あらすじ・作者名・URL・作品ID・棚ID・棚名・本文などのレコード値。',
+      '',
+      '■ 集計結果（JSON）',
+      JSON.stringify(reportData, null, 2),
+      '',
+      '■ 判定',
+      'この結果は端末上の実IndexedDBを読み取り専用で全件走査した集計です。レコード値は出力していません。DBへの追加・更新・削除は行っていません。'
+    ].join('\n');
+  }
+
+  async function runAudit() {
+    elements.runButton.disabled = true;
+    elements.copyButton.disabled = true;
+    elements.status.textContent = 'DBの存在確認と全件集計を実行中です…';
+    elements.results.textContent = '集計中です。作品数により少し時間がかかる場合があります。';
+    elements.report.value = '';
+    elements.copyStatus.textContent = '';
+
+    let database = null;
+
+    try {
+      if (!window.indexedDB) {
+        throw new Error('このブラウザではIndexedDBを利用できません。');
+      }
+
+      const opened = await openExistingDatabase(DATABASE_NAME);
+      if (opened.missing) {
+        throw new Error(opened.upgradeAborted
+          ? 'アップグレード要求を検知したため、DBを開かず中止しました。'
+          : 'このブラウザに対象DBが見つかりません。DBは新規作成していません。');
+      }
+
+      database = opened.database;
+
+      const availableStores = Array.from(database.objectStoreNames);
+      const missingStores = EXPECTED_STORES.filter(function (storeName) {
+        return !availableStores.includes(storeName);
+      });
+
+      if (missingStores.length > 0) {
+        throw new Error('必要なストアが見つかりません：' + missingStores.join(', ') + '。データ走査を中止しました。');
+      }
+
+      const shelves = await collectShelfIds(database);
+      const works = await collectWorksStatistics(database, shelves.ids);
+
+      const reportData = {
+        generatedAt: new Date().toISOString(),
+        pageVersion: PAGE_VERSION,
+        pageUpdatedAt: PAGE_UPDATED_AT,
+        databaseName: DATABASE_NAME,
+        databaseVersion: database.version,
+        expectedDatabaseVersion: EXPECTED_DATABASE_VERSION,
+        databaseVersionMatchesExpected: database.version === EXPECTED_DATABASE_VERSION,
+        stores: availableStores,
+        shelves: formatShelfStatistics(shelves),
+        works: formatWorksStatistics(works.statistics)
+      };
+
+      elements.status.textContent = '全件集計が完了しました。readonly transactionのみを使用し、DBへの変更は行っていません。';
+      renderSummary(reportData);
+      elements.report.value = buildReport(reportData);
+    } catch (error) {
+      elements.status.textContent = '安全停止：' + (error.message || String(error));
+      elements.results.textContent = '集計を完了できませんでした。DBの変更は行っていません。';
+      elements.report.value = [
+        '新ともたよむ｜作品データ構造・読み取り専用集計',
+        '調査日時：' + new Date().toISOString(),
+        '調査ページ：v' + PAGE_VERSION,
+        '■ 調査停止・エラー',
+        error.message || String(error),
+        'DBへの追加・更新・削除は行っていません。'
+      ].join('\n');
+    } finally {
+      if (database) database.close();
+      elements.runButton.disabled = false;
+      elements.copyButton.disabled = elements.report.value.length === 0;
+    }
+  }
+
+  async function copyReport() {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(elements.report.value);
+        elements.copyStatus.textContent = 'コピーしました。ChatGPTに貼り付けてね。';
+        return;
+      }
+    } catch (error) {
+      // Clipboard APIが使えない場合は下の手動コピーへ進む。
+    }
+
+    elements.report.focus();
+    elements.report.select();
+    elements.copyStatus.textContent = document.execCommand('copy')
+      ? 'コピーしました。ChatGPTに貼り付けてね。'
+      : '自動コピーできません。テキスト欄を長押しして全選択・コピーしてください。';
+  }
+
+  elements.runButton.addEventListener('click', runAudit);
+  elements.copyButton.addEventListener('click', copyReport);
+})();
+</script>
+</body>
+</html>

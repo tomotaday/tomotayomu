@@ -29,7 +29,7 @@
 
 ## 2. 現在の優先作業
 
-0. **新ともたよむ：既存DBの実スキーマ調査**：PR #66 をmainへマージし、読み取り専用調査ページ `new/diagnostics/indexeddb-audit.html` を追加。GitHub Pages workflow #47515290124 はsuccess。公開URL実取得・iPhone実機実行・調査結果の回収は未確認。実機で3 DBの調査結果を取得し、実スキーマと資料の差異を照合してからデータアクセス層を設計する。詳細は [新ともたよむ開発記録](new-app-development-record.md) を参照。
+0. **新ともたよむ：works全件データ構造の読み取り専用集計**：3 DBの初回実機構造調査は完了。WorksDB v2 / works 4,066件・shelves 13件、AtomDB v1 / entries 1,117件・meta 2件、MemoDB v1 / items 20件を確認。worksサンプルではauthorId型混在、bookmark形状混在、reading残存、siteData.legacyFields残存を確認したが、全件数は未確定。全件集計ページ `new/diagnostics/indexeddb-profile.html` を追加し、Braveでの実行結果を待つ。集計結果を確認してから正本スキーマとデータアクセス層を設計する。詳細は [新ともたよむ開発記録](new-app-development-record.md) と [アーキテクチャ方針](../new/docs/architecture.md) を参照。
 1. **なろう総話数の最新化**：`index.html` に通常APIの読み取り専用診断を追加済み。出力指定 `of=n-ga` で `general_all_no` を1作品確認するコードはmain反映済みだが、iPhone実機での診断結果は未確認。まず診断を実行して応答構造と値を確認し、その後、更新検知に依存せず全対象作品の総話数を取得して `works.episodeCount` だけを更新する独立処理を設計・実装する。最新話更新日取得のAPI未取得43件を、総話数の未取得件数と同一視しない。詳細は [データ統合・参照先移行記録](data-migration-log.md) の2026-11-22追記を参照。
 2. なろう全作品の再取得フル版をAPI工程から完成させる。API照会は **全作品を通常小説APIへ照会し、正常応答で返らなかったNコードだけをR18小説APIへ照会する二段階方式** とする。通信エラー・タイムアウト・不正応答など未完了分はR18 APIへ流さず再試行する。API結果は「取得成功」「正常応答・対象なし」「問い合わせ未完了」を区別し、要求・返却Nコードを照合する。API・Atomの生データはNコード単位の同一作品レコードへ集約する独立した統合仮保存DBを使用し、Translator結果とは分離する。APIフル版ページ `tools/diagnostic/narou_api_full.html` はコード確認済み。次はiPhone実機で仮保存DB作成・10件取得から段階検証する。詳細は [なろう全作品再取得・統合仮保存DB設計](narou-reacquisition-workdb-design.md) を参照。
 3. なろう3,695件（通常3,657＋検索除外38）の統合データを完成させる。試作 `tomotayomu-common-works-3700-v2-cleaned.json` は情報欠落があるため移行使用禁止。元v1から作品単位で値の移行先・保持結果を確認し、修正版と読み取り専用マージプレビューを作る。カクヨム3件・note2件は後工程で個別調整する。詳細は [データ統合・参照先移行記録](data-migration-log.md) を参照。
