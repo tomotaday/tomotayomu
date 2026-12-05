@@ -351,3 +351,25 @@ GitHub main上の主要な現行画面13ファイルをコード検索し、旧D
 - `experiment/narou-translator/narou_translator_lab.html`：なろう10作品サンプルを独立LabDBへ原形保存し、一覧・詳細を確認する実験ページ。
 - `experiment/narou-translator/README.md`：安全境界・使い方・開発段階。
 - LabDBは `tomotaYomuNarouTranslatorLabDB` v1。iPhone実機確認・実取込は未実施。
+
+
+## 2026-12-05 新ともたよむ開発領域
+
+| パス | 役割 | 状態・注意 |
+|---|---|---|
+| `new/` | 新版専用の独立開発領域 | 現行版と同一リポジトリ内で並行開発。新版関連ファイルは原則この配下へ置く |
+| `new/index.html` | 新版の仮入口 | 「開発中」案内のみ。DB接続・データ変更なし |
+| `new/README.md` | 開発領域の基本ルール・段階 | 新版の作業開始時に参照 |
+| `new/docs/architecture.md` | DB正本・禁止事項・実装原則 | 旧DB・legacyFieldsを持ち込まない |
+| `new/docs/feature-inventory.md` | 現行機能の移植台帳 | 初期項目。全機能網羅済みではない |
+| `docs/new-app-development-record.md` | 資料室側の開発経緯・決定事項 | 新版開発の経緯・進行状況の記録 |
+
+### 新版の開発・データ保全ルール
+
+- 現行版（ルート `index.html` と既存ファイル）は、新版の並行開発・比較検証が完了するまで維持する。
+- 既存 `tomotaYomuWorksDB` v2、`tomotaYomuAtomDB` v1、`tomotaMemoDB` v1を活用する。既存データを消去・初期化・再構築しない。
+- 初回のDB構造確認は読み取り専用。存在しないDBを誤って新規作成しないよう、DB存在確認を先に行う。
+- DB version変更、objectStore変更、データ書き込み・削除は、必要性・影響・バックアップ・検証方法を明確にし、利用者の確認を得てから別工程で行う。
+- 新版のコード・CSS・画像・manifest・service worker・テスト・資料は原則 `new/` 配下に置き、現行版のルート資産やキャッシュを不用意に共有しない。
+- 機能移植は仕様確認、実装、静的検査、データ比較、iPhone実機確認を分けて記録する。
+- 新版の公開切替と旧DBの廃止・削除は別判断とする。

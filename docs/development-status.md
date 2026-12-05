@@ -10,6 +10,8 @@
 
 ## 1. 現在の開発状況
 
+> 2026-12-05追記：新アプリ「新ともたよむ」は `new/` 配下で独立開発を開始。現行版と既存DBを維持したまま並行開発する。進捗・安全境界は [新ともたよむ開発記録](new-app-development-record.md) を正本として参照。
+
 | 項目 | 現在の状態 | 根拠・注意 |
 |---|---|---|
 | アプリ基準版 | v4.0.0 | 2026-11-22。新works切替テスト版。なろうカードの参照元をcanonical worksへ切替。全サイト完全移行済みではない |
@@ -135,6 +137,10 @@
 - [カクヨム登録・目次取得の技術記録](kakuyomu-toc-registration-investigation.html)
 - [ともたよむ20：資料室整備・DB整理／復元計画](tomotayomu20-records-and-handover.md)
 - [復旧用URL保全記録：6作品](recovery-urls-six-works.md)
+- [新ともたよむ開発記録](new-app-development-record.md)
+- [新ともたよむ開発領域（README）](../new/README.md)
+- [新ともたよむアーキテクチャ方針](../new/docs/architecture.md)
+- [新ともたよむ機能移植台帳](../new/docs/feature-inventory.md)
 
 このページを資料室の入口とし、次スレッドへの引継ぎは本ページと各正本を参照して作成する。
 
@@ -782,3 +788,18 @@
 - GitHub Pages workflow run #2248（ID `47219291952`）：2026-12-03 22:38:07Zに `completed / success`。ただし公開URLからの対象ファイル取得確認はこの記録作成時点で未確認。Pagesのworkflow成功と公開URLの実取得確認を混同しない。
 - PR・main・Pages workflowの状態を確認済み。iPhone実機での表示・操作確認はともたの確認待ち。
 - 詳細な変更内容・確認境界は [データ統合・参照先移行記録](data-migration-log.md) の「2026-12-04：v4.1.14 書斎の棚整理」を参照。
+
+
+## 2026-12-05：新ともたよむの独立開発領域を作成
+
+- 同一リポジトリ内に新版専用の `new/` ディレクトリを設け、現行版のルートファイル群と分離して並行開発する方針を確定。
+- PR #64「新ともたよむの開発領域と基本設計を追加」をmainへマージ。merge commit：`4dc86818da32d1eed5e313a226cc07a5475fef89`。
+- 追加ファイル：`new/index.html`（開発中の仮入口）、`new/README.md`、`new/docs/architecture.md`、`new/docs/feature-inventory.md`。
+- 現行版のコードをそのまま複製せず、確定した機能仕様・画面要件・設計知見を引き継いで新版を再実装する。
+- 新版は旧DB `tomotaYomuDB` に接続せず、`siteData.legacyFields` も作成・参照・更新しない。
+- 既存の `tomotaYomuWorksDB` v2（`works` / `shelves`）を作品・棚の正本として活用する。既存データを残したまま利用し、DBを新規再構築したり、最初から全件移行したりする計画ではない。
+- `tomotaYomuAtomDB` v1 と `tomotaMemoDB` v1 も既存DBを維持し、用途を分離して利用する方針。
+- 最初のDB接続は読み取り専用で構造確認を行う。DBのversion変更・ストア追加・データ書き込み・削除は、スキーマ確認と安全な検証手順が確定するまで行わない。
+- 新版のlocalStorageキーは専用名前空間とし、現行版の設定を無断で共有・変更しない。
+- 開発URL候補は `https://tomotaday.github.io/tomotayomu/new/`。PRマージとPages公開・URL実取得確認は別工程であり、2026-12-05時点で公開確認済みとは扱わない。
+- 詳細な設計・段階・安全条件は [新ともたよむ開発記録](new-app-development-record.md)、新版内のREADME・設計資料を参照。
