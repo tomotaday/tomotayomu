@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>新ともたよむ｜既存DB読み取り専用調査</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43;--danger:#9a3f32}
+*{box-sizing:border-box}body{margin:0;padding:18px;background:var(--bg);color:var(--ink);font:15px/1.65 system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:820px;margin:0 auto}h1{font-size:1.35rem;margin:0 0 6px}h2{font-size:1.05rem;margin:0 0 9px}
+p{margin:7px 0}.muted,.small{color:var(--muted)}.small{font-size:.84rem}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:15px;margin:12px 0}
+.warning{border-left:4px solid var(--accent);padding:9px 11px;background:#edf2e9;border-radius:8px}
+button{border:0;border-radius:10px;background:var(--accent);color:white;padding:11px 16px;font-size:1rem;font-weight:700}
+button:disabled{opacity:.5}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.86rem;overflow-wrap:anywhere}th,td{text-align:left;padding:7px 5px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}
+.dbcard{border:1px solid var(--line);border-radius:10px;padding:11px;margin:12px 0}.dbtitle{font-weight:800}.tag{display:inline-block;border-radius:6px;padding:1px 7px;background:#e7efe3;color:#365b31;font-size:.78rem}
+pre,textarea{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,monospace}
+textarea{display:block;width:100%;min-height:260px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:#222}
+</style>
+</head>
+<body>
+<main>
+<p><a href="../index.html">← 新ともたよむへ戻る</a></p>
+<h1>既存DB・読み取り専用調査</h1>
+<p class="muted">新ともたよむ 第1段階｜実スキーマ確認</p>
+<section class="panel">
+<div class="warning"><strong>安全設計</strong><br>
+IndexedDBの一覧APIで存在を確認できたDBだけを開きます。一覧APIが使えない環境では、DBを開かず調査を停止します。DB名・version・ストア・keyPath・autoIncrement・index・件数・サンプルレコードのフィールド構造だけを読み取ります。</div>
+<ul class="small">
+<li>DB versionを指定しません。アップグレード要求が発生した場合は中止します。</li>
+<li>全トランザクションは readonly です。追加・更新・削除は行いません。</li>
+<li>既存DBが存在しない場合、新規DBを作成しません。</li>
+<li>サンプルレコードの値・本文・タイトル等はレポートに出さず、フィールド名と値の型だけを記録します。</li>
+<li>調査対象：tomotaYomuWorksDB / tomotaYomuAtomDB / tomotaMemoDB</li>
+<li>旧DB tomotaYomuDB には接続しません。</li>
+</ul>
+<button id="run" type="button">3つの既存DBを調査する</button>
+<div id="status" class="status" style="margin-top:12px">未実行</div>
+</section>
+<section class="panel"><h2>調査結果</h2><div id="results" class="status">調査前です。</div></section>
+<section class="panel"><h2>結果テキスト</h2><p class="small">調査後、結果をコピーしてししょーに貼り付けてね。レコードの値は含まれません。</p><button id="copy" type="button" disabled>結果をコピー</button><textarea id="report" readonly placeholder="まだ調査結果はありません"></textarea><div id="copyStatus" class="small"></div></section>
+</main>
+<script>
+(()=>{'use strict';
+const DB_NAMES=['tomotaYomuWorksDB','tomotaYomuAtomDB','tomotaMemoDB'];
+const $=id=>document.getElementById(id);
+const typeOf=v=>v===null?'null':Array.isArray(v)?'array':v instanceof Date?'Date':v instanceof Blob?'Blob':v instanceof ArrayBuffer?'ArrayBuffer':typeof v;
+function describe(value,depth=0){
+ const t=typeOf(value);
+ if(value===null||typeof value!=='object'||depth>=3)return t;
+ if(Array.isArray(value)){const first=value.slice(0,3);return 'array['+value.length+']'+(first.length?' <'+[...new Set(first.map(x=>describe(x,depth+1)))].join(' | ')+'>' :'')}
+ const out={};for(const key of Object.keys(value).slice(0,80))out[key]=describe(value[key],depth+1);
+ return out;
+}
+function readStore(db,storeName){
+ return new Promise((resolve,reject)=>{
+  let tx;
+  try{tx=db.transaction(storeName,'readonly')}catch(e){reject(e);return}
+  const store=tx.objectStore(storeName);
+  const schema={name:store.name,keyPath:store.keyPath,autoIncrement:store.autoIncrement,indexes:Array.from(store.indexNames).map(name=>{const i=store.index(name);return{name:i.name,keyPath:i.keyPath,unique:i.unique,multiEntry:i.multiEntry}})};
+  let count=null,samples=[],countDone=false,cursorDone=false,settled=false;
+  const finish=()=>{if(!settled&&countDone&&cursorDone){settled=true;resolve({schema,count,samples})}};
+  const countReq=store.count();
+  countReq.onsuccess=()=>{count=countReq.result;countDone=true;finish()};
+  countReq.onerror=()=>reject(countReq.error||new Error(storeName+' count失敗'));
+  const cursorReq=store.openCursor();
+  cursorReq.onsuccess=()=>{const c=cursorReq.result;if(c&&samples.length<8){samples.push({keyType:describe(c.primaryKey),fields:describe(c.value)});c.continue()}else{cursorDone=true;finish()}};
+  cursorReq.onerror=()=>reject(cursorReq.error||new Error(storeName+' cursor失敗'));
+  tx.onabort=()=>reject(tx.error||new Error(storeName+' readonly transaction中断'));
+  tx.onerror=()=>reject(tx.error||new Error(storeName+' readonly transactionエラー'));
+ });
+}
+async function openExisting(name){
+ if(typeof indexedDB.databases!=='function')throw new Error('このブラウザは indexedDB.databases() に対応していません。安全のためDBを開かず停止しました。');
+ const list=await indexedDB.databases();
+ if(!list.some(x=>x.name===name))return {missing:true};
+ return await new Promise((resolve,reject)=>{
+  let upgrade=false;
+  const req=indexedDB.open(name);
+  req.onupgradeneeded=()=>{upgrade=true;try{req.transaction.abort()}catch(e){}};
+  req.onsuccess=()=>{if(upgrade){req.result.close();resolve({missing:true,aborted:true})}else resolve({db:req.result})};
+  req.onerror=()=>{if(upgrade)resolve({missing:true,aborted:true});else reject(req.error||new Error(name+' を開けません'))};
+  req.onblocked=()=>reject(new Error(name+' が別画面で使用中です'));
+ });
+}
+async function inspect(name){
+ const opened=await openExisting(name);
+ if(opened.missing)return {name,missing:true,aborted:!!opened.aborted};
+ const db=opened.db;
+ try{
+  const stores=Array.from(db.objectStoreNames),rows=[];
+  for(const storeName of stores)rows.push(await readStore(db,storeName));
+  return {name,version:db.version,stores:rows};
+ }finally{db.close()}
+}
+function renderDb(result){
+ const box=document.createElement('div');box.className='dbcard';
+ const title=document.createElement('div');title.className='dbtitle';title.textContent=result.name+' ';
+ const tag=document.createElement('span');tag.className='tag';tag.textContent=result.missing?(result.aborted?'open中止':'未作成'):'version '+result.version;title.appendChild(tag);box.appendChild(title);
+ if(result.missing){const p=document.createElement('p');p.className='small';p.textContent=result.aborted?'アップグレードが必要と判定されたため開かず中止しました。':'このブラウザではDBが見つかりません。';box.appendChild(p);return box}
+ for(const store of result.stores){
+  const h=document.createElement('p');h.innerHTML='';h.textContent=store.schema.name+'：'+store.count+'件';box.appendChild(h);
+  const table=document.createElement('table');
+  const entries=[['keyPath',JSON.stringify(store.schema.keyPath)],['autoIncrement',String(store.schema.autoIncrement)],['indexes',JSON.stringify(store.schema.indexes)]];
+  for(const [k,v] of entries){const tr=document.createElement('tr'),th=document.createElement('th'),td=document.createElement('td');th.textContent=k;td.textContent=v;tr.append(th,td);table.appendChild(tr)}
+  box.appendChild(table);
+  const sample=document.createElement('pre');sample.textContent='サンプル最大8件のフィールド構造（値は非表示）\n'+JSON.stringify(store.samples,null,2);box.appendChild(sample);
+ }
+ return box;
+}
+async function run(){
+ const button=$('run');button.disabled=true;$('copy').disabled=true;$('status').textContent='調査中…';$('results').replaceChildren();$('report').value='';
+ const report=['新ともたよむ｜既存DB読み取り専用調査','調査日時：'+new Date().toISOString(),'対象DB：'+DB_NAMES.join(' / '),'安全方式：indexedDB.databases()で存在確認後、version指定なしでopen。全ストアreadonly。サンプル値は非出力。',''];
+ try{
+  if(!window.indexedDB)throw new Error('IndexedDBが利用できません。');
+  if(typeof indexedDB.databases!=='function')throw new Error('indexedDB.databases()が利用できないため、DBを開かず停止しました。DBを新規作成しないための安全停止です。');
+  const listed=await indexedDB.databases();
+  report.push('■ ブラウザが列挙したDB');listed.forEach(x=>report.push(x.name+' / version '+x.version));report.push('');
+  const results=[];
+  for(const name of DB_NAMES){const result=await inspect(name);results.push(result);$('results').appendChild(renderDb(result));
+   report.push('■ '+name);
+   if(result.missing){report.push(result.aborted?'open中止（アップグレード要求を検知）':'未作成');report.push('');continue}
+   report.push('version：'+result.version);
+   for(const store of result.stores){report.push('ストア：'+store.schema.name);report.push('件数：'+store.count);report.push('keyPath：'+JSON.stringify(store.schema.keyPath));report.push('autoIncrement：'+store.schema.autoIncrement);report.push('indexes：'+JSON.stringify(store.schema.indexes));report.push('サンプルフィールド構造：'+JSON.stringify(store.samples));report.push('')}
+  }
+  report.push('■ 判定','この結果は端末上の実IndexedDBから取得した読み取り専用情報です。サンプルは各ストア先頭最大8件で、レコードの値は含みません。');
+  $('status').textContent='調査完了。3 DBの結果を確認してね。元DBへの書き込み・削除は行っていません。';
+ }catch(e){report.push('■ 調査停止・エラー',e.message||String(e));$('status').textContent='安全停止：'+(e.message||String(e));const p=document.createElement('p');p.textContent='調査を完了できませんでした。DBの変更は行っていません。';$('results').appendChild(p)}
+ $('report').value=report.join('\n');$('copy').disabled=false;button.disabled=false;
+}
+$('run').addEventListener('click',run);
+$('copy').addEventListener('click',async()=>{const area=$('report');try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(area.value);$('copyStatus').textContent='コピーしました。ChatGPTに貼り付けてね。'}else{area.focus();area.select();$('copyStatus').textContent=document.execCommand('copy')?'コピーしました。':'テキスト欄を長押しして全選択・コピーしてください。'}}catch(e){area.focus();area.select();$('copyStatus').textContent='自動コピーできません。テキスト欄を長押しして全選択・コピーしてください。'}});
+})();
+</script>
+</body>
+</html>

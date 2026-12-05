@@ -15,6 +15,9 @@ h1{font-size:clamp(26px,6vw,36px);margin:0 0 12px}
 p{line-height:1.8}
 .kicker{color:var(--accent);font-weight:800;letter-spacing:.08em}
 .status{display:inline-block;padding:6px 12px;border-radius:999px;background:#e7efe3;color:#365b31;font-size:13px;font-weight:700}
+.links{display:grid;gap:10px;margin-top:22px}
+.links a{display:block;padding:13px 15px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:#fff}
+.links a strong{display:block}.links a small{display:block;color:var(--muted);margin-top:3px}
 small{color:var(--muted)}
 </style>
 </head>
@@ -23,10 +26,14 @@ small{color:var(--muted)}
 <section>
 <p class="kicker">TOMOTA YOMU / NEW</p>
 <h1>新ともたよむ</h1>
-<p><span class="status">開発準備中</span></p>
-<p>新DBを正本として設計する、新しいともたよむの開発ページです。</p>
-<p>現行版とは分離して開発し、機能・データ・iPhone実機での検証が完了するまで、本番版の切り替えは行いません。</p>
-<small>開発記録は new/docs/ を参照してください。</small>
+<p><span class="status">開発準備・調査中</span></p>
+<p>既存DBと保存データを維持したまま、アプリケーションを新しく整理して構築します。現行版とは分離して開発し、機能・データ・iPhone実機での検証が完了するまで、本番版の切り替えは行いません。</p>
+<div class="links">
+<a href="diagnostics/indexeddb-audit.html"><strong>🔎 既存DB・読み取り専用調査</strong><small>3つの既存IndexedDBの実スキーマを確認します。DBの作成・更新・削除は行いません。</small></a>
+<a href="docs/architecture.md"><strong>基本設計・DB方針</strong><small>新版の構成と安全方針</small></a>
+<a href="docs/feature-inventory.md"><strong>機能移植台帳</strong><small>現行機能の棚卸しと移植状況</small></a>
+</div>
+<p><small>開発ルール・進行記録は new/README.md と資料室を参照してください。</small></p>
 </section>
 </main>
 </body>
