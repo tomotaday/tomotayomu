@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4efe6">
+<title>作品DB 項目整理 | ともたよむ</title>
+<style>
+:root{color-scheme:light;--bg:#f4efe6;--paper:#fffdf8;--ink:#302d29;--muted:#756f66;--line:#d9d0c3;--accent:#526b59;--danger:#a33b32}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;line-height:1.65}
+main{max-width:760px;margin:0 auto;padding:24px 16px 56px}h1{font-size:1.45rem;margin:0 0 8px}h2{font-size:1.05rem;margin:24px 0 8px}.lead{color:var(--muted);margin:0 0 20px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.status{padding:10px 12px;border-radius:9px;background:#eee9df;color:var(--muted);white-space:pre-wrap}.status.good{background:#e7efe7;color:#31553a}.status.bad{background:#f7e7e4;color:#8b3029}
+table{width:100%;border-collapse:collapse;margin-top:8px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);font-size:.94rem}th:last-child,td:last-child{text-align:right;font-variant-numeric:tabular-nums}.note{font-size:.9rem;color:var(--muted)}.danger{color:var(--danger);font-weight:700}button{width:100%;border:0;border-radius:10px;padding:13px 16px;font-size:1rem;font-weight:700;background:var(--accent);color:white;margin-top:12px}button:disabled{opacity:.4}input{width:100%;padding:12px;border:1px solid var(--line);border-radius:9px;font-size:1rem;background:white;color:var(--ink)}ul{padding-left:1.25rem}.small{font-size:.86rem;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+<h1>作品DBの不要項目を削除</h1>
+<p class="lead">バックアップ取得後に、確定した5項目だけを作品DBから取り除くための専用ページです。</p>
+
+<section class="panel">
+<h2>処理対象</h2>
+<p>DB：<strong>tomotaYomuWorksDB v2</strong><br>ストア：<strong>works</strong></p>
+<table>
+<thead><tr><th>削除する項目</th><th>対象レコード数</th></tr></thead>
+<tbody id="counts"><tr><td colspan="2">DBを確認してください。</td></tr></tbody>
+</table>
+<p class="note">作品のタイトル・作者・しおり・本棚・登録日時・サイト別の他の情報には触れません。</p>
+</section>
+
+<section class="panel">
+<h2>削除する項目</h2>
+<ul>
+<li>トップレベル <code>reading</code></li>
+<li>トップレベル <code>updatedAt</code></li>
+<li><code>siteData.biggenre</code></li>
+<li><code>siteData.genre</code></li>
+<li><code>siteData.nocgenre</code></li>
+</ul>
+<p class="note">各項目の存在するレコードだけを更新します。DBのバージョン、ストア、インデックスは変更しません。</p>
+</section>
+
+<section class="panel">
+<h2>削除しない項目</h2>
+<ul>
+<li><code>siteData.legacyFields</code>（新ともたよむ完成後まで保留）</li>
+<li><code>authorType</code>（作者区分。作品区分の <code>siteData.isR18</code> とは別の情報）</li>
+<li><code>siteData.isR18</code></li>
+<li><code>registeredAt</code> / <code>registeredAtType</code></li>
+</ul>
+<p class="note">このページは上記項目を読み取って変更することもありません。</p>
+</section>
+
+<section class="panel">
+<h2>実行前の確認</h2>
+<div id="status" class="status">まだDBを確認していません。</div>
+<button id="scan" type="button">DBを読み取り、削除対象を確認</button>
+<div id="confirmArea" hidden>
+<p class="danger">バックアップ済みであることを確認してください。削除後はこのページから元に戻せません。</p>
+<label for="confirmText">実行する場合は「削除する」と入力してください。</label>
+<input id="confirmText" autocomplete="off" placeholder="削除する">
+<button id="delete" type="button" disabled>対象5項目をDBから削除</button>
+</div>
+</section>
+<p class="small">このページは現在開いているブラウザ内の既存IndexedDBだけを操作します。サーバーへの作品データ送信は行いません。</p>
+</main>
+<script>
+(() => {
+  "use strict";
+  const DB_NAME = "tomotaYomuWorksDB";
+  const DB_VERSION = 2;
+  const TARGETS = [
+    { path: "reading", label: "reading", top: true },
+    { path: "updatedAt", label: "updatedAt", top: true },
+    { path: "biggenre", label: "siteData.biggenre", top: false },
+    { path: "genre", label: "siteData.genre", top: false },
+    { path: "nocgenre", label: "siteData.nocgenre", top: false }
+  ];
+  const statusEl = document.getElementById("status");
+  const countsEl = document.getElementById("counts");
+  const confirmArea = document.getElementById("confirmArea");
+  const confirmText = document.getElementById("confirmText");
+  const scanButton = document.getElementById("scan");
+  const deleteButton = document.getElementById("delete");
+  let lastScan = null;
+
+  function setStatus(message, kind = "") {
+    statusEl.textContent = message;
+    statusEl.className = "status" + (kind ? " " + kind : "");
+  }
+  function openExistingDB() {
+    return new Promise((resolve, reject) => {
+      let settled = false;
+      const request = indexedDB.open(DB_NAME);
+      request.onupgradeneeded = () => {
+        try { request.transaction.abort(); } catch (_) {}
+        if (!settled) {
+          settled = true;
+          reject(new Error("既存DBが見つからないか、想定外のDB構造です。新しいDBは作成していません。"));
+        }
+      };
+      request.onerror = () => {
+        if (!settled) {
+          settled = true;
+          reject(request.error || new Error("DBを開けませんでした。"));
+        }
+      };
+      request.onsuccess = () => {
+        const db = request.result;
+        if (settled) { db.close(); return; }
+        if (db.version !== DB_VERSION || !db.objectStoreNames.contains("works") || !db.objectStoreNames.contains("shelves")) {
+          db.close();
+          settled = true;
+          reject(new Error("DBのバージョンまたはストア構成が想定と異なるため、中止しました。"));
+          return;
+        }
+        settled = true;
+        resolve(db);
+      };
+    });
+  }
+  function hasOwn(obj, key) {
+    return obj != null && Object.prototype.hasOwnProperty.call(obj, key);
+  }
+  function scanRecords(records) {
+    const counts = Object.fromEntries(TARGETS.map(t => [t.label, 0]));
+    let affectedRecords = 0;
+    for (const record of records) {
+      let affected = false;
+      for (const target of TARGETS) {
+        const exists = target.top
+          ? hasOwn(record, target.path)
+          : hasOwn(record && record.siteData, target.path);
+        if (exists) { counts[target.label]++; affected = true; }
+      }
+      if (affected) affectedRecords++;
+    }
+    return { total: records.length, affectedRecords, counts };
+  }
+  function renderCounts(result) {
+    countsEl.replaceChildren();
+    for (const target of TARGETS) {
+      const tr = document.createElement("tr");
+      const name = document.createElement("td");
+      const count = document.createElement("td");
+      name.textContent = target.label;
+      count.textContent = result.counts[target.label].toLocaleString("ja-JP") + "件";
+      tr.append(name, count);
+      countsEl.appendChild(tr);
+    }
+    const total = document.createElement("tr");
+    const label = document.createElement("th");
+    const value = document.createElement("th");
+    label.textContent = "対象作品";
+    value.textContent = result.affectedRecords.toLocaleString("ja-JP") + "件";
+    total.append(label, value);
+    countsEl.appendChild(total);
+  }
+  async function readAllWorks(db) {
+    return new Promise((resolve, reject) => {
+      const rows = [];
+      const tx = db.transaction("works", "readonly");
+      const request = tx.objectStore("works").openCursor();
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (cursor) { rows.push(cursor.value); cursor.continue(); }
+        else resolve(rows);
+      };
+      request.onerror = () => reject(request.error || new Error("作品データの読み取りに失敗しました。"));
+      tx.onerror = () => reject(tx.error || new Error("読み取り処理に失敗しました。"));
+    });
+  }
+  scanButton.addEventListener("click", async () => {
+    scanButton.disabled = true;
+    deleteButton.disabled = true;
+    confirmArea.hidden = true;
+    lastScan = null;
+    setStatus("既存DBを読み取り中です。作品データの内容は画面に表示しません。");
+    let db;
+    try {
+      db = await openExistingDB();
+      const rows = await readAllWorks(db);
+      lastScan = scanRecords(rows);
+      renderCounts(lastScan);
+      confirmArea.hidden = false;
+      setStatus("確認完了：作品 " + lastScan.total.toLocaleString("ja-JP") + "件中、削除対象項目を含む作品は " + lastScan.affectedRecords.toLocaleString("ja-JP") + "件です。内容を確認してから実行してください。", "good");
+    } catch (error) {
+      setStatus("中止しました： " + error.message, "bad");
+    } finally {
+      if (db) db.close();
+      scanButton.disabled = false;
+    }
+  });
+  confirmText.addEventListener("input", () => {
+    deleteButton.disabled = confirmText.value.trim() !== "削除する" || !lastScan;
+  });
+  deleteButton.addEventListener("click", async () => {
+    if (!lastScan || confirmText.value.trim() !== "削除する") return;
+    deleteButton.disabled = true;
+    scanButton.disabled = true;
+    let db;
+    try {
+      db = await openExistingDB();
+      const result = await new Promise((resolve, reject) => {
+        const tx = db.transaction("works", "readwrite");
+        const store = tx.objectStore("works");
+        const counts = Object.fromEntries(TARGETS.map(t => [t.label, 0]));
+        let affectedRecords = 0;
+        const request = store.openCursor();
+        request.onsuccess = () => {
+          const cursor = request.result;
+          if (!cursor) return;
+          const current = cursor.value;
+          let changed = false;
+          const updated = { ...current };
+          for (const target of TARGETS) {
+            if (target.top) {
+              if (hasOwn(updated, target.path)) {
+                delete updated[target.path];
+                counts[target.label]++;
+                changed = true;
+              }
+            } else if (updated.siteData && typeof updated.siteData === "object" && !Array.isArray(updated.siteData) && hasOwn(updated.siteData, target.path)) {
+              if (!changed) updated.siteData = { ...updated.siteData };
+              delete updated.siteData[target.path];
+              counts[target.label]++;
+              changed = true;
+            }
+          }
+          if (changed) {
+            affectedRecords++;
+            cursor.update(updated);
+          }
+          cursor.continue();
+        };
+        request.onerror = () => reject(request.error || new Error("作品の走査に失敗しました。"));
+        tx.oncomplete = () => resolve({ counts, affectedRecords });
+        tx.onerror = () => reject(tx.error || new Error("削除トランザクションに失敗しました。"));
+        tx.onabort = () => reject(tx.error || new Error("削除処理が中止されました。"));
+      });
+      renderCounts({ ...result, total: lastScan.total });
+      lastScan = null;
+      confirmArea.hidden = true;
+      confirmText.value = "";
+      setStatus("削除完了。対象作品 " + result.affectedRecords.toLocaleString("ja-JP") + "件を更新しました。続けて再確認します。", "good");
+      const remaining = await readAllWorks(db);
+      const verify = scanRecords(remaining);
+      renderCounts(verify);
+      if (verify.affectedRecords === 0) {
+        setStatus("削除完了・再確認済み：5項目はすべての作品レコードから削除されました。作品 " + verify.total.toLocaleString("ja-JP") + "件を確認しました。", "good");
+      } else {
+        setStatus("削除後の再確認で対象項目が残っています。再スキャン結果を確認してください。残存レコード " + verify.affectedRecords + "件。", "bad");
+      }
+    } catch (error) {
+      setStatus("処理に失敗しました： " + error.message + " DBの状態を再スキャンして確認してください。", "bad");
+    } finally {
+      if (db) db.close();
+      scanButton.disabled = false;
+      deleteButton.disabled = true;
+    }
+  });
+})();
+</script>
+</body>
+</html>
