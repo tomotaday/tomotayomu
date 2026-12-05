@@ -226,3 +226,12 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 - 既存DBの一括更新・修復は行わない。
 
 これにより、作品データの主要フィールド分布は確認済み。source URLの不一致2件の意味確認と、bookmarkの画面・操作仕様との照合を残課題とする。
+
+
+### 共通フィールドの存在状況（4,066作品）
+
+- 全件に存在：id、site、workId、title、authorName、authorId、url、status、registeredAt、registeredAtType、shelfId、bookmark、siteData。
+- 任意項目：publishedAt 4,061件、lastPublishedAt 4,065件、episodeCount 4,065件（数値4,064・null 1）、synopsis 4,065件、authorUrl 4,060件、authorType（トップレベル）2,274件。
+- updatedAtは4件のみ。新版の共通更新日時として無条件に依存しない。
+- authorKana 1,449件、authorKanaFirst 1,371件、authorKanaChecked 2,579件、authorManageName 104件。作者表示・作者管理機能の仕様と照合して採用可否を決める。
+- shelvesは13件すべてdisplay_order・shelf_id・shelf_nameを持つ。work_add_targetは12件のみbooleanで、1件は項目欠損。省略時の意味は別途確認する。
