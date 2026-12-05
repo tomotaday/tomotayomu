@@ -10,7 +10,7 @@
 
 ## 1. 現在の開発状況
 
-> 2026-12-05追記：新アプリ「新ともたよむ」は `new/` 配下で独立開発を開始。現行版と既存DBを維持したまま並行開発する。進捗・安全境界は [新ともたよむ開発記録](new-app-development-record.md) を正本として参照。
+> 2026-12-05追記：新アプリ「新ともたよむ」は `new/` 配下で独立開発中。現行版と既存DBを維持したまま並行開発する。開発経緯・決定事項は [新ともたよむ開発記録](new-app-development-record.md)、設計仕様は [NEW設計資料](../new/README.md) を参照。データの流れは [データフロー設計](../new/docs/data-flow.md) を正本とする。
 
 | 項目 | 現在の状態 | 根拠・注意 |
 |---|---|---|
@@ -29,7 +29,7 @@
 
 ## 2. 現在の優先作業
 
-0. **新ともたよむ：works全件データ構造の読み取り専用集計**：3 DBの初回実機構造調査は完了。WorksDB v2 / works 4,066件・shelves 13件、AtomDB v1 / entries 1,117件・meta 2件、MemoDB v1 / items 20件を確認。worksサンプルではauthorId型混在、bookmark形状混在、reading残存、siteData.legacyFields残存を確認したが、全件数は未確定。全件集計ページ `new/diagnostics/indexeddb-profile.html` を追加し、PR #68をmainへマージ。Pages workflow #47518005530 はsuccess。公開URL実取得とBraveでの実機実行・結果回収は未確認。集計結果を確認してから正本スキーマとデータアクセス層を設計する。詳細は [新ともたよむ開発記録](new-app-development-record.md) と [アーキテクチャ方針](../new/docs/architecture.md) を参照。
+0. **新ともたよむ：データフロー設計と正規スキーマ定義**：WorksDB v2のworks 4,066件・shelves 13件、AtomDB v1のentries 1,117件・meta 2件、MemoDB v1のitems 20件を実機で確認済み。works全件のフィールド分布もv1.1.0で実機集計済み。`new/docs/data-flow.md` に一方向の全体フロー、各段階の入出力・禁止事項、正規化・検証・保存境界、異常データの追跡方法を定義。次はなろう通常/R18 APIの取得仕様を確定し、取得から作品カード表示までの具体的な経路図と正規項目一覧を作成する。設計資料の入口は [NEW設計資料](../new/README.md)、開発履歴は [新ともたよむ開発記録](new-app-development-record.md)。
 1. **なろう総話数の最新化**：`index.html` に通常APIの読み取り専用診断を追加済み。出力指定 `of=n-ga` で `general_all_no` を1作品確認するコードはmain反映済みだが、iPhone実機での診断結果は未確認。まず診断を実行して応答構造と値を確認し、その後、更新検知に依存せず全対象作品の総話数を取得して `works.episodeCount` だけを更新する独立処理を設計・実装する。最新話更新日取得のAPI未取得43件を、総話数の未取得件数と同一視しない。詳細は [データ統合・参照先移行記録](data-migration-log.md) の2026-11-22追記を参照。
 2. なろう全作品の再取得フル版をAPI工程から完成させる。API照会は **全作品を通常小説APIへ照会し、正常応答で返らなかったNコードだけをR18小説APIへ照会する二段階方式** とする。通信エラー・タイムアウト・不正応答など未完了分はR18 APIへ流さず再試行する。API結果は「取得成功」「正常応答・対象なし」「問い合わせ未完了」を区別し、要求・返却Nコードを照合する。API・Atomの生データはNコード単位の同一作品レコードへ集約する独立した統合仮保存DBを使用し、Translator結果とは分離する。APIフル版ページ `tools/diagnostic/narou_api_full.html` はコード確認済み。次はiPhone実機で仮保存DB作成・10件取得から段階検証する。詳細は [なろう全作品再取得・統合仮保存DB設計](narou-reacquisition-workdb-design.md) を参照。
 3. なろう3,695件（通常3,657＋検索除外38）の統合データを完成させる。試作 `tomotayomu-common-works-3700-v2-cleaned.json` は情報欠落があるため移行使用禁止。元v1から作品単位で値の移行先・保持結果を確認し、修正版と読み取り専用マージプレビューを作る。カクヨム3件・note2件は後工程で個別調整する。詳細は [データ統合・参照先移行記録](data-migration-log.md) を参照。
@@ -804,3 +804,13 @@
 - 新版のlocalStorageキーは専用名前空間とし、現行版の設定を無断で共有・変更しない。
 - 開発URL候補は `https://tomotaday.github.io/tomotayomu/new/`。PRマージとPages公開・URL実取得確認は別工程であり、2026-12-05時点で公開確認済みとは扱わない。
 - 詳細な設計・段階・安全条件は [新ともたよむ開発記録](new-app-development-record.md)、新版内のREADME・設計資料を参照。
+
+
+## 2026-12-06：新ともたよむ設計資料の入口を整理
+
+- 資料室の入口（本ページ）から、開発記録とNEW設計資料を区別して参照できるようにした。
+- 開発経緯・決定事項・進捗： [新ともたよむ開発記録](new-app-development-record.md)。
+- NEW設計資料の目次： [new/README.md](../new/README.md)。
+- データフローの正式仕様： [new/docs/data-flow.md](../new/docs/data-flow.md)。
+- アーキテクチャの正式仕様： [new/docs/architecture.md](../new/docs/architecture.md)。
+- 今後、具体的な取得経路・正規スキーマ・各機能フローはNEW設計資料側へ追記し、資料室の入口は現在地とリンク案内を担当する。
