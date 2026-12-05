@@ -3,7 +3,7 @@
 最終更新：2026-12-05  
 対象リポジトリ：`tomotaday/tomotayomu`  
 開発領域：`new/`  
-状態：開発基盤作成済み・機能実装前
+状態：開発基盤作成済み・既存DBの実スキーマ調査待ち
 
 ## 1. 開発方針
 
@@ -16,11 +16,13 @@
 
 「新アプリを作る」ことは「DBを作り直す」ことではない。進行中の既存DBと保存データを維持し、そのまま新版から利用する。
 
-| 用途 | 継続利用する既存DB | 扱い |
+| 用途 | 継続利用する既存DB | 資料上の想定 |
 |---|---|---|
-| 作品・棚 | `tomotaYomuWorksDB` v2（`works` / `shelves`） | 作品・棚の正本。既存データを保持して利用 |
-| 作者Atom | `tomotaYomuAtomDB` v1 | 独立した役割を維持 |
-| ともためも | `tomotaMemoDB` v1 | 独立した役割を維持 |
+| 作品・棚 | `tomotaYomuWorksDB` | v2（`works` / `shelves`） |
+| 作者Atom | `tomotaYomuAtomDB` | v1 |
+| ともためも | `tomotaMemoDB` | v1（`items`） |
+
+上表は既存資料・現行コードから読み取った想定であり、実スキーマ調査完了までは実機確認済みの事実として扱わない。
 
 - 旧DB `tomotaYomuDB` には新版から接続しない。
 - `siteData.legacyFields` は作成・参照・更新しない。
@@ -30,11 +32,25 @@
 
 ## 3. 初回DB確認の安全条件
 
-- 最初は読み取り専用で、DB名・version・objectStore・index・主要フィールドを確認する。
-- DBの存在を確認してから開く。存在しないDBに対して通常の `indexedDB.open(name)` を不用意に実行し、空DBを新規作成しない。
-- version指定による自動アップグレードを行わない。
-- readonly transaction以外を使わない。レコード追加・更新・削除をしない。
+- 最初は読み取り専用で、DB名・version・objectStore・keyPath・autoIncrement・index・件数・主要フィールド構造を確認する。
+- DBの存在確認には `indexedDB.databases()` を使い、一覧で存在を確認できたDBだけを開く。
+- `indexedDB.databases()` が利用できない環境では、DBを開かず安全停止する。存在確認なしの `indexedDB.open(name)` は、存在しないDBを新規作成する可能性があるため使用しない。
+- version指定による自動アップグレードを行わない。アップグレード要求が発生した場合は中止する。
+- 全トランザクションをreadonlyに限定し、レコード追加・更新・削除をしない。
+- サンプルレコードはフィールド名と値の型だけを記録し、タイトル・本文などの値はレポートに出さない。
 - 実データ構造と既存資料の差異を記録してから、データアクセス層を設計する。
+
+### 調査ページ
+
+`new/diagnostics/indexeddb-audit.html`
+
+- 対象：`tomotaYomuWorksDB`、`tomotaYomuAtomDB`、`tomotaMemoDB`
+- DB一覧APIで存在を確認した後にのみopenする。
+- DB version、objectStore一覧、keyPath、autoIncrement、index定義、件数、各ストア先頭最大8件のフィールド構造を表示する。
+- サンプル値は表示・出力しない。
+- 旧DB `tomotaYomuDB` には接続しない。
+- 結果は画面上でコピーできる。利用者がiPhone等の実機で実行し、結果を開発スレッドへ共有する。
+- このページはコード作成済みであり、Pages公開・URL取得・iPhone実機実行は未確認。
 
 ## 4. 新版の基本設計
 
@@ -49,13 +65,22 @@
 PR #64「新ともたよむの開発領域と基本設計を追加」を2026-12-05にmainへマージ。
 
 - merge commit：`4dc86818da32d1eed5e313a226cc07a5475fef89`
-- `new/index.html`：新版の仮入口。「開発中」表示。DB接続・書き込みなし。
+- `new/index.html`：新版の入口。開発状態と関連資料への導線。
 - `new/README.md`：開発領域のルール・段階。
 - `new/docs/architecture.md`：アーキテクチャ方針。
 - `new/docs/feature-inventory.md`：機能移植台帳の初期版。
 
-開発URL候補：`https://tomotaday.github.io/tomotayomu/new/`  
-注意：PRのmainマージは確認済み。Pages workflow成功・公開URLからの実取得・iPhone実機表示は、この記録時点では未確認。
+PR #65「資料室に新ともたよむの開発記録と管理設定棚を追加」を2026-12-05にmainへマージ。
+
+- merge commit：`0ff018d727f8efe8bffcacad8cda411f366f87b1`
+- `docs/new-app-development-record.md`：新版開発記録。
+- `docs/development-status.md`：資料室入口・開発状況。
+- `docs/repository-structure.md`：リポジトリ構成。
+- ルート `index.html`：管理設定用棚に「🧪 新ともたよむ」グループを追加。
+
+今回のDB調査ページ追加は、別PRでmain反映する。PR作成・マージ・Pagesデプロイ・公開URL取得・iPhone実機確認はそれぞれ別の状態として記録する。
+
+開発URL候補：`https://tomotaday.github.io/tomotayomu/new/`
 
 ## 6. 開発段階
 
