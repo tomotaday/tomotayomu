@@ -2110,3 +2110,16 @@ iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残�
 - iPhone実機でのバックアップ作成・保存：未確認。
 - 隔離DBへの復元・全件照合：未確認。
 - 旧DB削除：未実施。利用者の明示承認が必要。
+
+## 2026-12-05：legacyFields再発経路の追加調査・資料室訂正
+
+- 旧データの残存だけでなく、現行の登録・更新処理が `siteData.legacyFields` を再生成していないかを調査。
+- `note_magazine_add.html` の登録・更新処理で、既存 `siteData.legacyFields` を引き継いでマガジン情報を追加し、`siteData.legacyFields` として新DB `works` に保存する処理を確認。これは現行の再発経路であり、修正対象。
+- `app/shelf/synopsis_repair.html` は取得したあらすじを `synopsis` にのみ保存することを確認。旧資料の「`siteData.legacyFields.story` も保存」は誤記として訂正。
+- `register.html` は `siteData.isR18`・`noveltype`・`end`・`sourceUrl`・`authorType` 等を保存し、取得APIデータ全体を `siteData.legacyFields` に保存していないことを確認。旧資料の記述を訂正。
+- `app/register/work_add.html`、`app/register/search_excluded_edit.html`、`app/transfer/narou_import.html`、`app/kakuyomu/kakuyomu_edit.html`、`app/transfer/narou_translator.html`、`index.html` には、確認範囲で `legacyFields` を削除する処理があることを確認。
+- この段階ではnote登録以外の全経路を網羅したとは言えない。実験用・保守用・アーカイブ・外部Shortcut・端末内の旧ページを含む追加調査が必要。
+- 既存works内の残存件数・サイト別内訳・全キー、および読み取り側の全参照箇所は未確定。
+- 資料室 `data-store-usage-inventory.md` に調査内容・訂正・撤廃完了条件を追記。
+- 本作業はコードと資料の読み取り調査・資料編集のみ。本番DB/localStorage/Shortcutの変更、note登録コード修正、既存データ削除、PRマージ、iPhone実機確認は行っていない。
+- **この記録は途中経過であり、legacyFields撤廃完了を意味しない。**
