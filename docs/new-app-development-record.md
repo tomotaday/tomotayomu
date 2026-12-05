@@ -197,8 +197,8 @@ Braveで通常利用しているともたよむと同じ環境から、`new/diag
 - 診断ページをv1.1.0へ更新し、shelfId・bookmark・authorId・sourceUrl・authorTypeの追加分類を実装。
 - 静的確認：対象DB、readonly transaction、IndexedDB書き込みAPI不使用、reading内容の非調査、追加集計項目、ページバージョンを確認。
 - main上のファイルを再取得し、v1.1.0と旧DB非移行方針の反映を確認。
-- GitHub Pagesのデプロイ成功と公開URLの実取得は、現時点では未確認。
-- Braveでの再実行・集計結果の回収待ち。
+- GitHub Pages workflowの成功状態は別途未確認。ただし利用者が公開URLからv1.1.0をBrave実機で開き、全件集計を実行したため、公開ページの実取得と実機動作は確認済み。
+- Brave実機での再実行・全件集計結果の回収済み（2026-12-05 13:26 JST）。
 
 
 ### v1.1.0実機全件監査結果（2026-12-05 13:26 JST）
