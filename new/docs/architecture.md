@@ -83,7 +83,7 @@ Braveで通常利用しているともたよむと同じブラウザ環境から
 
 この確認はDBの構造・件数・サンプルフィールド型を調べたものであり、全件のフィールド統一やデータ品質を保証するものではない。実データを変更せず、DB version・store・indexの変更も行っていない。
 
-追加集計ページ：`new/diagnostics/indexeddb-profile.html`。works・shelves全件をreadonly cursorで走査し、サイト別件数、フィールド存在数・型分布、legacyFields残存数、bookmark/readingの形、shelfId参照整合性を集計する。レコードの値は出力しない。
+追加集計ページ：`new/diagnostics/indexeddb-profile.html`。works・shelves全件をreadonly cursorで走査し、サイト別件数、フィールド存在数・型分布、legacyFieldsの存在数、bookmarkの形、readingの存在数（中身は調べない）、shelfId参照整合性を集計する。レコードの実値は出力しない。
 
 
 ## 9. 2026-12-05：works全件集計と正規化前の確認事項
