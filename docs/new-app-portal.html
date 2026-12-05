@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>新ともたよむ｜開発ポータル</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43;--soft:#edf2e9}
+*{box-sizing:border-box}
+body{margin:0;padding:22px 16px 40px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;line-height:1.65}
+main{width:min(100%,720px);margin:0 auto}
+header{padding:18px 4px 20px}
+.kicker{margin:0 0 6px;color:var(--accent);font-size:12px;font-weight:800;letter-spacing:.12em}
+h1{margin:0;font-size:clamp(28px,7vw,38px);line-height:1.25}
+.lead{margin:12px 0 0;color:var(--muted)}
+.status{display:inline-block;margin-top:14px;padding:5px 11px;border-radius:999px;background:var(--soft);color:#365b31;font-size:12px;font-weight:750}
+section{margin:14px 0;padding:19px 17px;background:var(--paper);border:1px solid var(--line);border-radius:17px}
+h2{margin:0 0 12px;font-size:18px}
+h3{margin:16px 0 5px;font-size:15px}
+p{margin:7px 0}
+.links{display:grid;gap:9px}
+a.link{display:block;padding:12px 13px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);text-decoration:none}
+a.link:active{background:var(--soft)}
+a.link strong{display:block;font-size:15px}
+a.link small{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.primary{border-color:#9eaf96!important;background:#f7faf5!important}
+ol{margin:8px 0 0;padding-left:22px}
+li{padding:3px 0}
+.note{font-size:12px;color:var(--muted)}
+footer{padding:12px 4px;color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="kicker">TOMOTA YOMU / NEW PROJECT</p>
+<h1>新ともたよむ<br>開発ポータル</h1>
+<p class="lead">開発の現在地、設計図、調査ページへ。ここをお気に入りに登録しておけば、いつでも必要な資料へ戻れます。</p>
+<span class="status">設計・調査フェーズ</span>
+</header>
+
+<section>
+<h2>🚩 まず見るところ</h2>
+<div class="links">
+<a class="link primary" href="development-status.md"><strong>📍 資料室・全体の開発状況</strong><small>開発全体の現在地、優先作業、確認状況を確認</small></a>
+<a class="link primary" href="new-app-development-record.md"><strong>📖 新ともたよむ 開発記録</strong><small>新版の方針、決定事項、作業の経緯と進捗</small></a>
+<a class="link primary" href="../new/README.md"><strong>🧭 NEW設計資料の目次</strong><small>新アプリの設計図・仕様書への入口</small></a>
+</div>
+</section>
+
+<section>
+<h2>📐 設計図・仕様書</h2>
+<div class="links">
+<a class="link" href="../new/docs/data-flow.md"><strong>データフロー設計</strong><small>データ取得から正規化・検証・保存・表示までの流れと禁止事項</small></a>
+<a class="link" href="../new/docs/architecture.md"><strong>アーキテクチャ設計</strong><small>アプリ構成、既存DBの利用方針、設計上の決定事項</small></a>
+<a class="link" href="../new/docs/feature-inventory.md"><strong>機能移植台帳</strong><small>現行版の機能を整理し、新版での対応状況を管理</small></a>
+<a class="link" href="../new/docs/code-style.md"><strong>コード作成・保守ルール</strong><small>ファイル分割、命名、責務、コメントなどの共通ルール</small></a>
+</div>
+</section>
+
+<section>
+<h2>🔬 調査・確認ページ</h2>
+<div class="links">
+<a class="link" href="../new/diagnostics/indexeddb-audit.html"><strong>既存DBの構造調査</strong><small>WorksDB・AtomDB・MemoDBの読み取り専用スキーマ確認</small></a>
+<a class="link" href="../new/diagnostics/indexeddb-profile.html"><strong>作品データ全件集計</strong><small>works・shelvesのフィールド分布などを読み取り専用で確認</small></a>
+<a class="link" href="../new/index.html"><strong>新ともたよむ 開発中ページ</strong><small>新版ディレクトリの仮入口</small></a>
+</div>
+</section>
+
+<section>
+<h2>🗺️ 現在地と次の作業</h2>
+<p><strong>現在：</strong>既存DBの実機構造・作品フィールド分布の確認を終え、データフローの基本設計を整理中。</p>
+<p><strong>次：</strong>なろう通常/R18 APIの取得仕様を確定し、取得から作品カード表示までの具体的な経路と、保存する正規項目一覧を定義する。</p>
+<h3>開発の大きな流れ</h3>
+<ol>
+<li>現行機能・連携の棚卸し</li>
+<li>既存DBの構造・データ分布の確認 <strong>（確認済み）</strong></li>
+<li>正規スキーマとデータフローの設計 <strong>（進行中）</strong></li>
+<li>新版の基盤実装</li>
+<li>機能ごとの実装・比較検証</li>
+<li>iPhone実機検証</li>
+<li>公開切替の判断</li>
+</ol>
+<p class="note">設計確定・コード実装・静的検査・Pages公開・実機確認は、それぞれ別の状態として記録します。</p>
+</section>
+
+<footer>ともたよむ / 新版開発資料への案内ページ。詳細な仕様・最新の決定事項はリンク先の正本を参照してください。</footer>
+</main>
+</body>
+</html>
