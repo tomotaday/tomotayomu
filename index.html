@@ -644,6 +644,26 @@ async function loadNoteIndex(magazineKey){
 function noteArticleKey(value){
   try{const u=new URL(String(value||""));if(u.hostname!=="note.com"&&!u.hostname.endsWith(".note.com"))return "";const m=u.pathname.match(/\/n\/([a-z0-9]+)/i);return m?m[1]:""}catch(e){return ""}
 }
+function sortNoteIndexChronologically(items){
+  return (Array.isArray(items)?items:[])
+    .map((entry,index)=>({entry,index,time:Date.parse(String(entry?.publish_at||entry?.published_at||""))}))
+    .sort((a,b)=>{
+      const aValid=Number.isFinite(a.time),bValid=Number.isFinite(b.time);
+      if(aValid&&bValid)return a.time-b.time||a.index-b.index;
+      if(aValid)return -1;
+      if(bValid)return 1;
+      return a.index-b.index;
+    })
+    .map(row=>row.entry);
+}
+function latestNotePublishedAt(items){
+  const chronological=sortNoteIndexChronologically(items);
+  for(let i=chronological.length-1;i>=0;i--){
+    const value=String(chronological[i]?.publish_at||chronological[i]?.published_at||"").trim();
+    if(value)return value;
+  }
+  return "";
+}
 function formatNotePublishedAt(value){ return formatDate(value); }
 async function refreshNotePublishedDates(){
   const items=readNoteItems();
@@ -653,7 +673,7 @@ async function refreshNotePublishedDates(){
     if(!magazineKey)continue;
     try{
       const indexItems=await loadNoteIndex(magazineKey);
-      const publishedAt=String(indexItems.length?indexItems[0].publish_at||"":"");
+      const publishedAt=latestNotePublishedAt(indexItems);
       const current=readNoteItems().find(x=>x.workId===item.workId);
       if(!current)continue;
       if(publishedAt&&current.lastPublishedAt!==publishedAt)await saveNoteItem({...current,lastPublishedAt:publishedAt});
@@ -666,7 +686,7 @@ async function refreshNotePublishedDates(){
           card.dataset.lastUpdated=Number.isNaN(d.getTime())?"":new Intl.DateTimeFormat("sv-SE",{timeZone:"Asia/Tokyo",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"}).format(d).replace("T"," ");
         }
         const bookmarkKey=noteArticleKey(current.bookmark?.url);
-        const chronologicalItems=[...indexItems].reverse();
+        const chronologicalItems=sortNoteIndexChronologically(indexItems);
         const bookmarkIndex=bookmarkKey?chronologicalItems.findIndex(entry=>String(entry.key||"")===bookmarkKey):-1;
         const resume=card.querySelector(".resumeLink");
         if(resume){
@@ -694,14 +714,14 @@ document.addEventListener("toggle",async event=>{
   try{
     const items=await loadNoteIndex(magazineKey);
     const bookmark=noteArticleKey(item?.bookmark?.url);
-    const lastPublishedAt=String(items.length?items[0].publish_at||"": "");
+    const lastPublishedAt=latestNotePublishedAt(items);
     if(item&&lastPublishedAt&&item.lastPublishedAt!==lastPublishedAt){
       await saveNoteItem({...item,lastPublishedAt});
       const dateLabel=card.querySelector(".noteLastUpdated");
       if(dateLabel)dateLabel.textContent=formatNotePublishedAt(lastPublishedAt);
     }
     list.replaceChildren();
-    for(const entry of [...items].reverse()){
+    for(const entry of sortNoteIndexChronologically(items)){
       const row=document.createElement("a");
       row.className="noteIndexEntry";
       row.href=entry.url;
@@ -2086,7 +2106,7 @@ async function autoImportNoteMagazineFromShortcut(){
       bookmark:{...(current?.bookmark||{}),url:current?.bookmark?.url||"https://note.com/"+authorId+"/m/"+magazineKey,episodeId:""},
       shelfId:String(current?.shelfId||unclassified.shelf_id||""),
       registeredAt:current?.registeredAt||new Date().toISOString(),registeredAtType:current?.registeredAtType||"actual",
-      lastPublishedAt:String(data.items[data.items.length-1]?.publish_at||current?.lastPublishedAt||"")
+      lastPublishedAt:latestNotePublishedAt(data.items)||current?.lastPublishedAt||""
     };
     await saveNoteItem(item);
     await buildV3CardsFromIndexedDB();
