@@ -563,14 +563,14 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorName=String(item.authorName||"");
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
-    card.dataset.lastUpdated=String(item.lastPublishedAt||item.updatedAt||"");
+    card.dataset.lastUpdated=String(item.lastPublishedAt||"");
     card.innerHTML='<div class="meta"><span class="kakuyomuLastUpdated">—</span> ｜ <span class="kakuyomuStatus"></span><span class="kakuyomuShelfSeparator"> ｜ </span><span class="kakuyomuShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-kakuyomu">カクヨム</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="kakuyomuResumeLink" rel="noopener" target="_blank">続き📖記録なし</a><a class="kakuyomuEditLink">内容を編集</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode kakuyomuIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteKakuyomuBtn">ごみばこへ</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
     card.querySelector(".authorName").textContent=String(item.authorName||"");
     card.querySelector(".synopsis").textContent=String(item.synopsis||"あらすじ未登録");
     card.querySelector(".kakuyomuStatus").textContent=formatSiteStatus(item.status,"kakuyomu");
     card.querySelector(".kakuyomuIdLabel").textContent="作品ID："+String(item.workId||"");
-    card.querySelector(".kakuyomuLastUpdated").textContent=formatCardDate(item.lastPublishedAt||item.updatedAt);
+    card.querySelector(".kakuyomuLastUpdated").textContent=formatCardDate(item.lastPublishedAt);
     const kakuyomuShelfLabel=String(sm.get(String(item.shelfId||""))?.shelf_name||"").trim();
     card.querySelector(".kakuyomuShelfMark").textContent=kakuyomuShelfLabel;
     card.querySelector(".kakuyomuShelfSeparator").hidden=!kakuyomuShelfLabel;
