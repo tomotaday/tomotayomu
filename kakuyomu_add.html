@@ -61,7 +61,7 @@ button:disabled{opacity:.55}
 <label for="workStatus">作品状態</label><input id="workStatus" placeholder="完結済・連載中など">
 <label for="episodeCount">ページ表示の話数（参考値・登録には不使用）</label><input id="episodeCount" inputmode="numeric" placeholder="目次取得値を正式な総話数として使用">
 <label for="characterCount">文字数</label><input id="characterCount" inputmode="numeric" placeholder="例：3966011">
-<label for="updatedAt">最終更新日</label><input id="updatedAt" placeholder="例：2026年9月30日">
+<label for="updatedAt">最新話更新日</label><input id="lastPublishedAt" placeholder="例：2026年9月30日">
 <label>新規登録先（本棚管理の設定）</label><div id="targetShelf" class="fieldHint">登録先を読み込み中…</div>
 <div id="preview" class="preview" hidden></div>
 <div class="step">STEP 5</div>
@@ -86,7 +86,7 @@ function extractDate(s){
 function parseKakuyomu(raw){
   const text=String(raw||"").replace(/\r/g,"").replace(/[\u200e\u200f\u202a-\u202e]/g,"");
   const lines=text.split("\n").map(x=>x.trim().replace(/^[•・▪◦]\s*/,"")).filter(Boolean);
-  const data={url:"",id:"",title:"",author:"",handle:"",synopsis:"",tags:[],status:"",episodes:0,characters:0,updatedAt:""};
+  const data={url:"",id:"",title:"",author:"",handle:"",synopsis:"",tags:[],status:"",episodes:0,characters:0,lastPublishedAt:""};
 
   // 共有テキストに作品URLが含まれる場合だけIDを抽出する。URLがなければ手入力で補う。
   const url=text.match(/https?:\/\/kakuyomu\.jp\/works\/(\d+)/i);
@@ -124,7 +124,7 @@ function parseKakuyomu(raw){
   const chars=text.match(/([\d,]+)文字/);
   if(chars)data.characters=normalizeCount(chars[1]);
   const date=text.match(/(\d{4}年\s*\d{1,2}月\s*\d{1,2}日)更新/);
-  if(date)data.updatedAt=extractDate(date[1]);
+  if(date)data.lastPublishedAt=extractDate(date[1]);
 
   // 作者ハンドルは作品ページ本文の先頭側にある最初の @表記を採用。
   const handle=text.match(/@([A-Za-z0-9_-]+)/);
@@ -149,7 +149,7 @@ function applyData(d){
   $("workStatus").value=d.status||"";
   $("episodeCount").value=d.episodes||"";
   $("characterCount").value=d.characters||"";
-  $("updatedAt").value=d.updatedAt||"";
+  $("lastPublishedAt").value=d.lastPublishedAt||"";
   $("preview").hidden=false;
   $("preview").textContent="抽出結果\n作品ID："+(d.id||"未取得")+"\nタイトル："+(d.title||"未取得")+"\n作者："+(d.author||"未取得")+"\n総話数："+(d.episodes||"未取得")+"\n文字数："+(d.characters||"未取得");
 }
@@ -188,7 +188,7 @@ $("saveButton").addEventListener("click",()=>{
    tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),
    status:$("workStatus").value.trim(),
    characterCount:normalizeCount($("characterCount").value),
-   updatedAt:extractDate($("updatedAt").value)
+   lastPublishedAt:extractDate($("lastPublishedAt").value)
   };
   const requestId=new URLSearchParams(location.search).get("request_id")||"";
   if(!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$/.test(requestId))
