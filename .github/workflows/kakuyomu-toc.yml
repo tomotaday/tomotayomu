@@ -157,7 +157,7 @@ jobs:
                   "tags": [str(tag) for tag in tag_labels if str(tag).strip()],
                   "status": work.get("serialStatus", ""),
                   "character_count": int(work.get("totalCharacterCount") or 0),
-                  "updated_at": work.get("lastEpisodePublishedAt") or work.get("editedAt") or "",
+                  "last_published_at": work.get("lastEpisodePublishedAt") or "",
                   "published_at": work.get("publishedAt") or "",
               }
 
