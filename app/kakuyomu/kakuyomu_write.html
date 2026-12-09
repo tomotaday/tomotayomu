@@ -53,7 +53,7 @@ button:disabled{opacity:.5}
 <label for="tags">タグ（改行区切り）</label><textarea id="tags" rows="3"></textarea>
 <label for="status">作品状態</label><input id="status">
 <label for="characterCount">文字数</label><input id="characterCount" inputmode="numeric">
-<label for="updatedAt">最終更新日</label><input id="updatedAt" placeholder="YYYY-MM-DD">
+<label for="updatedAt">最新話更新日</label><input id="lastPublishedAt" placeholder="YYYY-MM-DD">
 <label>総話数</label><div id="totalCount" class="status">目次検証後に確定</div>
 <label>登録先</label><div id="targetShelf" class="status">本棚設定を確認しています…</div>
 <p class="small">総話数は検証済みTOC JSONの件数だけを使用します。入力欄から変更できません。</p>
@@ -80,14 +80,14 @@ function applyWorkMetadata(meta,workId){
   synopsis:meta.synopsis||"",tags:Array.isArray(meta.tags)?meta.tags:[],
   status:statusMap[meta.status]||meta.status||"",
   characterCount:Number(meta.character_count)||0,
-  updatedAt:String(meta.updated_at||"").slice(0,10)
+  lastPublishedAt:String(meta.updated_at||"").slice(0,10)
  };
  $("workId").value=draft.workId;$("workUrl").value=draft.url;
  $("title").value=draft.title;$("author").value=draft.author;
  $("authorHandle").value=draft.handle;$("synopsis").value=draft.synopsis;
  $("tags").value=draft.tags.join("\n");$("status").value=draft.status;
  $("characterCount").value=draft.characterCount||"";
- $("updatedAt").value=draft.updatedAt;
+ $("lastPublishedAt").value=draft.lastPublishedAt;
 }
 async function loadAndVerify(){
  const q=getQuery(),requestId=String(q.get("request_id")||"");
@@ -173,7 +173,7 @@ $("saveButton").addEventListener("click",async()=>{
   const item={
    id,site:"kakuyomu",workId:draft.workId,title,authorName:author,authorId:$("authorHandle").value.trim(),
    url:draft.url,shelfId:String(targetShelf?.shelf_id||""),
-   updatedAt:$("updatedAt").value.trim(),status:$("status").value.trim(),
+   lastPublishedAt:$("lastPublishedAt").value.trim(),status:$("status").value.trim(),
    episodeCount:toc.episodes.length,
    bookmark:{url:"",episodeId:"",position:0},
    synopsis:$("synopsis").value.trim(),
