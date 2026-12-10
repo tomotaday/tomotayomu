@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>お気に入り収集テスト｜新ともたよむ</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43;--warn:#fff3d8}
+*{box-sizing:border-box}body{margin:0;padding:20px 16px 40px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:720px;margin:0 auto}section{background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px;margin:14px 0}
+h1{font-size:25px;margin:4px 0 10px}h2{font-size:18px;margin:0 0 12px}p,li{line-height:1.75}.muted,small{color:var(--muted)}.pill{display:inline-block;padding:5px 10px;border-radius:99px;background:#e7efe3;color:#365b31;font-size:12px;font-weight:700}
+.notice{background:var(--warn);border-radius:12px;padding:12px 14px}.step{font-weight:750;color:var(--accent)}
+textarea{width:100%;min-height:130px;border:1px solid var(--line);border-radius:10px;padding:12px;font:12px ui-monospace,monospace;overflow-wrap:anywhere}
+button{border:0;border-radius:11px;padding:12px 16px;background:var(--accent);color:white;font-weight:700;font-size:15px}
+button.secondary{background:#ece8df;color:var(--ink)}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:10px}
+code{overflow-wrap:anywhere;background:#f0ede6;padding:2px 5px;border-radius:5px}
+</style>
+</head>
+<body><main>
+<p class="pill">読み取り専用・実験版 0.1.0</p>
+<h1>📚 なろうお気に入り収集テスト</h1>
+<p>お気に入り一覧から作品URLのNコードだけを集めるための準備ページです。まだ作品APIの取得も、新worksへの登録も行いません。</p>
+<section>
+<h2>① 収集ブックマークレット</h2>
+<p>下の文字列をコピーして、Braveのブックマークを新規作成し、URL欄へ貼り付けてください。ブックマーク名は「なろうページ収集」などでOKです。</p>
+<textarea id="bookmarklet" readonly spellcheck="false"></textarea>
+<div class="actions"><button id="copyBookmarklet">コードをコピー</button></div>
+<p class="muted"><small>iPhone版BraveでブックマークURLに <code>javascript:</code> を保存・実行できるかは、実機での確認が必要です。動かなければ別方式に切り替えます。</small></p>
+</section>
+<section>
+<h2>② 収集のしかた</h2>
+<ol>
+<li>ログイン済みのなろうで「移行中（2）」を開く。</li>
+<li>各ページで「なろうページ収集」ブックマークを実行する。</li>
+<li>ページを次へ進め、同じ操作を繰り返す。</li>
+<li>「連載中未読（4）」でも同じように収集する。</li>
+<li>最後に収集パネルのJSONをコピーして、このアプリ側へ持ち帰る。</li>
+</ol>
+<div class="notice"><strong>注意：</strong>ページの作品リンクをNコードへ変換するだけです。お気に入りの解除・変更、作品DBへの登録、検索除外リストの変更は一切しません。</div>
+</section>
+<section>
+<h2>③ 収集時の確認ポイント</h2>
+<ul>
+<li>対象カテゴリが <code>nowcategory=2</code> または <code>nowcategory=4</code> であること。</li>
+<li>そのページで検出したNコード数が表示されること。</li>
+<li>同じページを再実行しても、作品数が二重に増えないこと。</li>
+<li>ページ移動後も前のページの収集結果が残ること。</li>
+</ul>
+</section>
+<section>
+<h2>④ このテストページの役割</h2>
+<p>ここではブックマークレットの準備だけを行います。収集データの保存先は、なろうのページ内ローカル領域です。GitHub Pages側のlocalStorageやIndexedDBには触れません。</p>
+<p class="muted"><small>次の段階で、JSONを新ともたよむへ取り込み、登録済み・検索除外・新規候補へ安全に分類します。</small></p>
+</section>
+</main>
+<script>
+const collector = String.raw`(()=>{const K="tomotaNarouFavoriteCollectorV1";const u=new URL(location.href);const cat=u.searchParams.get("nowcategory");if(!["2","4"].includes(cat)){alert("対象外のページです。nowcategory=2 または 4 の一覧を開いてください。");return;}const hostOK=h=>["ncode.syosetu.com","novel18.syosetu.com","syosetu.com"].includes(h);const re=/^\/(?:novelview\/infotop\/ncode\/)?(n[0-9a-z]+)\/?$/i;const found=new Set();for(const a of document.querySelectorAll("a[href]")){try{const x=new URL(a.href,location.href);if(!hostOK(x.hostname.toLowerCase()))continue;const m=x.pathname.match(re);if(m)found.add(m[1].toUpperCase());}catch(e){}}let data;try{data=JSON.parse(localStorage.getItem(K)||'{"version":1,"pages":[],"works":[]}');}catch(e){data={version:1,pages:[],works:[]};}const pageKey=location.pathname+"?"+[...u.searchParams.entries()].filter(([k])=>k!=="page").sort().map(([k,v])=>k+"="+v).join("&");const page={category:Number(cat),url:location.href,pageKey,codes:[...found],collectedAt:new Date().toISOString()};const old=data.pages.findIndex(p=>p.pageKey===pageKey);if(old>=0)data.pages[old]=page;else data.pages.push(page);const map=new Map((data.works||[]).map(w=>[w.ncode,w]));for(const ncode of found){const w=map.get(ncode)||{ncode,categories:[],sources:[]};if(!w.categories.includes(Number(cat)))w.categories.push(Number(cat));if(!w.sources.includes(pageKey))w.sources.push(pageKey);map.set(ncode,w);}data.works=[...map.values()].sort((a,b)=>a.ncode.localeCompare(b.ncode));data.updatedAt=new Date().toISOString();localStorage.setItem(K,JSON.stringify(data));const prior=document.getElementById("tomota-fav-collector-panel");if(prior)prior.remove();const panel=document.createElement("div");panel.id="tomota-fav-collector-panel";panel.style.cssText="position:fixed;z-index:2147483647;inset:12px 10px auto;background:#fffdf9;color:#292820;border:2px solid #496b43;border-radius:14px;padding:14px;box-shadow:0 5px 30px #0005;font:14px system-ui;max-height:80vh;overflow:auto";const title=document.createElement("strong");title.textContent="ともたよむ｜お気に入り収集";panel.append(title);const summary=document.createElement("p");summary.textContent="カテゴリ："+cat+" ／ このページ："+found.size+"件 ／ 収集済み："+data.works.length+"作品 ／ ページ："+data.pages.length+"件";panel.append(summary);const hint=document.createElement("p");hint.textContent="ページ内で見つけた作品リンクだけを収集しました。件数が不自然な場合はJSONを持ち帰る前に確認してください。";panel.append(hint);const ta=document.createElement("textarea");ta.readOnly=true;ta.value=JSON.stringify(data);ta.style.cssText="width:100%;height:120px;font:11px monospace";panel.append(ta);const row=document.createElement("div");row.style.cssText="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px";const copy=document.createElement("button");copy.textContent="JSONをコピー";copy.style.cssText="padding:10px;border:0;border-radius:8px;background:#496b43;color:white;font-weight:bold";copy.onclick=()=>{ta.focus();ta.select();let ok=false;try{ok=document.execCommand("copy")}catch(e){}alert(ok?"JSONをコピーしました。":"コピーできませんでした。テキストを長押ししてコピーしてください。");};const close=document.createElement("button");close.textContent="閉じる";close.style.cssText="padding:10px;border:0;border-radius:8px;background:#ece8df;color:#292820";close.onclick=()=>panel.remove();const reset=document.createElement("button");reset.textContent="収集データを消去";reset.style.cssText="padding:10px;border:0;border-radius:8px;background:#f7e3df;color:#7b2e25";reset.onclick=()=>{if(confirm("なろう側に保存した収集データをすべて消去しますか？")){localStorage.removeItem(K);panel.remove();alert("収集データを消去しました。");}};row.append(copy,close,reset);panel.append(row);document.body.append(panel);})();`;
+const bookmarklet = "javascript:" + collector.replace(/\s+/g," ").trim();
+document.getElementById("bookmarklet").value=bookmarklet;
+document.getElementById("copyBookmarklet").addEventListener("click",async()=>{const t=document.getElementById("bookmarklet");t.focus();t.select();try{await navigator.clipboard.writeText(t.value);alert("ブックマークレットをコピーしました。");}catch(e){try{document.execCommand("copy");alert("ブックマークレットをコピーしました。");}catch(e2){alert("テキストを長押ししてコピーしてください。");}}});
+</script></body></html>
