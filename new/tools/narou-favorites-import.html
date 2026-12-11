@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>なろうお気に入りJSON受信｜新ともたよむ</title>
+<style>
+:root{--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--accent:#496b43;--soft:#edf2e9;--blue:#eaf2fb;--red:#f8e9e6;--gold:#f7f0d9}
+*{box-sizing:border-box}
+body{margin:0;padding:18px 14px 42px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;line-height:1.65}
+main{width:min(100%,760px);margin:auto}
+.back{display:inline-block;margin:0 0 12px;color:#245e8c}
+h1{font-size:25px;line-height:1.35;margin:5px 0 8px}
+h2{font-size:18px;margin:0 0 10px}
+.lead{color:var(--muted);margin:0 0 16px}
+section{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}
+.notice{background:var(--gold);border-color:#d9c98f}
+.notice strong{display:block;margin-bottom:4px}
+label.filepick{display:block;padding:16px;border:2px dashed #a9b49f;border-radius:12px;background:#f8faf6;text-align:center;font-weight:750}
+input[type=file]{display:block;width:100%;margin-top:10px;font-size:14px}
+button{border:1px solid var(--line);border-radius:9px;padding:10px 13px;background:#fff;color:var(--ink);font:inherit;font-weight:700}
+button:disabled{opacity:.45}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.status{padding:10px 12px;border-radius:9px;background:#f0eee8;color:var(--muted);font-size:14px;margin-top:10px}
+.status.ok{background:var(--soft);color:#365b31}
+.status.error{background:var(--red);color:#8c3027}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.stat{padding:11px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.stat b{display:block;font-size:24px;line-height:1.3;font-variant-numeric:tabular-nums}
+.stat span{font-size:12px;color:var(--muted)}
+.filelist,.worklist{padding-left:20px;margin:8px 0}
+.filelist li,.worklist li{margin:5px 0;overflow-wrap:anywhere}
+.pill{display:inline-block;padding:2px 7px;border-radius:999px;background:#eeeae2;font-size:11px;font-weight:750;margin-left:5px}
+.pill.new{background:#e3f0e5;color:#285b35}.pill.exists{background:#e9edf2;color:#44566c}.pill.excluded{background:#f7e8e5;color:#8c3027}.pill.duplicate{background:#f7f0d9;color:#725b1c}.pill.invalid{background:#eee;color:#555}
+.small{font-size:12px;color:var(--muted)}
+.hidden{display:none!important}
+footer{font-size:12px;color:var(--muted);padding:10px 3px}
+@media(min-width:560px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main>
+<a class="back" href="../index.html">← 新ともたよむへ戻る</a>
+<h1>📥 なろうお気に入りJSON受信</h1>
+<p class="lead">Safariショートカットで収集したJSONを読み込み、既存作品・検索除外作品との照合結果を確認するページ。</p>
+
+<section class="notice">
+<strong>🔒 安全モード：読み取り・照合のみ</strong>
+このページはJSONファイルの読み込みと、既存DBとの照合だけを行います。作品DBへの追加・更新・削除は一切行いません。まずiPhone実機で受信内容と判定結果を確認します。
+</section>
+
+<section>
+<h2>1. JSONファイルを選ぶ</h2>
+<p>iCloud Driveの「ともたよむ収集」フォルダーから、<code>narou_c2_p001.json</code> などを選んでね。複数ファイルをまとめて選択できます。</p>
+<label class="filepick">📂 JSONファイルを選択
+<input id="files" type="file" accept=".json,application/json" multiple>
+</label>
+<div class="actions">
+<button id="analyze" type="button" disabled>ファイルを読み込んで照合</button>
+<button id="reset" type="button">選択・結果をクリア</button>
+</div>
+<div id="status" class="status" role="status" aria-live="polite">まだファイルは読み込まれていません。</div>
+<ul id="fileNames" class="filelist"></ul>
+</section>
+
+<section id="summary" class="hidden">
+<h2>2. 照合結果</h2>
+<div class="stats">
+<div class="stat"><b id="total">0</b><span>JSON内の作品行数</span></div>
+<div class="stat"><b id="unique">0</b><span>Nコード重複除去後</span></div>
+<div class="stat"><b id="newCount">0</b><span>新規候補</span></div>
+<div class="stat"><b id="existsCount">0</b><span>登録済み</span></div>
+<div class="stat"><b id="excludedCount">0</b><span>検索除外</span></div>
+<div class="stat"><b id="dupCount">0</b><span>ファイル間重複</span></div>
+<div class="stat"><b id="invalidCount">0</b><span>形式エラー</span></div>
+<div class="stat"><b id="dbCount">0</b><span>既存なろう作品</span></div>
+</div>
+<p id="dbStatus" class="small"></p>
+</section>
+
+<section id="details" class="hidden">
+<h2>3. ファイルごとの内容</h2>
+<div id="fileDetails"></div>
+</section>
+
+<section id="candidates" class="hidden">
+<h2>4. 新規候補の一覧</h2>
+<p class="small">ここに表示されるのは、既存DBに見つからず、検索除外にも登録されていないNコードです。まだ登録はされていません。</p>
+<ol id="candidateList" class="worklist"></ol>
+</section>
+
+<section>
+<h2>5. 今回の確認範囲</h2>
+<ul>
+<li>対応カテゴリー：2（移行中）、4（連載中未読）。</li>
+<li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
+<li>複数ファイル間の同一Nコードを重複としてまとめます。</li>
+<li><code>tomotaYomuWorksDB</code> v2 / <code>works</code> を読み取り専用で調べ、既存作品を除外します。</li>
+<li>検索除外リスト <code>tomotaYomu_search_excluded_ncodes_v1</code> と照合します。</li>
+</ul>
+<p class="small">このページは旧DB <code>tomotaYomuDB</code> を開きません。既存作品の内容・しおり・棚・登録日時などを変更しません。</p>
+</section>
+<footer>新ともたよむ / お気に入りJSON受信テスト。DBへの書き込み機能は未搭載です。</footer>
+</main>
+<script>
+"use strict";
+const DB_NAME="tomotaYomuWorksDB";
+const DB_VERSION=2;
+const STORE_NAME="works";
+const EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
+const $=id=>document.getElementById(id);
+let selectedFiles=[];
+$("files").addEventListener("change",()=>{
+ selectedFiles=[...$("files").files];
+ $("analyze").disabled=selectedFiles.length===0;
+ $("fileNames").innerHTML="";
+ selectedFiles.forEach(f=>{const li=document.createElement("li");li.textContent=f.name+"（"+Math.ceil(f.size/1024)+" KB）";$("fileNames").appendChild(li)});
+ $("status").className="status";
+ $("status").textContent=selectedFiles.length+"ファイルを選択しました。";
+});
+$("reset").addEventListener("click",()=>{
+ selectedFiles=[];$("files").value="";$("fileNames").innerHTML="";
+ ["summary","details","candidates"].forEach(id=>$(id).classList.add("hidden"));
+ $("analyze").disabled=true;$("status").className="status";$("status").textContent="選択・結果をクリアしました。";
+});
+function normalizeCode(value){const s=String(value||"").trim().toUpperCase();return /^N[0-9A-Z]+$/.test(s)?s:""}
+function readExcluded(){
+ try{const raw=JSON.parse(localStorage.getItem(EXCLUDED_KEY)||"[]");return new Set(Array.isArray(raw)?raw.map(x=>String(x).toUpperCase()):[])}
+ catch(e){return new Set()}
+}
+async function readExistingWorks(){
+ if(!("databases" in indexedDB))throw new Error("このブラウザーではDB一覧を安全に確認できないため、DB照合を停止しました。");
+ const dbs=await indexedDB.databases();
+ const info=dbs.find(x=>x.name===DB_NAME);
+ if(!info)throw new Error("既存DB "+DB_NAME+" が見つかりません。DBを新規作成せず停止しました。");
+ if(info.version!==DB_VERSION)throw new Error("DB versionが想定（2）と異なります。実際："+info.version+"。書き込み・更新は行わず停止しました。");
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME);
+  req.onsuccess=()=>resolve(req.result);
+  req.onerror=()=>reject(req.error||new Error("DBを開けませんでした"));
+  req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("DBが存在しないかversion不一致のため、新規作成を防止しました"))};
+ });
+ try{
+  if(!db.objectStoreNames.contains(STORE_NAME))throw new Error("worksストアがありません。");
+  const rows=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(STORE_NAME,"readonly");
+   const req=tx.objectStore(STORE_NAME).getAll();
+   req.onsuccess=()=>resolve(req.result||[]);
+   req.onerror=()=>reject(req.error||new Error("worksの読み込みに失敗しました"));
+   tx.onabort=()=>reject(tx.error||new Error("読み取りトランザクションが中止されました"));
+  });
+  return rows.filter(x=>x&&x.site==="narou");
+ }finally{db.close()}
+}
+async function readJsonFile(file){
+ const text=await file.text();
+ let data;try{data=JSON.parse(text)}catch(e){throw new Error("JSONとして解析できません")}
+ if(!data||data.site!=="narou"||data.version!==1||!Array.isArray(data.works))throw new Error("JSONの基本構造が想定と異なります");
+ const category=String(data.category??"");
+ const page=Number(data.page);
+ if(!["2","4"].includes(category))throw new Error("対象外カテゴリーです（2または4のみ）");
+ if(!Number.isInteger(page)||page<1)throw new Error("ページ番号が正しくありません");
+ const rows=[];
+ data.works.forEach((w,index)=>{
+  const ncode=normalizeCode(w&&w.ncode);
+  const title=String(w&&w.title||"").trim();
+  let url="";try{const u=new URL(String(w&&w.url||""));if(u.protocol==="https:"&&["ncode.syosetu.com","novel18.syosetu.com"].includes(u.hostname)&&normalizeCode(u.pathname.split("/").filter(Boolean)[0])===ncode)url=u.href}catch(e){}
+  if(!ncode||!title||!url){rows.push({invalid:true,index:index+1,raw:w});return}
+  rows.push({ncode,title,url,category,page,file:file.name});
+ });
+ return {file:file.name,category,page,declaredCount:Number(data.count)||0,actualCount:data.works.length,collectedAt:String(data.collectedAt||""),rows};
+}
+function setNum(id,value){$(id).textContent=String(value)}
+$("analyze").addEventListener("click",async()=>{
+ $("analyze").disabled=true;$("status").className="status";$("status").textContent="JSONを読み込み、既存DBと照合しています…";
+ try{
+  const parsed=[];const errors=[];
+  for(const file of selectedFiles){try{parsed.push(await readJsonFile(file))}catch(e){errors.push(file.name+"："+e.message)}}
+  if(!parsed.length)throw new Error(errors.join(" / ")||"読み込めるJSONがありません");
+  const existing=await readExistingWorks();
+  const existingCodes=new Set();
+  existing.forEach(w=>{const code=normalizeCode(w.workId||"");if(code)existingCodes.add(code);const id=String(w.id||"");const m=id.match(/^narou:(N[0-9A-Z]+)$/i);if(m)existingCodes.add(m[1].toUpperCase())});
+  const excluded=readExcluded();
+  const seen=new Set(),uniqueRows=[],fileSummaries=[];
+  let total=0,invalid=0,duplicates=0;
+  parsed.forEach(p=>{
+   let valid=0,dups=0,bad=0;
+   p.rows.forEach(row=>{
+    total++;
+    if(row.invalid){invalid++;bad++;return}
+    valid++;
+    if(seen.has(row.ncode)){duplicates++;dups++;return}
+    seen.add(row.ncode);
+    let state="new";
+    if(excluded.has(row.ncode))state="excluded";
+    else if(existingCodes.has(row.ncode))state="exists";
+    uniqueRows.push({...row,state});
+   });
+   fileSummaries.push({...p,valid,duplicates:dups,invalid:bad});
+  });
+  const counts={new:0,exists:0,excluded:0};uniqueRows.forEach(x=>counts[x.state]++);
+  setNum("total",total);setNum("unique",uniqueRows.length);setNum("newCount",counts.new);setNum("existsCount",counts.exists);setNum("excludedCount",counts.excluded);setNum("dupCount",duplicates);setNum("invalidCount",invalid+errors.length);setNum("dbCount",existing.length);
+  $("dbStatus").textContent="既存DB：tomotaYomuWorksDB v2 / works（読み取り専用）。検索除外Nコード："+excluded.size+"件。"+(errors.length?"読み込み失敗："+errors.join(" / "):"");
+  $("fileDetails").innerHTML="";
+  fileSummaries.forEach(p=>{
+   const box=document.createElement("div");box.className="stat";box.style.margin="8px 0";
+   const h=document.createElement("strong");h.textContent=p.file;box.appendChild(h);
+   const d=document.createElement("div");d.className="small";d.textContent="カテゴリー "+p.category+" / "+p.page+"ページ目・JSON宣言 "+p.declaredCount+"件・実データ "+p.actualCount+"件・有効 "+p.valid+"件・ファイル内重複 "+p.duplicates+"件・形式エラー "+p.invalid+"件";box.appendChild(d);
+   $("fileDetails").appendChild(box);
+  });
+  if(errors.length){const p=document.createElement("p");p.className="small";p.textContent="読み込みできなかったファイル："+errors.join(" / ");$("fileDetails").appendChild(p)}
+  $("candidateList").innerHTML="";
+  uniqueRows.filter(x=>x.state==="new").forEach(x=>{
+   const li=document.createElement("li");li.textContent=x.ncode+" — "+x.title;
+   const tag=document.createElement("span");tag.className="pill new";tag.textContent="新規候補";li.appendChild(tag);$("candidateList").appendChild(li);
+  });
+  if(!counts.new){const li=document.createElement("li");li.textContent="新規候補はありません。";$("candidateList").appendChild(li)}
+  ["summary","details","candidates"].forEach(id=>$(id).classList.remove("hidden"));
+  $("status").className="status ok";
+  $("status").textContent="照合完了。新規候補 "+counts.new+"件、登録済み "+counts.exists+"件、検索除外 "+counts.excluded+"件。DBへの書き込みは行っていません。";
+ }catch(e){$("status").className="status error";$("status").textContent="照合できませんでした："+e.message}
+ finally{$("analyze").disabled=selectedFiles.length===0}
+});
+</script>
+</body>
+</html>
