@@ -156,7 +156,8 @@ async function readExistingWorks(){
 async function readJsonFile(file){
  const text=await file.text();
  let data;try{data=JSON.parse(text)}catch(e){throw new Error("JSONとして解析できません")}
- if(!data||data.site!=="narou"||data.version!==1||!Array.isArray(data.works))throw new Error("JSONの基本構造が想定と異なります");
+ if(!data||data.site!=="narou"||![1,2].includes(data.version)||!Array.isArray(data.works))throw new Error("JSONの基本構造が想定と異なります（対応version：1・2）");
+ if(data.version===2&&!["normal","r18"].includes(data.scope))throw new Error("version 2のscopeが正しくありません");
  const category=String(data.category??"");
  const page=Number(data.page);
  if(!Number.isInteger(page)||page<1)throw new Error("ページ番号が正しくありません");
@@ -168,7 +169,7 @@ async function readJsonFile(file){
   if(!ncode||!title||!url){rows.push({invalid:true,index:index+1,raw:w});return}
   rows.push({ncode,title,url,category,page,file:file.name});
  });
- return {file:file.name,category,page,declaredCount:Number(data.count)||0,actualCount:data.works.length,collectedAt:String(data.collectedAt||""),rows};
+ return {file:file.name,version:data.version,scope:data.version===2?data.scope:"legacy",category,page,declaredCount:Number(data.count)||0,actualCount:data.works.length,collectedAt:String(data.collectedAt||""),rows};
 }
 function setNum(id,value){$(id).textContent=String(value)}
 $("analyze").addEventListener("click",async()=>{
@@ -205,7 +206,7 @@ $("analyze").addEventListener("click",async()=>{
   fileSummaries.forEach(p=>{
    const box=document.createElement("div");box.className="stat";box.style.margin="8px 0";
    const h=document.createElement("strong");h.textContent=p.file;box.appendChild(h);
-   const d=document.createElement("div");d.className="small";d.textContent="カテゴリー "+p.category+" / "+p.page+"ページ目・JSON宣言 "+p.declaredCount+"件・実データ "+p.actualCount+"件・有効 "+p.valid+"件・ファイル内重複 "+p.duplicates+"件・形式エラー "+p.invalid+"件";box.appendChild(d);
+   const d=document.createElement("div");d.className="small";d.textContent="形式 v"+p.version+" / "+(p.scope==="legacy"?"旧形式（scope情報なし）":p.scope==="normal"?"全年齢": "R18")+" / カテゴリー "+p.category+" / "+p.page+"ページ目・JSON宣言 "+p.declaredCount+"件・実データ "+p.actualCount+"件・有効 "+p.valid+"件・ファイル内重複 "+p.duplicates+"件・形式エラー "+p.invalid+"件";box.appendChild(d);
    $("fileDetails").appendChild(box);
   });
   if(errors.length){const p=document.createElement("p");p.className="small";p.textContent="読み込みできなかったファイル："+errors.join(" / ");$("fileDetails").appendChild(p)}
