@@ -31,6 +31,7 @@
 - [なろうAPI項目対応表](docs/narou-api-field-map.md)
 - [機能移植台帳](docs/feature-inventory.md)
 - [コード作成・保守ルール](docs/code-style.md)
+- [なろうお気に入りJSON受信・照合ページ](tools/narou-favorites-import.html)（読み取り専用・DB書き込みなし）
 - [既存DBの実スキーマ調査](diagnostics/indexeddb-audit.html)
 - [作品データ構造の全件集計](diagnostics/indexeddb-profile.html)
 
