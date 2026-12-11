@@ -128,4 +128,37 @@ $("compare").addEventListener("click",async()=>{
  }catch(e){$("status").className="status error";$("status").textContent="照合できませんでした："+e.message}
  finally{$("compare").disabled=chosen.length===0}
 });
+
+$("apiCheckBtn").addEventListener("click",async()=>{
+ const btn=$("apiCheckBtn");btn.disabled=true;$("apiStatus").className="status";$("apiStatus").textContent="検索除外リストを読み込み、全年齢・R18 APIへ照会しています…";
+ $("apiResults").innerHTML="";$("apiStats").classList.add("hidden");
+ try{
+  const codes=[...excludedCodes()].sort();
+  if(!codes.length)throw new Error("検索除外リストが0件です。");
+  // なろうAPIのNコード複数指定はハイフン区切り（公式仕様）。
+  const params="ncode="+encodeURIComponent(codes.join("-"))+"&lim=500";
+  const bases=[
+   {name:"全年齢API",url:"https://api.syosetu.com/novelapi/api/?"+params},
+   {name:"R18 API",url:"https://api.syosetu.com/novel18api/api/?"+params}
+  ];
+  const found=new Map();
+  for(const api of bases){
+   const data=await jsonp(api.url);
+   if(!Array.isArray(data))throw new Error(api.name+"の応答形式が不正です");
+   for(const row of data){const code=codeOf(row?.ncode);if(code&&codes.includes(code)){if(!found.has(code))found.set(code,[]);found.get(code).push({api:api.name,title:String(row.title||"")})}}
+  }
+  const missing=codes.filter(code=>!found.has(code));
+  $("apiChecked").textContent=codes.length;$("apiFound").textContent=found.size;$("apiMissing").textContent=missing.length;$("apiFailed").textContent="0";
+  $("apiStats").classList.remove("hidden");
+  for(const code of codes){
+   const li=document.createElement("li");const strong=document.createElement("strong");strong.textContent=code+" ";li.appendChild(strong);
+   if(found.has(code)){const label=document.createElement("span");label.className="pill";label.textContent="API取得あり";li.appendChild(label);const detail=document.createElement("div");detail.className="small";detail.textContent=found.get(code).map(x=>x.api+(x.title?"："+x.title:"")).join(" ／ ");li.appendChild(detail)}
+   else{const label=document.createElement("span");label.className="pill";label.textContent="両APIとも取得なし";li.appendChild(label)}
+   const a=document.createElement("a");a.className="worklink";a.href=linkOf(code);a.target="_blank";a.rel="noopener noreferrer";a.textContent="作品ページを開く ↗";li.appendChild(a);$("apiResults").appendChild(li);
+  }
+  $("apiStatus").className="status "+(found.size===0?"ok":"error");
+  $("apiStatus").textContent=found.size===0?"確認完了：検索除外 "+codes.length+"件すべて、全年齢API・R18 APIの両方から作品レコードが返りませんでした。":"確認完了：API取得できた作品が "+found.size+"件あります。検索除外リストや作品区分を再確認してください。";
+ }catch(e){$("apiStatus").className="status error";$("apiStatus").textContent="確認を完了できませんでした："+e.message+"。通信エラーの場合は、未取得と判定せず再実行してください。"}
+ finally{btn.disabled=false}
+});
 </script></body></html>
