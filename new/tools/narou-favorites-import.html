@@ -93,7 +93,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 <section>
 <h2>5. 今回の確認範囲</h2>
 <ul>
-<li>対応カテゴリー：2（移行中）、4（連載中未読）。</li>
+<li>カテゴリー番号による受信制限はありません。JSON内のカテゴリー番号をそのまま記録し、ページ番号などの基本形式を検証します。</li>
 <li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
 <li>複数ファイル間の同一Nコードを重複としてまとめます。</li>
 <li><code>tomotaYomuWorksDB</code> v2 / <code>works</code> を読み取り専用で調べ、既存作品を除外します。</li>
@@ -159,7 +159,6 @@ async function readJsonFile(file){
  if(!data||data.site!=="narou"||data.version!==1||!Array.isArray(data.works))throw new Error("JSONの基本構造が想定と異なります");
  const category=String(data.category??"");
  const page=Number(data.page);
- if(!["2","4"].includes(category))throw new Error("対象外カテゴリーです（2または4のみ）");
  if(!Number.isInteger(page)||page<1)throw new Error("ページ番号が正しくありません");
  const rows=[];
  data.works.forEach((w,index)=>{
