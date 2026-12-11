@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>なろうお気に入り収集・ショートカット復元ガイド｜ともたよむ 資料室</title>
+<style>
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--blue:#e8edf8;--blue-line:#526b91;--green:#17633c;--soft:#f0eee9;--warn:#fff6e7}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.7}
+main{width:min(100%,760px);margin:auto;padding:22px 16px 52px}
+h1{font-size:25px;line-height:1.35;margin:8px 0}
+h2{font-size:20px;margin:28px 0 10px;border-bottom:1px solid var(--line);padding-bottom:6px}
+h3{font-size:16px;margin:18px 0 6px}
+p{margin:8px 0}
+.lead,.muted{color:var(--muted)}.lead{margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:15px;margin:14px 0}
+.flow{padding-left:1.35em}.flow li{margin:7px 0}
+.code{display:block;overflow-x:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--soft);border-radius:8px;padding:11px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.55}
+.tag{display:inline-block;border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-size:12px}
+.ok{color:var(--green);font-weight:700}
+.warn{background:var(--warn);border:1px solid #d8bd8b;border-radius:9px;padding:11px;margin:12px 0}
+.small{font-size:13px}.back{display:inline-block;margin-bottom:10px;color:inherit}
+table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+th,td{border:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+th{background:#f0eee9}
+a{color:inherit}
+</style>
+</head>
+<body><main>
+<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a>
+<h1>📚 なろうお気に入り収集・ショートカット復元ガイド</h1>
+<p class="lead">Safariの共有シートから小説家になろうのお気に入り一覧を読み取り、ページ単位のJSONファイルとしてiCloud Driveへ保存する手順。ショートカットを誤って削除した場合も、ここを見ながら再構築できるように設定とJavaScriptを記録。</p>
+
+<div class="card">
+<strong>現在の方式：</strong>Safari共有シート → JavaScriptで作品抽出 → iCloud DriveへJSON保存<br>
+<span class="ok">2026/12/11 iPhone実機で保存確認済み</span>
+<p class="small">対象カテゴリー2「移行中」と4「連載中未読」。各ページを個別ファイルにする。ともたよむへの取り込み機能は未実装。</p>
+</div>
+
+<h2>1. 収集対象</h2>
+<table><thead><tr><th>nowcategory</th><th>カテゴリー</th></tr></thead><tbody>
+<tr><td>2</td><td>移行中</td></tr><tr><td>4</td><td>連載中未読</td></tr>
+</tbody></table>
+<p>他のカテゴリーは今回の対象外。1ページ50作品のページを複数確認したが、最終ページの件数と全ページの収集完了はまだ確認していない。</p>
+
+<h2>2. iPhoneでの使い方</h2>
+<ol class="flow">
+<li>Safariで、なろうのお気に入り一覧を開く。</li>
+<li>カテゴリー2または4を選び、収集したいページを表示する。</li>
+<li>Safariの共有ボタンからショートカット <strong>「なろう収集」</strong> を実行する。</li>
+<li>処理が終わると、iCloud Driveの「ともたよむ収集」フォルダーへJSONファイルが保存される。</li>
+<li>次のページへ移動し、同じ操作を繰り返す。</li>
+</ol>
+<div class="warn"><strong>ブラウザーについて：</strong>現時点ではSafariから起動する。Braveでは「WebページでJavaScriptを実行」にSafari Web Page相当の入力が渡らず、URLだけが渡る問題があった。Safariの共有シート経由では動作を確認済み。</div>
+
+<h2>3. ショートカットの復元設定</h2>
+<h3>ショートカットの基本設定</h3>
+<div class="card">
+<p><strong>名前：</strong>なろう収集</p>
+<p><strong>入力：</strong>共有シートから「アプリ、URL、その他18個」を受け取る</p>
+<p><strong>入力がない場合：</strong>続ける</p>
+</div>
+<h3>アクションの並び順</h3>
+<ol class="flow">
+<li><strong>WebページでJavaScriptを実行</strong><br>入力：<span class="tag">ショートカットの入力</span>（SafariのWebページ）<br>下記のJavaScript全文を設定する。</li>
+<li><strong>辞書の値を取得</strong><br>対象：JavaScriptの結果／キー：<code>json</code></li>
+<li><strong>変数を設定</strong><br>変数名：<code>jsonText</code>／値：直前の「辞書の値」</li>
+<li><strong>辞書の値を取得</strong><br>対象：JavaScriptの結果／キー：<code>filename</code></li>
+<li><strong>変数を設定</strong><br>変数名：<code>filename</code>／値：直前の「辞書の値」</li>
+<li><strong>名前を設定</strong><br>対象：<code>jsonText</code>／名前：変数<code>filename</code><br>「ファイル拡張子を含めない」：<strong>オン</strong></li>
+<li><strong>ファイルを保存</strong><br>保存先：iCloud Drive内の <code>ともたよむ収集</code><br>「保存先を尋ねる」：<strong>オフ</strong><br>「ファイルが存在する場合は上書き」：<strong>オフ</strong></li>
+</ol>
+<div class="warn"><strong>設定上の注意：</strong>「名前を設定」の名前には、JavaScriptが返す<code>.json</code>付きのファイル名をそのまま渡す。「ファイル拡張子を含めない」はオン。保存時の上書きはオフなので、同名ファイルが既にある場合は上書きせず、保存時に確認・別名対応が必要になる。</div>
+<p class="small muted">「ファイルを保存」のサブパス欄は、スクリーンショット上では入力欄のプレースホルダー表示のみ確認。保存先フォルダーは「ともたよむ収集」として指定する。</p>
+
+<h2>4. JavaScript全文</h2>
+<p>「WebページでJavaScriptを実行」アクション内に、以下をそのまま設定する。</p>
+<pre class="code">// ========================================
+// ともたよむ：なろうお気に入り収集
+// ========================================
+
+// ページ情報
+var pageUrl = new URL(location.href);
+var category = pageUrl.searchParams.get("nowcategory");
+var page = Number(pageUrl.searchParams.get("p") || "1");
+
+// 作品情報を収集
+var result = [];
+
+var links = document.querySelectorAll("a[href]");
+
+links.forEach(function (item) {
+  try {
+    var url = new URL(item.href);
+
+    // なろう通常版・R18版のみ対象
+    if (
+      url.hostname !== "ncode.syosetu.com" &&
+      url.hostname !== "novel18.syosetu.com"
+    ) {
+      return;
+    }
+
+    // Nコードを取得
+    var match = url.pathname.match(/^\/(n[0-9a-z]+)\/?$/i);
+
+    if (!match) {
+      return;
+    }
+
+    var ncode = match[1].toUpperCase();
+    var title = item.textContent.trim();
+
+    if (!title) {
+      return;
+    }
+
+    result.push({
+      ncode: ncode,
+      url: "https://" + url.hostname + "/" + ncode.toLowerCase() + "/",
+      title: title
+    });
+
+  } catch (e) {
+    // 不正なURLはスキップ
+  }
+});
+
+// Nコードで重複除去
+var unique = [
+  ...new Map(
+    result.map(function (item) {
+      return [item.ncode, item];
+    })
+  ).values()
+];
+
+// 収集日時
+var now = new Date();
+
+// ファイル名を生成（カテゴリー＋ページ番号）
+var filename =
+  "narou_c" + category +
+  "_p" + String(page).padStart(3, "0") +
+  ".json";
+
+// JSONデータを作成
+var output = {
+  version: 1,
+  site: "narou",
+  category: category,
+  page: page,
+  pageUrl: location.href,
+  collectedAt: now.toISOString(),
+  count: unique.length,
+  works: unique
+};
+
+// ショートカットへ結果を返す
+completion({
+  json: JSON.stringify(output, null, 2),
+  filename: filename,
+  count: unique.length,
+  category: category,
+  page: page
+});</pre>
+
+<h2>5. 保存ファイル名と保存先</h2>
+<p>ファイル名はカテゴリー番号とページ番号で作る。日時はファイル名に入れず、JSON本文の<code>collectedAt</code>に記録する。</p>
+<pre class="code">narou_c{category}_p{page padded to 3 digits}.json</pre>
+<table><thead><tr><th>カテゴリー</th><th>ページ</th><th>ファイル名</th></tr></thead><tbody>
+<tr><td>2：移行中</td><td>1</td><td><code>narou_c2_p001.json</code></td></tr>
+<tr><td>2：移行中</td><td>2</td><td><code>narou_c2_p002.json</code></td></tr>
+<tr><td>4：連載中未読</td><td>1</td><td><code>narou_c4_p001.json</code></td></tr>
+<tr><td>4：連載中未読</td><td>2</td><td><code>narou_c4_p002.json</code></td></tr>
+</tbody></table>
+<p><strong>保存先：</strong>iCloud Drive → ともたよむ収集</p>
+
+<h2>6. JSONの中身</h2>
+<ul>
+<li><code>version</code>：形式バージョン（現在は1）</li>
+<li><code>site</code>：サイト識別子（narou）</li>
+<li><code>category</code>：カテゴリー番号</li>
+<li><code>page</code>：ページ番号</li>
+<li><code>pageUrl</code>：収集元ページのURL</li>
+<li><code>collectedAt</code>：収集日時（ISO 8601形式）</li>
+<li><code>count</code>：収集件数</li>
+<li><code>works</code>：作品配列（ncode、url、title）</li>
+</ul>
+
+<h2>7. 実機での確認状況</h2>
+<table><thead><tr><th>カテゴリー</th><th>ページ</th><th>件数</th><th>確認</th></tr></thead><tbody>
+<tr><td>2</td><td>1</td><td>50</td><td class="ok">保存・内容確認済み</td></tr>
+<tr><td>2</td><td>2</td><td>50</td><td class="ok">保存・内容確認済み</td></tr>
+<tr><td>4</td><td>1</td><td>50</td><td class="ok">保存・内容確認済み</td></tr>
+<tr><td>4</td><td>2</td><td>50</td><td class="ok">保存・内容確認済み</td></tr>
+</tbody></table>
+<p>上記4ファイルで計200作品分を確認。その後、短縮後のファイル名<code>narou_c2_p001.json</code>でも再テストし、JSON形式・50件・カテゴリー・ページ番号・収集日時を確認した。</p>
+<div class="warn">ここでの確認は各カテゴリーの先頭2ページまで。全ページの収集完了を意味しない。</div>
+
+<h2>8. 復元時・運用時の注意</h2>
+<ul>
+<li>ショートカットを削除してしまった場合は、上記の基本設定・アクション順・JavaScript全文を使って「なろう収集」を作り直す。</li>
+<li>Safariの共有シートから実行する。Braveからの実行は現時点で未対応。</li>
+<li>保存ファイルは一時受け渡し用。取り込みと結果確認が済んだら不要なファイルを削除してよい。</li>
+<li>同じカテゴリー・ページを再収集すると同名ファイルになる。上書き設定はオフなので、既存ファイルの扱いに注意する。</li>
+</ul>
+
+<h2>9. 次の作業</h2>
+<ol class="flow">
+<li>カテゴリー2「移行中」の残りページを収集する。</li>
+<li>カテゴリー4「連載中未読」の残りページを収集する。</li>
+<li>ファイルのページ抜け・重複・件数を確認する。</li>
+<li><code>new/</code> の独立開発領域にJSON取り込みページを作成する。</li>
+<li>取り込みは追加専用とし、既存作品・検索除外Nコードを除外する。</li>
+<li>本番DBへの書き込みは、実機確認とユーザーの明示的な承認後に限る。</li>
+</ol>
+<div class="card"><strong>関連資料</strong><br><a href="narou-favorites-shortcut-collection.md">詳細な記録（Markdown原本）</a><br><a href="https://github.com/tomotaday/tomotayomu/actions">GitHub Actions</a></div>
+<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a>
+</main></body></html>
