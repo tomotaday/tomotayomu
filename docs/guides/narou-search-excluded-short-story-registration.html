@@ -1,0 +1,81 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f6f3ed"><title>ともたよむ｜検索除外作品・短編登録ガイド</title><style>body{margin:0;background:#f6f3ed;color:#252525;font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.65}main{max-width:760px;margin:auto;padding:22px 18px 48px;background:#fffdf9;min-height:100vh}a{color:inherit}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}h1{font-size:1.45rem}h2{font-size:1.15rem;border-bottom:1px solid #ddd;padding-bottom:6px;margin-top:1.8em}.note{color:#666;font-size:.9rem}</style></head><body><main><p><a href="../../index.html">← ともたよむへ戻る</a></p><h1>なろう検索除外作品の新規登録：短編・R18短編対応</h1><p class="note">更新日：2026-12-12</p><pre># なろう検索除外作品の新規登録：短編・R18短編対応
+
+更新日：2026-12-12
+
+## 対象
+
+検索除外中のなろう作品を、ショートカットで取得した作品メタデータから手動登録するページ：
+
+- 実装：`app/register/work_add.html`
+- 公開URL： https://tomotaday.github.io/tomotayomu/app/register/work_add.html
+- 保存先：`tomotaYomuWorksDB` v2 / `works`
+- 検索除外Nコード：localStorage `tomotaYomu_search_excluded_ncodes_v1`
+
+このページは新規作品の登録専用。既存NコードがDBにある場合は上書きしない。保存成功後に検索除外NコードをlocalStorageへ追加する。
+
+## 2026-12-12に確認した不具合
+
+通常の短編作品情報ページでは、作品タイトルの次に `短編` が独立した行で表示される。従来の解析処理は「短編(全1エピソード)」のように「エピソード」を含む行を前提としており、独立行の短編を状態・話数として認識できなかった。
+
+また、作品情報ページの表示項目「最終更新日」が、解析ラベル一覧に不足していた。
+
+続いてR18短編の実例では、状態行が `R18短編` と表示されることを確認。通常短編だけを判定する処理では、この表記を認識できなかった。
+
+## 対応した内容
+
+`app/register/work_add.html` のプレーンテキスト解析を修正。
+
+1. `短編` と `R18短編` の独立行を認識する。
+2. 状態行の直前にある作品名をタイトルとして取得する（タイトル未取得時）。
+3. 短編のエピソード数を `1` として補完する。
+4. `最終更新日` と `最終更新日時` を `general_lastup` の別名として認識する。
+5. 既存の「連載中」「完結済（完結）」等の解析分岐は残す。
+
+短編の保存処理には既存の分岐があり、短編は `noveltype = 2` として保存する。R18/全年齢の作品区分は別途判定し、R18短編では `authorType = "r18"` と `siteData.isR18 = true` になる設計。
+
+## 実例
+
+### 通常短編
+
+- Nコード：`N4530CN`
+- タイトル：兄貴はバレンタイン奮闘中
+- 作者：鳴田るな
+- 表示状態：`短編`
+- 掲載日：2015-02-14 23:56
+- 最終更新日：2015-02-15 00:01
+- 開示設定：検索除外中
+
+### R18短編
+
+- Nコード：`N6361CU`
+- タイトル：美奈子さんの事情。
+- 作者：藍野芙美
+- 表示状態：`R18短編`
+- 掲載サイト表示：ムーンライトノベルズ（女性向け）
+- 掲載日：2015-08-02 12:06
+- 最終更新日：2015-08-02 16:26
+- 開示設定：検索除外中
+
+## 変更履歴・確認状況
+
+- 通常短編対応：commit `9b59059616c0c2cfd825cdb5f08a54145ef85dab`
+- R18短編対応：commit `4b5636afc7c40e457a9ab3e9338fff7a0decc42b`
+- 最終更新日ラベル対応も上記の登録ページに含む。
+- GitHubのファイルを再取得し、R18短編判定・1話補完・最終更新日ラベルのコード反映を確認済み。
+- ただし、GitHub Pages公開URLでの実機再テスト、および実作品のDB登録成功は未確認。ユーザーのiPhoneで読み込み結果を確認してから登録する。
+- 現時点で本番DBへの書き込みは行っていない。
+
+## 次の確認手順
+
+1. 公開ページを再読み込みする（必要ならBraveでページを再読み込み／キャッシュを更新）。
+2. 通常短編またはR18短編の原文メタデータを貼り付けて読み込む。
+3. `title`、`status`、`general_all_no` が不足項目から消えることを確認する。
+4. 作品区分・Nコード・作者名・掲載日時・最終更新日時・検索除外中の表示を確認する。
+5. 読み込み結果が正しいことを確認してから登録する。登録後はDBの正本レコードと検索除外localStorageへの追加を別途確認する。
+
+## 注意
+
+- API未取得・検索除外中という表示だけで作品の削除や不存在を断定しない。
+- このページの登録は新規作品のみ。既存作品の修正用途には使わない。
+- 実機確認が終わるまでは、今回の修正を実作品登録済み・本番動作確認済みとは扱わない。
+</pre></main></body></html>
