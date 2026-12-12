@@ -42,7 +42,8 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}@media(min-width:560px
 <section id="listA" class="hidden"><h2>① 検索除外にあって、お気に入りにない作品</h2><p class="small">お気に入りJSON内に見つからなかった検索除外Nコードです。作品名はJSONから取得できないため、Nコードと作品ページリンクを表示します。</p><ol id="aItems" class="result-list"></ol></section>
 <section id="listB" class="hidden"><h2>② お気に入りにあって、検索除外にない作品</h2><p class="small">お気に入りJSONに存在し、検索除外リストにはない作品です。JSONに記録された作品名とURLを表示します。</p><ol id="bItems" class="result-list"></ol></section>
 <section id="both" class="hidden"><h2>③ 両方に存在する作品</h2><details><summary>一致した作品を表示</summary><ol id="bothItems" class="result-list"></ol></details></section>
-<section id="ownWorks"><h2>④ ともたの作品（殿堂入り・集計対象外）</h2><p>ともた自身が投稿した作品です。作者本人は自分の作品をお気に入り登録できないため、①〜③の差分集計から除外し、ここに独立して記録します。</p><ol class="result-list"><li><span class="code">N0960MX</span><span class="pill">ともた作品</span><a class="worklink" href="https://ncode.syosetu.com/n0960mx/" target="_blank" rel="noopener noreferrer">作品Webページを開く ↗</a></li><li><span class="code">N9653IJ</span><span class="pill">ともた作品</span><a class="worklink" href="https://ncode.syosetu.com/n9653ij/" target="_blank" rel="noopener noreferrer">作品Webページを開く ↗</a></li></ol></section>\n<section id="apiCheck"><h2>⑤ 検索除外作品のなろうAPI取得確認</h2><p>検索除外リストのNコードを、全年齢APIとR18 APIの両方に照会します。APIから作品レコードが返るかだけを確認し、DBや検索除外リストは変更しません。</p><div class="actions"><button id="apiCheckBtn" type="button">検索除外をAPI一括確認</button></div><div id="apiStatus" class="status">差分照合後に実行できます。API照会は全年齢・R18の2回です。</div><div id="apiStats" class="stats hidden"><div class="stat"><b id="apiChecked">0</b><span>確認対象</span></div><div class="stat"><b id="apiFound">0</b><span>API取得あり</span></div><div class="stat"><b id="apiMissing">0</b><span>両APIとも取得なし</span></div><div class="stat"><b id="apiFailed">0</b><span>確認エラー</span></div></div><ol id="apiResults" class="result-list"></ol></section>
+<section id="ownWorks"><h2>④ ともたの作品（殿堂入り・集計対象外）</h2><p>ともた自身が投稿した作品です。作者本人は自分の作品をお気に入り登録できないため、①〜③の差分集計から除外し、ここに独立して記録します。</p><ol class="result-list"><li><span class="code">N0960MX</span><span class="pill">ともた作品</span><a class="worklink" href="https://ncode.syosetu.com/n0960mx/" target="_blank" rel="noopener noreferrer">作品Webページを開く ↗</a></li><li><span class="code">N9653IJ</span><span class="pill">ともた作品</span><a class="worklink" href="https://ncode.syosetu.com/n9653ij/" target="_blank" rel="noopener noreferrer">作品Webページを開く ↗</a></li></ol></section>
+<section id="apiCheck"><h2>⑤ 検索除外作品のなろうAPI取得確認</h2><p>検索除外リストのNコードを、全年齢APIとR18 APIの両方に照会します。APIから作品レコードが返るかだけを確認し、DBや検索除外リストは変更しません。</p><div class="actions"><button id="apiCheckBtn" type="button">検索除外をAPI一括確認</button></div><div id="apiStatus" class="status">差分照合後に実行できます。API照会は全年齢・R18の2回です。</div><div id="apiStats" class="stats hidden"><div class="stat"><b id="apiChecked">0</b><span>確認対象</span></div><div class="stat"><b id="apiFound">0</b><span>API取得あり</span></div><div class="stat"><b id="apiMissing">0</b><span>両APIとも取得なし</span></div><div class="stat"><b id="apiFailed">0</b><span>確認エラー</span></div></div><ol id="apiResults" class="result-list"></ol></section>
 <section><h2>確認上の注意</h2><ul>
 <li>①に出た作品は「お気に入り一覧にない」という意味で、削除・非公開を確定するものではありません。お気に入り解除や分類変更の可能性があります。</li>
 <li>②に出た作品は「検索除外リストに登録されていない」という意味です。</li>
@@ -53,7 +54,8 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}@media(min-width:560px
 </main>
 <script>
 "use strict";
-const EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";\nconst OWN_WORK_CODES=new Set(["N0960MX","N9653IJ"]);
+const EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
+const OWN_WORK_CODES=new Set(["N0960MX","N9653IJ"]);
 const $=id=>document.getElementById(id);
 let chosen=[];
 function codeOf(v){const s=String(v??"").trim().toUpperCase();return /^N[0-9A-Z]+$/.test(s)?s:""}
