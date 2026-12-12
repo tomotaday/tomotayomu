@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.1.14【2026/12/05】フォント追加版</title>
+<title>ともたよむ v4.1.15【2026/12/13】作品状態別並び替え</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -532,6 +532,7 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorName=String(item.authorName||"");
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
+    card.dataset.workStatus=String(item.status||"");
     card.innerHTML='<div class="meta"><span class="noteLastUpdated">—</span> ｜ <span class="noteStatus"></span><span class="noteShelfSeparator"> ｜ </span><span class="noteShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-note" aria-label="noteマガジン">note</span></div><details class="noteSynopsisDetails"><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続き 📖 位置を確認中…</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><details class="noteIndexDetails"><summary>目次（読み込み前）</summary><div class="noteIndexList" aria-live="polite"></div></details><div class="ncode noteIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteNoteBtn">ごみばこへ</button><label style="display:block;width:100%">作品状態<input class="noteStatusInput" type="text" placeholder="完結 / 連載中 / 短編" style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><label style="display:block;width:100%;margin-top:8px">あらすじ<textarea class="noteSynopsisInput" rows="5" placeholder="あらすじを入力・貼り付け" style="display:block;width:100%;box-sizing:border-box;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></textarea></label><button type="button" class="saveNoteInfo">作品情報を保存</button><label class="noteBookmarkLabel" style="width:100%;margin-top:8px">しおりURL<input class="noteBookmarkInput" type="url" inputmode="url" placeholder="https://note.com/..." style="display:block;width:100%;margin-top:5px;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink)"></label><button type="button" class="saveNoteBookmark">しおりを保存</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
     card.querySelector(".authorName").textContent=String(item.authorName||"");
@@ -564,6 +565,7 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorId=String(item.authorId||"");
     card.dataset.current="";
     card.dataset.lastUpdated=String(item.lastPublishedAt||"");
+    card.dataset.workStatus=String(item.status||"");
     card.innerHTML='<div class="meta"><span class="kakuyomuLastUpdated">—</span> ｜ <span class="kakuyomuStatus"></span><span class="kakuyomuShelfSeparator"> ｜ </span><span class="kakuyomuShelfMark"></span></div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="siteBadge siteBadge-kakuyomu">カクヨム</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="kakuyomuResumeLink" rel="noopener" target="_blank">続き📖記録なし</a><a class="kakuyomuEditLink">内容を編集</a></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode kakuyomuIdLabel"></div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="deleteKakuyomuBtn">ごみばこへ</button></div></details>';
     card.querySelector("h2").textContent=String(item.title||"");
     card.querySelector(".authorName").textContent=String(item.authorName||"");
@@ -1065,6 +1067,7 @@ function updateCard(card,w){
   const authorEl=card.querySelector(".authorName");
   if(authorEl)authorEl.textContent=String(w.authorName??"");
   card.dataset.lastUpdated=String(w.lastPublishedAt??"");
+  card.dataset.workStatus=setStatus(w).replace(/[🔵🟢🟣]/g,"").trim();
   card.dataset.totalEpisodes=String(w.episodeCount??"");
   card.querySelector(".lastUpdated").textContent=formatCardDate(w.lastPublishedAt);
   card.querySelector(".status").textContent=setStatus(w);
@@ -1255,7 +1258,7 @@ function buildShelfFolders(){
  const sortBar=document.createElement("div");sortBar.className="allWorksSortBar";
  const sortLabel=document.createElement("label");sortLabel.className="allWorksSortLabel";sortLabel.textContent="並び替え";
  const sortSelect=document.createElement("select");sortSelect.className="allWorksSortSelect";sortSelect.setAttribute("aria-label","全作品棚の並び替え");
- [["lastUpdated","最終更新日"],["title","作品タイトル"],["authorName","作者名"],["totalEpisodes","総話数"],["bookmark","しおり位置"],["authorGroups","作者別"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sortSelect.appendChild(option)});
+ [["lastUpdated","最終更新日"],["title","作品タイトル"],["authorName","作者名"],["totalEpisodes","総話数"],["bookmark","しおり位置"],["authorGroups","作者別"],["workStatus","作品状態別"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;sortSelect.appendChild(option)});
  const directionSelect=document.createElement("select");directionSelect.className="allWorksDirectionSelect";directionSelect.setAttribute("aria-label","並び順");
  [["desc","新しい順／大きい順"],["asc","古い順／小さい順"]].forEach(([value,label])=>{const option=document.createElement("option");option.value=value;option.textContent=label;directionSelect.appendChild(option)});
  sortLabel.appendChild(sortSelect);sortBar.append(sortLabel,directionSelect);
@@ -1284,10 +1287,34 @@ function buildShelfFolders(){
    return cmp===0?a.index-b.index:cmp*sign;
   }).map(x=>x.card);
  };
+ const getWorkStatus=card=>{
+  const raw=String(card.dataset.workStatus||card.querySelector(".status,.kakuyomuStatus,.noteStatus")?.textContent||card.querySelector(".noteStatusInput")?.value||"").replace(/[🔵🟢🟣]/g,"").trim();
+  if(raw==="短編"||String(card.dataset.noveltype||"").trim()==="2")return "短編";
+  if(["完結","完結済","完結済み"].includes(raw))return "完結";
+  if(raw==="連載中")return "連載中";
+  return "状態不明";
+ };
  const renderAllWorks=()=>{
   directionSelect.disabled=sortSelect.value==="authorGroups";
   aw.replaceChildren();
-  if(sortSelect.value==="authorGroups"){
+  if(sortSelect.value==="workStatus"){
+   ["短編","完結","連載中"].forEach(status=>{
+    const items=cards.filter(card=>getWorkStatus(card)===status);
+    const section=document.createElement("section");section.className="allWorksAuthorGroup";
+    const heading=document.createElement("h3");heading.className="allWorksAuthorHeading";heading.textContent=status+"（"+items.length+"作品）";
+    section.appendChild(heading);
+    sortCards(items,"lastUpdated",directionSelect.value==="asc"?"asc":"desc").forEach(card=>section.appendChild(card.cloneNode(true)));
+    aw.appendChild(section);
+   });
+   const unknown=cards.filter(card=>getWorkStatus(card)==="状態不明");
+   if(unknown.length){
+    const section=document.createElement("section");section.className="allWorksAuthorGroup";
+    const heading=document.createElement("h3");heading.className="allWorksAuthorHeading";heading.textContent="状態不明（"+unknown.length+"作品）";
+    section.appendChild(heading);
+    sortCards(unknown,"lastUpdated",directionSelect.value==="asc"?"asc":"desc").forEach(card=>section.appendChild(card.cloneNode(true)));
+    aw.appendChild(section);
+   }
+  }else if(sortSelect.value==="authorGroups"){
    const groups=new Map();
    cards.forEach((card,index)=>{
     const site=card.dataset.ncode?"narou":card.dataset.noteId?"note":card.dataset.kakuyomuId?"kakuyomu":"unknown";
