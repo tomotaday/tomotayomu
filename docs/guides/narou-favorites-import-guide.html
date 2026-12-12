@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>なろうお気に入り・集団登録／双方向照合ガイド</title>
+<style>
+:root{--bg:#f6f3ed;--paper:#fffdf9;--ink:#292820;--muted:#77756d;--line:#d7d0c4;--green:#edf2e9;--blue:#eaf2fb}
+*{box-sizing:border-box}body{margin:0;padding:20px 14px 40px;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Hiragino Sans","Yu Gothic",sans-serif;line-height:1.7}main{max-width:820px;margin:auto}h1{font-size:26px;line-height:1.35}h2{font-size:20px;margin-top:30px;border-bottom:1px solid var(--line);padding-bottom:6px}h3{font-size:16px;margin-top:20px}section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0}.muted{color:var(--muted)}.success{background:var(--green);border-color:#b7c8b0}.info{background:var(--blue)}a{color:#245e8c;overflow-wrap:anywhere}code{overflow-wrap:anywhere}li{margin:5px 0}table{width:100%;border-collapse:collapse;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}footer{font-size:12px;color:var(--muted);margin-top:24px}
+</style>
+</head>
+<body><main>
+<a href="../../index.html">← ともたよむへ戻る</a>
+<h1>📚 なろうお気に入り・集団登録／双方向照合ガイド</h1>
+<p class="muted">2026年12月12日記録。対象ページ：<code>new/tools/narou-favorites-import.html</code></p>
+<section class="success">
+<strong>完成時点の実機結果</strong>
+<p>お気に入りからの新規候補1,696作品について、API取得・必須項目検証1,696/1,696成功（全年齢1,435・R18 261）、未取得0・検証エラー0。ユーザー承認後の一括登録は1,696件成功、既存スキップ0、登録失敗0、登録後確認不足0。DB内なろう作品数は6,265件と画面表示で確認した。</p>
+</section>
+<h2>1. 目的と全体像</h2>
+<p>小説家になろうのお気に入りリストを複数JSONとして収集し、ともたよむ正本DBと照合してから、新規作品だけをまとめて登録する。登録後は同じページでお気に入りリストと本棚を双方向に比較し、差分作品をWebページリンク付きで確認する。</p>
+<h2>2. 収集データ</h2>
+<ul>
+<li>iPhoneのSafari共有シートからショートカット「なろう収集」を実行し、ページごとのお気に入り作品をJSON化。</li>
+<li>JSONはiCloud Driveの「ともたよむ収集」へ保存。複数ファイルを一度に読み込める。</li>
+<li>JSON v1/v2に対応。v2はsite=narou、scope（normal/r18）、category、page、works等を持つ。</li>
+<li>Braveではページ本文がショートカットへ渡らない場合があり、その場合はSafariで収集する運用を確認した。</li>
+</ul>
+<h2>3. 集団登録ページの照合</h2>
+<p>ページ：<a href="../../new/tools/narou-favorites-import.html">なろうお気に入り・集団登録</a></p>
+<ol>
+<li>複数のお気に入りJSONを選択し、「ファイルを読み込んで照合」。</li>
+<li>Nコードを正規化し、ファイル間の重複を除去。</li>
+<li>正本DB <code>tomotaYomuWorksDB</code> v2 / <code>works</code> と検索除外localStorage <code>tomotaYomu_search_excluded_ncodes_v1</code> を読み取り専用で照合。</li>
+<li>分類は検索除外を優先し、その次にDB登録済み、いずれでもなければ新規候補。</li>
+</ol>
+<p>検索除外作品はDBにも存在していても「検索除外」に分類される。これは検索除外と新規候補を分け、再登録候補から外すための優先順位である。</p>
+<h2>4. API取得・検証</h2>
+<ul>
+<li>新規候補を作品URLのホストで全年齢（<code>ncode.syosetu.com</code>）とR18（<code>novel18.syosetu.com</code>）に分け、それぞれ対応するなろうAPIへ照会。</li>
+<li>100件単位で取得し、タイトル・作者名・あらすじ・総話数・作品状態・初回掲載日時・最終掲載日時などを検証。</li>
+<li>短編はAPIの <code>novel_type</code> と <code>end</code> から「短編」と判定し、総話数1として登録データを準備。</li>
+<li>API取得段階ではDBへ書き込まない。未取得または検証エラーが1件でもあれば一括登録ボタンを有効にしない。</li>
+</ul>
+<h2>5. 一括登録の安全条件</h2>
+<ul>
+<li>登録先は正本DB <code>tomotaYomuWorksDB</code> v2 / <code>works</code>。旧DBには接続しない。</li>
+<li>API取得・検証が全件成功した場合のみ、登録前に件数内訳を表示し、確認ダイアログでユーザーが承認した場合に実行。</li>
+<li>登録直前にDBを再照合し、既存Nコードはスキップ。既存作品を上書きしない。</li>
+<li>新規追加にはIndexedDBの <code>add()</code> を使用。登録後に再読込して登録件数とDB件数を確認。</li>
+<li>登録先棚は管理設定の「新規登録対象」棚。未指定の場合は未分類相当。しおりはnull。</li>
+</ul>
+<section class="info">
+<strong>重要：再実行時</strong>
+<p>ページを再読み込みした場合は、JSON照合とAPI取得を最初からやり直す。画面内の一時的なAPI取得結果を永続保存して再利用する設計ではない。</p>
+</section>
+<h2>6. 双方向照合</h2>
+<p>同じページの「6. お気に入り・本棚の双方向照合」は、JSON内のNコード集合と、正本DBの全なろう作品（<code>site === "narou"</code>）をNコードで比較する読み取り専用機能。</p>
+<table>
+<thead><tr><th>分類</th><th>意味</th></tr></thead>
+<tbody>
+<tr><td>お気に入りにあり・本棚にない</td><td>お気に入りJSONにはあるが、正本DBにない作品。</td></tr>
+<tr><td>本棚にあり・お気に入りにない</td><td>正本DBにはあるが、今回読み込んだお気に入りJSONにはない作品。</td></tr>
+<tr><td>両方にある</td><td>両方にNコードが存在する作品。</td></tr>
+</tbody>
+</table>
+<ul>
+<li>各一覧にNコード・作品タイトル・作品Webページリンクを表示。</li>
+<li>保存URLが有効ならそれを優先。利用できない場合はNコードとR18区分から作品URLを生成。</li>
+<li>本棚側のみの作品は、検索除外リストにも登録されていれば「検索除外」ラベルを表示。</li>
+<li>一覧は折りたたみ式。比較だけでDBやlocalStorageを書き換えない。</li>
+</ul>
+<h2>7. 2026年12月12日の実績</h2>
+<table><tbody>
+<tr><th>お気に入り照合時</th><td>JSON 1,696行／重複除去後1,696／新規候補1,696／登録済み0／検索除外0／形式エラー0</td></tr>
+<tr><th>API取得・検証</th><td>1,696成功（全年齢1,435・R18 261）／未取得0／検証エラー0</td></tr>
+<tr><th>一括登録</th><td>今回登録1,696／既存スキップ0／登録失敗0／登録後確認不足0</td></tr>
+<tr><th>登録後DB</th><td>なろう作品6,265件（登録ページの結果表示）</td></tr>
+<tr><th>本棚トップ表示</th><td>全作品6,270／未分類5,772（ユーザー実機画面）</td></tr>
+</tbody></table>
+<p class="muted">上記は2026-12-12時点の実機表示値。作品の追加・削除・検索除外状態の変更により今後変化する。</p>
+<h2>8. 現在の運用方針・残る確認</h2>
+<ul>
+<li>集団登録機能は、収集・照合・API検証・ユーザー承認付き一括登録まで一連の工程を実装し、今回1,696件の本番登録を実機で完了した。</li>
+<li>今後は双方向照合を使い、ともたよむ登録作品の整理を進める。</li>
+<li>比較は読み込んだお気に入りJSONの範囲が対象。JSONに含めていないカテゴリー・ページは「お気に入りにない」側に現れるため、全お気に入りを比較する際は対象範囲のJSONをすべて読み込む。</li>
+<li>双方向照合の3分類表示と作品リンクのiPhone実機確認、および実際の差分件数はこれから確認する。</li>
+<li>本ガイドは操作・設計の記録であり、双方向照合の実機結果を先取りして記載しない。</li>
+</ul>
+<footer>ともたよむ 資料室 / 2026-12-12</footer>
+</main></body></html>
