@@ -263,47 +263,70 @@ function normalizeApiDate(value,label){
 }
 $("fetchApi").addEventListener("click",async()=>{
  const btn=$("fetchApi");btn.disabled=true;
- $("apiStageStatus").className="status";$("apiStageStatus").textContent="全年齢APIから作品情報を取得しています…";
+ $("apiStageStatus").className="status";$("apiStageStatus").textContent="作品URLの区分に従って、全年齢API・R18 APIから取得しています…";
  $("apiFailureList").textContent="";$("apiStageStats").classList.add("hidden");
  const candidates=[...analyzedNewCandidates],results=new Map(),failures=[];
+ const groups={normal:[],r18:[]};
+ for(const candidate of candidates){
+  let host="";
+  try{host=new URL(candidate.url).hostname.toLowerCase()}catch(e){}
+  if(host==="ncode.syosetu.com")groups.normal.push(candidate);
+  else if(host==="novel18.syosetu.com")groups.r18.push(candidate);
+  else failures.push({code:candidate.ncode,reason:"作品URLからAPI区分を判定できません"});
+ }
  try{
-  for(let i=0;i<candidates.length;i+=100){
-   const batch=candidates.slice(i,i+100),codes=batch.map(x=>x.ncode);
-   $("apiStageStatus").textContent="API照会中… "+Math.min(i+batch.length,candidates.length)+" / "+candidates.length+"件";
-   let data;
-   try{
-    const url="https://api.syosetu.com/novelapi/api/?ncode="+encodeURIComponent(codes.join("-"))+"&lim=500";
-    data=await narouJsonp(url);
-    if(!Array.isArray(data))throw new Error("応答形式が不正です");
-   }catch(e){batch.forEach(x=>failures.push({code:x.ncode,reason:e.message}));continue}
-   const rows=data.filter(x=>x&&x.ncode),byCode=new Map(rows.map(x=>[String(x.ncode).toUpperCase(),x]));
-   for(const candidate of batch){
-    const raw=byCode.get(candidate.ncode);
-    if(!raw){failures.push({code:candidate.ncode,reason:"APIから作品レコードなし"});continue}
+  for(const [type,group] of Object.entries(groups)){
+   const apiBase=type==="r18"?"https://api.syosetu.com/novel18api/api/":"https://api.syosetu.com/novelapi/api/";
+   for(let i=0;i<group.length;i+=100){
+    const batch=group.slice(i,i+100),codes=batch.map(x=>x.ncode);
+    $("apiStageStatus").textContent=(type==="r18"?"R18":"全年齢")+" API照会中… "+Math.min(i+batch.length,group.length)+" / "+group.length+"件";
+    let data;
     try{
-     if(String(raw.title||"").trim()===""||String(raw.writer||"").trim()===""||typeof raw.story!=="string")throw new Error("タイトル・作者名・あらすじ不足");
-     const userid=Number(raw.userid),novelType=Number(raw.novel_type),end=Number(raw.end),episodeCount=Number(raw.general_all_no);
-     if(!Number.isInteger(userid)||userid<1)throw new Error("作者ID不正");
-     if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("総話数不正");
-     let status="";
-     if(novelType===2&&end===0)status="短編";
-     else if(novelType===1&&end===0)status="完結";
-     else if(novelType===1&&end===1)status="連載中";
-     else throw new Error("作品状態を判定できません");
-     const publishedAt=normalizeApiDate(raw.general_firstup,"初回掲載日時");
-     const lastPublishedAt=normalizeApiDate(raw.general_lastup,"最新掲載日時");
-     results.set(candidate.ncode,{ncode:candidate.ncode,title:raw.title,authorName:raw.writer,authorId:String(userid),synopsis:raw.story,status,episodeCount,publishedAt,lastPublishedAt,noveltype:novelType,end,url:"https://ncode.syosetu.com/"+candidate.ncode.toLowerCase()+"/"});
-    }catch(e){failures.push({code:candidate.ncode,reason:e.message})}
+     const url=apiBase+"?ncode="+encodeURIComponent(codes.join("-"))+"&lim=500";
+     data=await narouJsonp(url);
+     if(!Array.isArray(data))throw new Error("応答形式が不正です");
+    }catch(e){batch.forEach(x=>failures.push({code:x.ncode,reason:e.message}));continue}
+    const rows=data.filter(x=>x&&x.ncode),byCode=new Map(rows.map(x=>[String(x.ncode).toUpperCase(),x]));
+    for(const candidate of batch){
+     const raw=byCode.get(candidate.ncode);
+     if(!raw){failures.push({code:candidate.ncode,reason:"該当区分APIから作品レコードなし"});continue}
+     try{
+      if(String(raw.ncode).toUpperCase()!==candidate.ncode)throw new Error("Nコード不一致");
+      if(String(raw.title||"").trim()===""||String(raw.writer||"").trim()===""||typeof raw.story!=="string")throw new Error("タイトル・作者名・あらすじ不足");
+      const userid=Number(raw.userid),novelType=Number(raw.novel_type),end=Number(raw.end),episodeCount=Number(raw.general_all_no);
+      if(type==="normal"&&(!Number.isInteger(userid)||userid<1))throw new Error("作者ID不正");
+      if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("総話数不正");
+      let status="";
+      if(novelType===2&&end===0)status="短編";
+      else if(novelType===1&&end===0)status="完結";
+      else if(novelType===1&&end===1)status="連載中";
+      else throw new Error("作品状態を判定できません");
+      const publishedAt=normalizeApiDate(raw.general_firstup,"初回掲載日時");
+      const lastPublishedAt=normalizeApiDate(raw.general_lastup,"最新掲載日時");
+      results.set(candidate.ncode,{
+       ncode:candidate.ncode,title:raw.title,authorName:raw.writer,
+       authorId:type==="normal"?String(userid):"",
+       authorType:type==="r18"?"r18":"normal",isR18:type==="r18",
+       synopsis:raw.story,status,episodeCount,publishedAt,lastPublishedAt,
+       noveltype:novelType,end,url:candidate.url
+      });
+     }catch(e){failures.push({code:candidate.ncode,reason:e.message})}
+    }
    }
   }
   $("apiCandidateCount").textContent=candidates.length;
   $("apiSuccessCount").textContent=results.size;
-  $("apiMissingCount").textContent=failures.filter(x=>x.reason==="APIから作品レコードなし").length;
+  $("apiMissingCount").textContent=failures.filter(x=>x.reason.includes("APIから作品レコードなし")).length;
   $("apiInvalidCount").textContent=failures.length-$("apiMissingCount").textContent;
   $("apiStageStats").classList.remove("hidden");
-  $("apiFailureList").textContent=failures.length?("取得・検証できなかった作品：\n"+failures.map(x=>x.code+"："+x.reason).join("\n")):"全候補のAPI取得・必須項目検証に成功しました。";
+  const normalSuccess=[...results.values()].filter(x=>!x.isR18).length;
+  const r18Success=results.size-normalSuccess;
+  $("apiFailureList").textContent="取得成功内訳：全年齢 "+normalSuccess+"件 / R18 "+r18Success+"件。"+
+   (failures.length?"\n取得・検証できなかった作品：\n"+failures.map(x=>x.code+"："+x.reason).join("\n"):"\n全候補のAPI取得・必須項目検証に成功しました。");
   $("apiStageStatus").className="status "+(failures.length?"error":"ok");
-  $("apiStageStatus").textContent=failures.length?"API取得・検証完了。ただし未取得またはエラーがあるため、登録準備は未完了です。":"API取得・検証完了。"+results.size+"作品の登録用データを作成できました。DBへの書き込みは行っていません。";
+  $("apiStageStatus").textContent=failures.length?
+   "API取得・検証完了。ただし未取得またはエラーがあるため、登録準備は未完了です。":
+   "API取得・検証完了。"+results.size+"作品（全年齢 "+normalSuccess+" / R18 "+r18Success+"）の登録用データを作成できました。DBへの書き込みは行っていません。";
  }catch(e){
   $("apiStageStatus").className="status error";$("apiStageStatus").textContent="API取得を完了できませんでした："+e.message;
  }finally{btn.disabled=analyzedNewCandidates.length===0}
