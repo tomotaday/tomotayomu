@@ -110,8 +110,21 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </details>
 </section>
 
+<section id="bidirectionalDiff" class="hidden">
+<h2>6. お気に入り・本棚の双方向照合</h2>
+<p class="small">今回読み込んだお気に入りJSONの全Nコードと、正本DBのなろう作品（site=narou）をNコードで比較します。読み取り専用です。検索除外作品もDBに登録されていれば本棚側の作品として比較対象に含みます。</p>
+<div class="stats">
+ <div class="stat"><b id="favOnlyCount">0</b><span>お気に入りにあり・本棚にない</span></div>
+ <div class="stat"><b id="dbOnlyCount">0</b><span>本棚にあり・お気に入りにない</span></div>
+ <div class="stat"><b id="bothCount">0</b><span>両方にある</span></div>
+</div>
+<details class="fold"><summary id="favOnlySummary">お気に入りにあり・本棚にない作品</summary><ol id="favOnlyList" class="worklist"></ol></details>
+<details class="fold"><summary id="dbOnlySummary">本棚にあり・お気に入りにない作品</summary><ol id="dbOnlyList" class="worklist"></ol></details>
+<details class="fold"><summary id="bothSummary">両方にある作品</summary><ol id="bothList" class="worklist"></ol></details>
+</section>
+
 <section id="apiStage">
-<h2>6. なろうAPI取得・登録データ準備</h2>
+<h2>7. なろうAPI取得・登録データ準備</h2>
 <p>新規候補のNコードを全年齢APIで照会し、作品情報を取得します。この段階ではAPI取得と検査だけを行い、作品DBには書き込みません。</p>
 <div class="actions"><button id="fetchApi" type="button" disabled>新規候補のAPIデータを取得</button></div>
 <div id="apiStageStatus" class="status">先にJSON照合を完了してください。</div>
@@ -126,7 +139,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </section>
 
 <section id="registerStage">
-<h2>7. 新規候補を一括登録</h2>
+<h2>8. 新規候補を一括登録</h2>
 <p>API取得・必須項目検証が全件成功した場合だけ登録できます。登録直前に正本DBを再確認し、既存Nコードは追加しません。</p>
 <div id="registerPreview" class="status">JSON照合とAPI取得を完了してください。</div>
 <div class="actions"><button id="registerWorks" type="button" disabled>新規候補を一括登録</button></div>
@@ -141,7 +154,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </section>
 
 <section>
-<h2>8. 今回の確認範囲</h2>
+<h2>9. 今回の確認範囲</h2>
 <ul>
 <li>カテゴリー番号による受信制限はありません。JSON内のカテゴリー番号をそのまま記録し、ページ番号などの基本形式を検証します。</li>
 <li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
@@ -178,7 +191,7 @@ $("reset").addEventListener("click",()=>{
  selectedFiles=[];$("files").value="";$("fileNames").innerHTML="";
  analyzedNewCandidates=[];apiPreparedWorks=[];apiPreparedFailures=[];lastRegistrationResult=null;
  $("registerWorks").disabled=true;$("registerPreview").textContent="JSON照合とAPI取得を完了してください。";$("registerResult").textContent="まだ登録していません。";$("registerStats").classList.add("hidden");
- ["summary","details","candidates","matchedWorks"].forEach(id=>$(id).classList.add("hidden"));
+ ["summary","details","candidates","matchedWorks","bidirectionalDiff"].forEach(id=>$(id).classList.add("hidden"));
  $("analyze").disabled=true;$("status").className="status";$("status").textContent="選択・結果をクリアしました。";
 });
 function normalizeCode(value){const s=String(value||"").trim().toUpperCase();return /^N[0-9A-Z]+$/.test(s)?s:""}
@@ -257,6 +270,43 @@ $("analyze").addEventListener("click",async()=>{
    fileSummaries.push({...p,valid,duplicates:dups,invalid:bad});
   });
   const counts={new:0,exists:0,excluded:0};uniqueRows.forEach(x=>counts[x.state]++);
+  const favoriteByCode=new Map(uniqueRows.map(x=>[x.ncode,x]));
+  const dbByCode=new Map();
+  existing.forEach(w=>{
+   const code=normalizeCode(w.workId||String(w.id||"").replace(/^narou:/i,""));
+   if(code&&!dbByCode.has(code))dbByCode.set(code,w);
+  });
+  const favoriteOnly=[...favoriteByCode.values()].filter(x=>!dbByCode.has(x.ncode));
+  const dbOnly=[...dbByCode.entries()].filter(([code])=>!favoriteByCode.has(code)).map(([code,work])=>({ncode:code,title:String(work.title||"（タイトル未登録）"),url:work.url,isR18:work.authorType==="r18"||work.siteData?.isR18===true||String(work.url||"").includes("novel18.syosetu.com"),work}));
+  const both=[...favoriteByCode.values()].filter(x=>dbByCode.has(x.ncode));
+  function makeNarouUrl(row){
+   const code=normalizeCode(row.ncode);
+   if(!code)return "";
+   try{
+    const u=new URL(String(row.url||""));
+    if(u.protocol==="https:"&&["ncode.syosetu.com","novel18.syosetu.com"].includes(u.hostname)&&normalizeCode(u.pathname.split("/").filter(Boolean)[0])===code)return u.href;
+   }catch(e){}
+   return (row.isR18?"https://novel18.syosetu.com/":"https://ncode.syosetu.com/")+code.toLowerCase()+"/";
+  }
+  function renderDiffList(id,rows,kind){
+   const list=$(id);list.innerHTML="";
+   rows.forEach(row=>{
+    const li=document.createElement("li");
+    li.appendChild(document.createTextNode(row.ncode+" — "+row.title+" "));
+    const link=document.createElement("a");link.href=makeNarouUrl(row);link.target="_blank";link.rel="noopener noreferrer";link.textContent="作品Webページ ↗";li.appendChild(link);
+    if(kind==="dbOnly"&&readExcluded().has(row.ncode)){const tag=document.createElement("span");tag.className="pill excluded";tag.textContent="検索除外";li.appendChild(tag)}
+    list.appendChild(li);
+   });
+   if(!rows.length){const li=document.createElement("li");li.textContent="該当作品はありません。";list.appendChild(li)}
+  }
+  renderDiffList("favOnlyList",favoriteOnly,"favOnly");
+  renderDiffList("dbOnlyList",dbOnly,"dbOnly");
+  renderDiffList("bothList",both,"both");
+  setNum("favOnlyCount",favoriteOnly.length);setNum("dbOnlyCount",dbOnly.length);setNum("bothCount",both.length);
+  $("favOnlySummary").textContent="お気に入りにあり・本棚にない "+favoriteOnly.length+"作品を表示";
+  $("dbOnlySummary").textContent="本棚にあり・お気に入りにない "+dbOnly.length+"作品を表示";
+  $("bothSummary").textContent="両方にある "+both.length+"作品を表示";
+  $("bidirectionalDiff").classList.remove("hidden");
   const matched={exists:uniqueRows.filter(x=>x.state==="exists"),excluded:uniqueRows.filter(x=>x.state==="excluded")};
   function renderMatchedList(listId,rows){
    const list=$(listId);list.innerHTML="";
