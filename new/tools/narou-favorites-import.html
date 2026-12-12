@@ -111,7 +111,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </section>
 
 <section id="apiStage">
-<h2>5. なろうAPI取得・登録データ準備</h2>
+<h2>6. なろうAPI取得・登録データ準備</h2>
 <p>新規候補のNコードを全年齢APIで照会し、作品情報を取得します。この段階ではAPI取得と検査だけを行い、作品DBには書き込みません。</p>
 <div class="actions"><button id="fetchApi" type="button" disabled>新規候補のAPIデータを取得</button></div>
 <div id="apiStageStatus" class="status">先にJSON照合を完了してください。</div>
@@ -126,7 +126,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </section>
 
 <section>
-<h2>6. 今回の確認範囲</h2>
+<h2>7. 今回の確認範囲</h2>
 <ul>
 <li>カテゴリー番号による受信制限はありません。JSON内のカテゴリー番号をそのまま記録し、ページ番号などの基本形式を検証します。</li>
 <li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
@@ -157,7 +157,7 @@ $("files").addEventListener("change",()=>{
 });
 $("reset").addEventListener("click",()=>{
  selectedFiles=[];$("files").value="";$("fileNames").innerHTML="";
- ["summary","details","candidates"].forEach(id=>$(id).classList.add("hidden"));
+ ["summary","details","candidates","matchedWorks"].forEach(id=>$(id).classList.add("hidden"));
  $("analyze").disabled=true;$("status").className="status";$("status").textContent="選択・結果をクリアしました。";
 });
 function normalizeCode(value){const s=String(value||"").trim().toUpperCase();return /^N[0-9A-Z]+$/.test(s)?s:""}
