@@ -52,8 +52,8 @@ strong.num{font-size:1.5rem}
 
 <section class="panel">
 <h2>全件判定（再開対応・準備版）</h2>
-<p class="small">抽出したNコードすべてを100件ずつ照会します。完了した100件単位の結果は、このブラウザの診断専用領域に一時保存し、通信中断後に同じ一覧を再抽出すれば続きから再開できます。本棚DB・検索除外リストは変更しません。GitHubへの結果保存はまだ行いません。</p>
-<button id="runFullCheck" type="button" disabled>全件判定を開始／再開</button>
+<p class="small">抽出したNコードを100件ずつ照会し、1回の操作では最大30バッチ（最大3,000作品）を処理して自動停止します。ブロック完了ごとに診断専用IndexedDBへ保存し、次のブロックはボタンを押して進めます。途中中断後も同じ一覧で再開できます。本棚DB・検索除外リストは変更しません。GitHubへの結果保存は行いません。</p>
+<button id="runFullCheck" type="button" disabled>次の30バッチを実行／再開</button>
 <button id="clearFullCheck" type="button">一時進捗を消去</button>
 <div id="fullStatus" class="status">先に本棚からNコードを抽出してください。</div>
 <div id="fullSummary" class="status"></div>
@@ -321,53 +321,148 @@ function jsonp(url) {
 
 const FULL_CHECK_KEY = "tomotaYomu_diagnostic_fullcheck_v1";
 
+
+const DIAGNOSTIC_DB_NAME = "tomotaYomuDiagnosticDB";
+const DIAGNOSTIC_DB_VERSION = 1;
+const DIAGNOSTIC_STORE = "records";
+
+function openDiagnosticDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DIAGNOSTIC_DB_NAME, DIAGNOSTIC_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DIAGNOSTIC_STORE)) {
+        db.createObjectStore(DIAGNOSTIC_STORE, { keyPath: "id" });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("診断専用DBを開けませんでした。"));
+    request.onblocked = () => reject(new Error("診断専用DBが別画面で使用中です。ほかの判定センター画面を閉じてください。"));
+  });
+}
+
+function readDiagnosticState(db) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DIAGNOSTIC_STORE, "readonly");
+    const request = tx.objectStore(DIAGNOSTIC_STORE).get("fullcheck");
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("診断進捗を読み取れませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("診断進捗の読み取りが中断されました。"));
+  });
+}
+
+function writeDiagnosticState(db, state) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DIAGNOSTIC_STORE, "readwrite");
+    tx.objectStore(DIAGNOSTIC_STORE).put({ ...state, id: "fullcheck" });
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("診断進捗を保存できませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("診断進捗の保存が中断されました。"));
+  });
+}
+
+function clearDiagnosticState(db) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(DIAGNOSTIC_STORE, "readwrite");
+    tx.objectStore(DIAGNOSTIC_STORE).delete("fullcheck");
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error("診断進捗を消去できませんでした。"));
+    tx.onabort = () => reject(tx.error || new Error("診断進捗の消去が中断されました。"));
+  });
+}
+
 async function runFullCheck() {
   const codes = $("allCodes").value.split(/\s+/).filter(Boolean);
   if (!codes.length) return;
   $("runFullCheck").disabled = true;
-
   $("fullResults").replaceChildren();
 
   const CHUNK_SIZE = 100;
+  const BLOCK_BATCH_LIMIT = 30;
   const batches = [];
-  for (let i = 0; i < codes.length; i += CHUNK_SIZE) batches.push(codes.slice(i, i + CHUNK_SIZE));
+  for (let i = 0; i < codes.length; i += CHUNK_SIZE) {
+    batches.push(codes.slice(i, i + CHUNK_SIZE));
+  }
 
   let excludedSet;
   try {
     const raw = localStorage.getItem(SEARCH_EXCLUDED_KEY);
     const saved = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(saved)) throw new Error("保存形式が配列ではありません");
-    excludedSet = new Set(saved.map(x => String(x).toUpperCase()));
+    excludedSet = new Set(saved.map(x => String(x).trim().toUpperCase()));
   } catch (error) {
     $("fullStatus").textContent = "検索除外リストを読み取れないため中止しました：" + (error.message || String(error));
     $("runFullCheck").disabled = false;
     return;
   }
 
+  let diagnosticDB;
   let state = null;
   try {
-    const rawState = localStorage.getItem(FULL_CHECK_KEY);
-    if (rawState) {
-      const parsed = JSON.parse(rawState);
-      if (parsed && parsed.version === 1 && Array.isArray(parsed.codes) &&
-          parsed.codes.length === codes.length && parsed.codes.every((v, i) => v === codes[i]) &&
-          Array.isArray(parsed.completed)) state = parsed;
-    }
-  } catch (_) { state = null; }
+    diagnosticDB = await openDiagnosticDB();
+    state = await readDiagnosticState(diagnosticDB);
 
-  if (!state) {
-    state = { version: 1, codes, completed: [], startedAt: new Date().toISOString(), updatedAt: null };
-    try { localStorage.setItem(FULL_CHECK_KEY, JSON.stringify(state)); }
-    catch (error) {
-      $("fullStatus").textContent = "一時進捗を保存できないため開始できません：" + (error.message || String(error));
-      $("runFullCheck").disabled = false;
-
-      return;
+    // 旧localStorage進捗を、診断専用IndexedDBへ一度だけ移行する。
+    if (!state) {
+      const legacyRaw = localStorage.getItem(FULL_CHECK_KEY);
+      if (legacyRaw) {
+        let legacy;
+        try { legacy = JSON.parse(legacyRaw); }
+        catch (_) { throw new Error("旧一時進捗を読み取れません。既存データ保護のため新規判定を開始しませんでした。"); }
+        if (!legacy || legacy.version !== 1 || !Array.isArray(legacy.codes) || !Array.isArray(legacy.completed)) {
+          throw new Error("旧一時進捗の形式が想定外です。既存データ保護のため停止しました。");
+        }
+        state = {
+          id: "fullcheck",
+          version: 2,
+          codes: legacy.codes,
+          completed: legacy.completed,
+          startedAt: legacy.startedAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          migratedFrom: "localStorage"
+        };
+        await writeDiagnosticState(diagnosticDB, state);
+        // IndexedDBへの保存完了後にだけ旧キーを除去し、localStorageの容量を空ける。
+        try { localStorage.removeItem(FULL_CHECK_KEY); } catch (_) {}
+        $("fullStatus").textContent = "旧進捗を診断専用IndexedDBへ安全に移行しました。判定を続行します。";
+      }
     }
+
+    if (state) {
+      if (state.version !== 2 || !Array.isArray(state.codes) || !Array.isArray(state.completed)) {
+        throw new Error("診断専用DBの進捗形式が想定外です。消去せずに停止しました。");
+      }
+      if (state.codes.length !== codes.length || !state.codes.every((v, i) => v === codes[i])) {
+        throw new Error("保存済み進捗と今回抽出したNコード一覧が一致しません。既存進捗は保持しています。一覧を確認してください。");
+      }
+    } else {
+      state = {
+        id: "fullcheck",
+        version: 2,
+        codes,
+        completed: [],
+        startedAt: new Date().toISOString(),
+        updatedAt: null
+      };
+      await writeDiagnosticState(diagnosticDB, state);
+    }
+  } catch (error) {
+    $("fullStatus").textContent = "診断進捗を準備できないため中止しました：" + (error.message || String(error));
+    $("runFullCheck").disabled = false;
+    if (diagnosticDB) diagnosticDB.close();
+    return;
   }
 
-  const done = new Map(state.completed.map(item => [item.batchIndex, item]));
+  const done = new Map(state.completed
+    .filter(item => Number.isInteger(item.batchIndex) && Array.isArray(item.results))
+    .map(item => [item.batchIndex, item]));
   let lastRequestAt = 0;
+
+  const saveState = async () => {
+    state.updatedAt = new Date().toISOString();
+    await writeDiagnosticState(diagnosticDB, state);
+  };
+
   const request = async (base, targets, stage) => {
     const found = new Set();
     if (!targets.length) return found;
@@ -391,17 +486,23 @@ async function runFullCheck() {
     return found;
   };
 
-  const saveState = () => {
-    state.updatedAt = new Date().toISOString();
-    localStorage.setItem(FULL_CHECK_KEY, JSON.stringify(state));
-  };
-
   try {
-    for (let batchIndex = 0; batchIndex < batches.length; batchIndex++) {
-      if (done.has(batchIndex)) continue;
+    const pending = batches.map((_, index) => index).filter(index => !done.has(index));
+    const block = pending.slice(0, BLOCK_BATCH_LIMIT);
+
+    if (!block.length) {
+      $("fullStatus").textContent = "すべてのバッチが完了しています。";
+    } else {
+      $("fullStatus").textContent = "今回のブロックを開始します。対象 " + block.length +
+        "バッチ／完了済み " + done.size + "／全 " + batches.length + "バッチ。";
+    }
+
+    for (const batchIndex of block) {
       const part = batches[batchIndex];
       $("fullStatus").textContent = "判定中：" + (batchIndex + 1) + "/" + batches.length +
-        "バッチ（" + part.length + "件）。完了済み " + done.size + "バッチ。";
+        "バッチ（" + part.length + "件）。今回のブロック残り " +
+        (block.length - block.indexOf(batchIndex)) + "バッチ。完了済み " + done.size + "バッチ。";
+
       const normalFound = await request(API.normal, part, "通常API");
       const normalMissing = part.filter(code => !normalFound.has(code));
       const r18Found = await request(API.r18, normalMissing, "R18 API");
@@ -412,25 +513,34 @@ async function runFullCheck() {
           excludedSet.has(code) ? "検索除外・未検出" : "要確認・未検出"
       }));
       const item = { batchIndex, results };
+      const previousCompleted = state.completed;
       state.completed = state.completed.filter(x => x.batchIndex !== batchIndex);
       state.completed.push(item);
       state.completed.sort((a, b) => a.batchIndex - b.batchIndex);
+      try {
+        await saveState();
+      } catch (saveError) {
+        state.completed = previousCompleted;
+        throw new Error("バッチ " + (batchIndex + 1) + " の結果保存に失敗しました。今回のバッチは完了扱いにしていません。詳細：" +
+          (saveError.message || String(saveError)));
+      }
       done.set(batchIndex, item);
-      saveState();
-      $("fullStatus").textContent = "判定中：" + done.size + "/" + batches.length +
-        "バッチ完了（" + Math.min(done.size * CHUNK_SIZE, codes.length) + "/" + codes.length + "件）。";
     }
 
     const allResults = state.completed.flatMap(item => item.results);
-    // API未検出作品は、今回読み取った最新の検索除外リストで再分類する。
+    // 未検出の分類は、今回読み取った最新の検索除外リストで再確認する。
     for (const row of allResults) {
       if (row.status === "検索除外・未検出" || row.status === "要確認・未検出") {
         row.status = excludedSet.has(String(row.ncode).toUpperCase()) ? "検索除外・未検出" : "要確認・未検出";
       }
     }
-    saveState();
+    await saveState();
+
     const counts = { "通常API取得": 0, "R18 API取得": 0, "検索除外・未検出": 0, "要確認・未検出": 0 };
-    for (const row of allResults) counts[row.status]++;
+    for (const row of allResults) {
+      if (Object.prototype.hasOwnProperty.call(counts, row.status)) counts[row.status]++;
+    }
+
     const resultDetails = document.createElement("details");
     resultDetails.className = "panel";
     const resultSummary = document.createElement("summary");
@@ -455,7 +565,7 @@ async function runFullCheck() {
             ? "通常API・R18 APIとも未検出／検索除外リスト登録済み"
             : "通常API・R18 APIとも未検出／検索除外リスト未登録・要確認"
           )
-        ).join("\\n")
+        ).join("\n")
       : "API未検出作品はありません。";
     $("missingReport").value = missingText;
     $("copyMissing").disabled = missingRows.length === 0;
@@ -463,22 +573,32 @@ async function runFullCheck() {
       "件（検索除外 " + counts["検索除外・未検出"] +
       "件／要確認 " + counts["要確認・未検出"] + "件）。削除確定ではありません。";
 
-    $("fullSummary").textContent = "入力 " + codes.length + "件 ／ 通常API取得 " + counts["通常API取得"] +
+    $("fullSummary").textContent = "判定済み " + allResults.length + "/" + codes.length +
+      "件 ／ 通常API取得 " + counts["通常API取得"] +
       "件 ／ R18 API取得 " + counts["R18 API取得"] + "件 ／ 検索除外・未検出 " +
       counts["検索除外・未検出"] + "件 ／ 要確認・未検出 " + counts["要確認・未検出"] + "件";
-    $("fullStatus").textContent = "全件判定完了。100件単位で照会し、" + batches.length +
-      "バッチすべての結果をブラウザに一時保存しました。GitHubへの保存はまだ行っていません。";
-    loadAtomFailures();
+
+    if (done.size === batches.length) {
+      $("fullStatus").textContent = "全件判定完了。全 " + batches.length +
+        "バッチの結果を診断専用IndexedDBへ保存しました。GitHub・本棚DBへの書き込みは行っていません。";
+      loadAtomFailures();
+    } else {
+      const nextPending = batches.map((_, index) => index).find(index => !done.has(index));
+      $("fullStatus").textContent = "今回のブロックが完了しました。自動停止しています。\n完了 " +
+        done.size + "/" + batches.length + "バッチ（" + allResults.length + "/" + codes.length +
+        "件）。次は「次の30バッチを実行／再開」を押してください。" +
+        (nextPending === undefined ? "" : "\n次の開始位置：" + (nextPending + 1) + "バッチ目");
+    }
   } catch (error) {
     $("fullStatus").textContent = "照会を中断しました：" + (error.message || String(error)) +
-      " 完了済みバッチは一時保存されています。同じNコード一覧で再開できます。";
-    $("fullSummary").textContent = "完了済み " + done.size + "/" + batches.length + "バッチ。未完了分は未検出扱いにしていません。";
+      "\n保存済みの完了バッチは保持されています。同じNコード一覧で再開できます。";
+    $("fullSummary").textContent = "保存済み " + done.size + "/" + batches.length +
+      "バッチ。未完了分は未検出扱いにしていません。";
   } finally {
+    if (diagnosticDB) diagnosticDB.close();
     $("runFullCheck").disabled = false;
-
   }
 }
-
 
 const ATOM_AUDIT_KEY = "tomotaYomu_diagnostic_atom_audit_v1";
 const WORK_AUDIT_KEY = "tomotaYomu_diagnostic_work_audit_v1";
@@ -660,14 +780,26 @@ async function loadAuthorWorks(author) {
 }
 
 $("runFullCheck").addEventListener("click", runFullCheck);
-$("clearFullCheck").addEventListener("click", () => {
-  localStorage.removeItem(FULL_CHECK_KEY);
-  $("fullStatus").textContent = "一時進捗を消去しました。次回は最初から判定します。";
-  $("fullSummary").textContent = "";
-  $("fullResults").replaceChildren();
-  $("missingReport").value = "";
-  $("copyMissing").disabled = true;
-  $("missingStatus").textContent = "";
+$("clearFullCheck").addEventListener("click", async () => {
+  const button = $("clearFullCheck");
+  button.disabled = true;
+  let db;
+  try {
+    db = await openDiagnosticDB();
+    await clearDiagnosticState(db);
+    try { localStorage.removeItem(FULL_CHECK_KEY); } catch (_) {}
+    $("fullStatus").textContent = "診断専用の一時進捗を消去しました。次回は最初から判定します。";
+    $("fullSummary").textContent = "";
+    $("fullResults").replaceChildren();
+    $("missingReport").value = "";
+    $("copyMissing").disabled = true;
+    $("missingStatus").textContent = "";
+  } catch (error) {
+    $("fullStatus").textContent = "一時進捗を消去できませんでした：" + (error.message || String(error));
+  } finally {
+    if (db) db.close();
+    button.disabled = false;
+  }
 });
 
 $("copyMissing").addEventListener("click", async () => {

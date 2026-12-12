@@ -17,7 +17,7 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <p class="lead">本棚作品のNコード抽出、API照会、作者Atom取得失敗の確認に使う診断ページの運用と安全方針。</p>
 
 <section class="card current">
-<strong>現行構成｜2026/11/14確認</strong>
+<strong>現行構成｜2026/12/13更新</strong>
 <p>画面：<code>tools/diagnostic/ncode_extract.html</code></p>
 <p>作品データは新DB <code>tomotaYomuWorksDB</code> version 2 の <code>works</code> を読み取る。DBが存在しない場合や構造が想定外の場合は処理を中止し、DBを新規作成しない。</p>
 <p><a href="../../tools/diagnostic/ncode_extract.html">判定センターを開く ↗</a></p>
@@ -37,12 +37,12 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <tr><th>項目</th><th>現行コードでの接続</th></tr>
 <tr><td>作品DB</td><td><code>tomotaYomuWorksDB</code> v2 / <code>works</code>。<code>site === "narou"</code> の作品を抽出。</td></tr>
 <tr><td>検索除外</td><td>localStorage <code>tomotaYomu_search_excluded_ncodes_v1</code> を読み取り。</td></tr>
-<tr><td>全件判定の進捗</td><td>localStorage <code>tomotaYomu_diagnostic_fullcheck_v1</code>。</td></tr>
+<tr><td>全件判定の進捗</td><td>診断専用IndexedDB <code>tomotaYomuDiagnosticDB</code> / <code>records</code> ストア。キーは <code>fullcheck</code>。旧localStorage <code>tomotaYomu_diagnostic_fullcheck_v1</code> が残っている場合は、初回実行時にIndexedDBへ移行する。</td></tr>
 <tr><td>作者確認記録</td><td>localStorage <code>tomotaYomu_diagnostic_atom_audit_v1</code>。</td></tr>
 <tr><td>作品確認記録</td><td>localStorage <code>tomotaYomu_diagnostic_work_audit_v1</code>。</td></tr>
 <tr><td>Atom入力</td><td>公開JSON <code>data/atom/author-feeds.json</code>。</td></tr>
 </table>
-<p class="small">診断進捗・確認記録は診断ページを開いたブラウザのlocalStorageに保存される。別ブラウザ・別端末とは自動同期しない。判定センターは旧DBの <code>shelf_placement</code> / <code>works_cache</code> / <code>authors</code> を現行作品の正本として使用しない。</p>
+<p class="small">全件判定の進捗は診断専用IndexedDBへ保存する。作者・作品の確認記録はlocalStorageに保存される。いずれも別ブラウザ・別端末とは自動同期しない。判定センターは旧DBの <code>shelf_placement</code> / <code>works_cache</code> / <code>authors</code> を現行作品の正本として使用しない。</p>
 
 <h2>3. 主な機能</h2>
 <h3>① 新DBからNコードを抽出</h3>
@@ -57,8 +57,10 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <h3>③ 全件判定（再開対応）</h3>
 <ul>
 <li>100件単位に分けて照会する。</li>
+<li>1回のボタン操作では最大30バッチ（最大3,000作品）を処理し、ブロック完了後に自動停止する。続きは同じボタンを押して実行する。</li>
 <li>通常APIで見つからなかったコードをR18 APIでも照会する。</li>
-<li>途中結果を診断専用localStorageへ保存し、同じ対象一覧で再開できる。</li>
+<li>バッチごとの完了結果を診断専用IndexedDBへ保存し、同じ対象一覧で再開できる。</li>
+<li>旧localStorageの進捗がある場合はIndexedDBへ移行し、保存完了後に旧キーを除去する。</li>
 <li>進捗の消去操作は診断専用の一時進捗だけを対象とする。作品DBの削除ではない。</li>
 </ul>
 <h3>④ Atom取得失敗の確認</h3>
@@ -103,7 +105,7 @@ main{width:min(100%,780px);margin:auto;padding:22px 16px 52px}h1{font-size:24px;
 <section class="card current">
 <ul>
 <li>作品DB <code>tomotaYomuWorksDB</code> は読み取り専用で開く。作品・棚の追加・変更・削除をしない。</li>
-<li>診断専用の進捗・確認記録だけをlocalStorageへ保存する。</li>
+<li>全件判定の進捗は診断専用IndexedDBへ保存し、作者・作品の確認記録はlocalStorageへ保存する。</li>
 <li>検索除外リストは読み取り専用。診断ページから正本を書き換えない。</li>
 <li>作者・作品を自動削除しない。</li>
 <li>判定結果だけを根拠に本棚データを変更しない。</li>
