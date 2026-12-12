@@ -325,6 +325,10 @@ function normalizeApiDate(value,label){
 }
 $("fetchApi").addEventListener("click",async()=>{
  const btn=$("fetchApi");btn.disabled=true;
+ apiPreparedWorks=[];apiPreparedFailures=[];lastRegistrationResult=null;
+ $("registerWorks").disabled=true;
+ $("registerPreview").textContent="API取得・検証中です。完了まで登録できません。";
+ $("registerResult").textContent="まだ登録していません。";$("registerStats").classList.add("hidden");
  $("apiStageStatus").className="status";$("apiStageStatus").textContent="作品URLの区分に従って、全年齢API・R18 APIから取得しています…";
  $("apiFailureList").textContent="";$("apiStageStats").classList.add("hidden");
  const candidates=[...analyzedNewCandidates],results=new Map(),failures=[];
