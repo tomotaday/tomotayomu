@@ -228,11 +228,12 @@ function parsePlainMetadata(raw){
   }
   // 短編の作品情報ページは「タイトル」「短編」が独立した行で表示され、
   // 連載作品のような「短編(全1エピソード)」形式ではない。
-  if(line==="短編"){
-   data.status="短編";
+  if(/^(?:R18)?短編$/.test(line)){
+   // 通常短編は「短編」、ムーンライト等のR18短編は「R18短編」と表示される。
+   data.status=line;
    data.general_all_no="1";
    if(!data.title){
-    const previous=[...lines.slice(0,i)].reverse().map(clean).find(v=>v&&!/^(?:コピー|Tweet|LINEで送る|ログイン|作品情報|感想|レビュー|ブックマークに追加|↓|↑ページトップへ)$/.test(v));
+    const previous=[...lines.slice(0,i)].reverse().map(clean).find(v=>v&&!/^(?:コピー|Tweet|LINEで送る|ログイン|作品情報|感想|レビュー|ブックマークに追加|Xブックマークに追加|Xブックマーク機能を使うにはログインしてください。|↓|↑ページトップへ)$/.test(v));
     if(previous&&!labelOf(previous))data.title=previous;
    }
    current="";
