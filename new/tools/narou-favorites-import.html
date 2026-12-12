@@ -54,7 +54,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 
 <section class="notice">
 <strong>🔒 安全モード：読み取り・照合のみ</strong>
-このページはJSONファイルの読み込みと、既存DBとの照合だけを行います。作品DBへの追加・更新・削除は一切行いません。まずiPhone実機で受信内容と判定結果を確認します。
+このページはJSONファイルの読み込みと、既存DBとの照合だけを行います。JSON照合・API取得中は作品DBへの書き込みを行いません。登録ボタンを押し、確認ダイアログで承認した場合に限り、新規作品を追加します。既存作品の更新・削除は行いません。
 </section>
 
 <section>
@@ -125,8 +125,23 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 <p class="small">API取得後も自動登録は行いません。登録用データの検査と、ともたの最終承認を別段階にします。</p>
 </section>
 
+<section id="registerStage">
+<h2>7. 新規候補を一括登録</h2>
+<p>API取得・必須項目検証が全件成功した場合だけ登録できます。登録直前に正本DBを再確認し、既存Nコードは追加しません。</p>
+<div id="registerPreview" class="status">JSON照合とAPI取得を完了してください。</div>
+<div class="actions"><button id="registerWorks" type="button" disabled>新規候補を一括登録</button></div>
+<div id="registerResult" class="status" role="status" aria-live="polite">まだ登録していません。</div>
+<div id="registerStats" class="stats hidden">
+<div class="stat"><b id="registeredCount">0</b><span>今回登録</span></div>
+<div class="stat"><b id="skippedCount">0</b><span>既存のためスキップ</span></div>
+<div class="stat"><b id="failedCount">0</b><span>登録失敗</span></div>
+<div class="stat"><b id="afterDbCount">0</b><span>登録後のDB内なろう作品</span></div>
+</div>
+<p class="small">登録先：tomotaYomuWorksDB v2 / works。既存作品は上書きしません。登録先棚は、管理設定で「新規登録対象」に指定された棚（未指定の場合は未分類）です。しおりは未設定（null）で登録します。</p>
+</section>
+
 <section>
-<h2>7. 今回の確認範囲</h2>
+<h2>8. 今回の確認範囲</h2>
 <ul>
 <li>カテゴリー番号による受信制限はありません。JSON内のカテゴリー番号をそのまま記録し、ページ番号などの基本形式を検証します。</li>
 <li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
@@ -136,7 +151,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 </ul>
 <p class="small">このページは旧DB <code>tomotaYomuDB</code> を開きません。既存作品の内容・しおり・棚・登録日時などを変更しません。</p>
 </section>
-<footer>新ともたよむ / お気に入りJSON受信テスト。DBへの書き込み機能は未搭載です。</footer>
+<footer>新ともたよむ / お気に入りJSON受信・一括登録。登録はユーザーの明示操作後にのみ実行します。</footer>
 </main>
 <script>
 "use strict";
@@ -147,7 +162,11 @@ const EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
 const $=id=>document.getElementById(id);
 let selectedFiles=[];
 let analyzedNewCandidates=[];
+let apiPreparedWorks=[];
+let apiPreparedFailures=[];
+let lastRegistrationResult=null;
 $("files").addEventListener("change",()=>{
+ apiPreparedWorks=[];apiPreparedFailures=[];lastRegistrationResult=null;$("registerWorks").disabled=true;$("registerPreview").textContent="JSONを再照合してAPI取得してください。";$("registerResult").textContent="まだ登録していません。";$("registerStats").classList.add("hidden");
  selectedFiles=[...$("files").files];
  $("analyze").disabled=selectedFiles.length===0;
  $("fileNames").innerHTML="";
@@ -157,6 +176,8 @@ $("files").addEventListener("change",()=>{
 });
 $("reset").addEventListener("click",()=>{
  selectedFiles=[];$("files").value="";$("fileNames").innerHTML="";
+ analyzedNewCandidates=[];apiPreparedWorks=[];apiPreparedFailures=[];lastRegistrationResult=null;
+ $("registerWorks").disabled=true;$("registerPreview").textContent="JSON照合とAPI取得を完了してください。";$("registerResult").textContent="まだ登録していません。";$("registerStats").classList.add("hidden");
  ["summary","details","candidates","matchedWorks"].forEach(id=>$(id).classList.add("hidden"));
  $("analyze").disabled=true;$("status").className="status";$("status").textContent="選択・結果をクリアしました。";
 });
@@ -255,6 +276,8 @@ $("analyze").addEventListener("click",async()=>{
   $("excludedSummary").textContent="検索除外 "+matched.excluded.length+"作品を表示";
   $("matchedWorks").classList.remove("hidden");
   analyzedNewCandidates=uniqueRows.filter(x=>x.state==="new");
+  apiPreparedWorks=[];apiPreparedFailures=[];lastRegistrationResult=null;
+  $("registerWorks").disabled=true;$("registerPreview").textContent="新規候補のAPI取得・検証を完了してください。";$("registerResult").textContent="まだ登録していません。";$("registerStats").classList.add("hidden");
   $("fetchApi").disabled=analyzedNewCandidates.length===0;
   setNum("total",total);setNum("unique",uniqueRows.length);setNum("newCount",counts.new);setNum("existsCount",counts.exists);setNum("excludedCount",counts.excluded);setNum("dupCount",duplicates);setNum("invalidCount",invalid+errors.length);setNum("dbCount",existing.length);
   $("dbStatus").textContent="既存DB：tomotaYomuWorksDB v2 / works（読み取り専用）。検索除外Nコード："+excluded.size+"件。"+(errors.length?"読み込み失敗："+errors.join(" / "):"");
@@ -358,6 +381,8 @@ $("fetchApi").addEventListener("click",async()=>{
   $("apiMissingCount").textContent=failures.filter(x=>x.reason.includes("APIから作品レコードなし")).length;
   $("apiInvalidCount").textContent=failures.length-$("apiMissingCount").textContent;
   $("apiStageStats").classList.remove("hidden");
+  apiPreparedWorks=[...results.values()];
+  apiPreparedFailures=[...failures];
   const normalSuccess=[...results.values()].filter(x=>!x.isR18).length;
   const r18Success=results.size-normalSuccess;
   $("apiFailureList").innerHTML="";
@@ -379,9 +404,105 @@ $("fetchApi").addEventListener("click",async()=>{
   $("apiStageStatus").textContent=failures.length?
    "API取得・検証完了。ただし未取得またはエラーがあるため、登録準備は未完了です。":
    "API取得・検証完了。"+results.size+"作品（全年齢 "+normalSuccess+" / R18 "+r18Success+"）の登録用データを作成できました。DBへの書き込みは行っていません。";
+  $("registerPreview").textContent=failures.length?
+   "API未取得・検証エラーが "+failures.length+"件あるため、一括登録できません。JSON照合からやり直すか、エラーを解消してください。":
+   "登録予定："+results.size+"作品（全年齢 "+normalSuccess+" / R18 "+r18Success+"）。登録ボタンを押すと、DBを再照合してから確認ダイアログを表示します。";
+  $("registerWorks").disabled=failures.length>0||results.size!==candidates.length||results.size===0;
  }catch(e){
   $("apiStageStatus").className="status error";$("apiStageStatus").textContent="API取得を完了できませんでした："+e.message;
  }finally{btn.disabled=analyzedNewCandidates.length===0}
+});
+
+async function registerPreparedWorks(){
+ if(apiPreparedFailures.length||!apiPreparedWorks.length||apiPreparedWorks.length!==analyzedNewCandidates.length){
+  throw new Error("API取得・検証が全件成功していません。登録を停止しました。");
+ }
+ const db=await new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME);
+  req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("既存DBが見つからないかversion不一致です。DBの新規作成は行いません。"))};
+  req.onsuccess=()=>{const d=req.result;if(d.version!==DB_VERSION||!d.objectStoreNames.contains(STORE_NAME)||!d.objectStoreNames.contains("shelves")){d.close();reject(new Error("DB構造が想定外です。登録を停止しました。"));return}resolve(d)};
+  req.onerror=()=>reject(req.error||new Error("DBを開けませんでした"));
+ });
+ try{
+  const [existingRows,shelves]=await Promise.all([
+   new Promise((resolve,reject)=>{const tx=db.transaction(STORE_NAME,"readonly"),req=tx.objectStore(STORE_NAME).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("登録前DB照合に失敗"))}),
+   new Promise((resolve,reject)=>{const tx=db.transaction("shelves","readonly"),req=tx.objectStore("shelves").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("棚情報の読み込みに失敗"))})
+  ]);
+  const existingIds=new Set(existingRows.map(x=>String(x?.id||"")));
+  const existingCodes=new Set(existingRows.filter(x=>x?.site==="narou").map(x=>String(x.workId||"").toUpperCase()).filter(Boolean));
+  const fresh=apiPreparedWorks.filter(w=>!existingIds.has("narou:"+w.ncode)&&!existingCodes.has(w.ncode));
+  const skipped=apiPreparedWorks.length-fresh.length;
+  if(!fresh.length) return {registered:0,skipped,failed:0,totalNarou:existingRows.filter(x=>x?.site==="narou").length};
+  const targetShelf=shelves.find(x=>x?.work_add_target===true)||null;
+  const byAuthorName=new Map();
+  existingRows.filter(x=>x?.site==="narou"&&x.authorId).forEach(x=>{
+   const key=(x.authorType==="r18"?"r18":"normal")+"|"+String(x.authorName||"").trim();
+   if(!byAuthorName.has(key))byAuthorName.set(key,new Set());
+   byAuthorName.get(key).add(String(x.authorId).trim());
+  });
+  const prepared=fresh.map(w=>{
+   const key=(w.isR18?"r18":"normal")+"|"+String(w.authorName||"").trim();
+   const ids=[...(byAuthorName.get(key)||[])];
+   const matchedAuthorId=ids.length===1?ids[0]:"";
+   return {
+    id:"narou:"+w.ncode,site:"narou",workId:w.ncode,
+    title:String(w.title||""),authorName:String(w.authorName||""),
+    authorId:w.isR18?"":matchedAuthorId,
+    authorType:w.isR18?"r18":"normal",
+    authorUrl:"",authorManageName:"",authorKana:"",authorKanaChecked:false,
+    shelfId:String(targetShelf?.shelf_id||""),bookmark:null,
+    registeredAt:new Date().toISOString(),registeredAtType:"actual",
+    url:w.url,synopsis:String(w.synopsis||""),
+    status:w.status,episodeCount:w.episodeCount,
+    publishedAt:w.publishedAt,lastPublishedAt:w.lastPublishedAt,
+    siteData:{isR18:Boolean(w.isR18),noveltype:w.noveltype,end:w.end}
+   };
+  });
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction(STORE_NAME,"readwrite"),store=tx.objectStore(STORE_NAME);
+   let pending=prepared.length,inserted=0,skippedRace=0;
+   prepared.forEach(row=>{
+    const req=store.add(row);
+    req.onsuccess=()=>{inserted++;pending--};
+    req.onerror=ev=>{
+     if(req.error?.name==="ConstraintError"){ev.preventDefault();ev.stopPropagation();skippedRace++;pending--;return}
+     try{tx.abort()}catch(e){}
+    };
+   });
+   tx.oncomplete=()=>resolve({inserted,skippedRace});
+   tx.onerror=()=>reject(tx.error||new Error("一括登録トランザクションに失敗しました"));
+   tx.onabort=()=>reject(tx.error||new Error("一括登録を中止しました。部分登録はコミットされていません。"));
+  }).then(result=>{lastRegistrationResult=result;});
+  const after=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(STORE_NAME,"readonly"),req=tx.objectStore(STORE_NAME).getAll();
+   req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("登録後照合に失敗"));
+  });
+  const actual=after.filter(x=>x?.site==="narou").length;
+  const checkIds=new Set(after.map(x=>String(x?.id||"")));
+  const missing=prepared.filter(x=>!checkIds.has(x.id)).length;
+  return {registered:lastRegistrationResult.inserted,skipped:skipped+lastRegistrationResult.skippedRace,failed:missing,totalNarou:actual};
+ }finally{db.close()}
+}
+$("registerWorks").addEventListener("click",async()=>{
+ if($("registerWorks").disabled)return;
+ const normal=apiPreparedWorks.filter(x=>!x.isR18).length,r18=apiPreparedWorks.length-normal;
+ const message="本番DB tomotaYomuWorksDB v2 / works に、新規候補を一括登録します。\n\n登録予定："+apiPreparedWorks.length+"作品\n全年齢："+normal+"作品\nR18："+r18+"作品\n\n登録直前に既存Nコードを再照合し、既存作品は上書きしません。実行しますか？";
+ if(!window.confirm(message))return;
+ $("registerWorks").disabled=true;
+ $("registerResult").className="status";$("registerResult").textContent="登録中です。ページを閉じずにお待ちください…";
+ try{
+  const result=await registerPreparedWorks();
+  $("registeredCount").textContent=result.registered;
+  $("skippedCount").textContent=result.skipped;
+  $("failedCount").textContent=result.failed;
+  $("afterDbCount").textContent=result.totalNarou;
+  $("registerStats").classList.remove("hidden");
+  $("registerResult").className="status "+(result.failed?"error":"ok");
+  $("registerResult").textContent="登録処理完了。今回登録 "+result.registered+"件、既存のためスキップ "+result.skipped+"件、登録後確認で不足 "+result.failed+"件。DB内なろう作品 "+result.totalNarou+"件。";
+  if(!result.failed){$("registerPreview").textContent="このAPI取得結果の登録処理は完了しました。再登録を防ぐため、JSONから照合をやり直してください。";}
+ }catch(e){
+  $("registerResult").className="status error";$("registerResult").textContent="登録を完了できませんでした："+e.message+"。DBを再照合してください。";
+ }finally{$("registerWorks").disabled=true}
 });
 
 </script>
