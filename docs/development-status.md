@@ -847,3 +847,14 @@
 - 修正commit：`bcb931be2c9f94cc9674a6c7a9ff2ead8d6cb020`。
 - GitHub上のコード反映を確認。iPhone実機での再読込・登録テストはこれから。実作品のDB登録は未実施。
 - ガイド：[なろう検索除外作品の短編・R18短編登録ガイド](guides/narou-search-excluded-short-story-registration.html)。
+
+
+## 2026-12-12：なろうお気に入り照合結果に作品Webリンク一覧を追加
+
+- 対象：`new/tools/narou-favorites-import.html`。
+- 照合結果の「登録済み」「検索除外」について、JSON内で検証済みの作品URLを使い、Nコード・作品タイトル・作品Webページへのリンクを一覧表示する機能を追加。
+- 「登録済み」は、検索除外リストに該当せず、正本DB `tomotaYomuWorksDB` v2 / `works` に存在する作品。「検索除外」は localStorage `tomotaYomu_search_excluded_ncodes_v1` にNコードが存在する作品。現行の分類順は検索除外を優先するため、両一覧は重複しない。
+- 一覧は折りたたみ表示。リンクは受信JSONのURL（読み込み時にHTTPS・許可ドメイン・Nコード一致を検証済み）を利用する。URLを推測生成せず、JSONの作品URLをそのまま使う。
+- DB・検索除外localStorageへの書き込みは行わない。照合機能は引き続き読み取り専用。
+- 関連commit：`f0f931de3f0b2dc59e7556522730453a3ed97c76`（一覧追加）、`778c526b415fd4be6cd42a492e0883ac33f647e3`（見出し番号・リセット対応）。
+- GitHub上の反映確認後、iPhone実機での表示・リンク確認は未実施。JSONを再読み込みして35件・2件の一覧と作品リンクを確認する。
