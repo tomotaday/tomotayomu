@@ -90,8 +90,23 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 <ol id="candidateList" class="worklist"></ol>
 </section>
 
+<section id="apiStage">
+<h2>5. なろうAPI取得・登録データ準備</h2>
+<p>新規候補のNコードを全年齢APIで照会し、作品情報を取得します。この段階ではAPI取得と検査だけを行い、作品DBには書き込みません。</p>
+<div class="actions"><button id="fetchApi" type="button" disabled>新規候補のAPIデータを取得</button></div>
+<div id="apiStageStatus" class="status">先にJSON照合を完了してください。</div>
+<div id="apiStageStats" class="stats hidden">
+<div class="stat"><b id="apiCandidateCount">0</b><span>API照会対象</span></div>
+<div class="stat"><b id="apiSuccessCount">0</b><span>取得・検証成功</span></div>
+<div class="stat"><b id="apiMissingCount">0</b><span>API未取得</span></div>
+<div class="stat"><b id="apiInvalidCount">0</b><span>データ検証エラー</span></div>
+</div>
+<div id="apiFailureList" class="small"></div>
+<p class="small">API取得後も自動登録は行いません。登録用データの検査と、ともたの最終承認を別段階にします。</p>
+</section>
+
 <section>
-<h2>5. 今回の確認範囲</h2>
+<h2>6. 今回の確認範囲</h2>
 <ul>
 <li>カテゴリー番号による受信制限はありません。JSON内のカテゴリー番号をそのまま記録し、ページ番号などの基本形式を検証します。</li>
 <li>ファイル内のNコード・タイトル・作品URLを検証します。</li>
@@ -111,6 +126,7 @@ const STORE_NAME="works";
 const EXCLUDED_KEY="tomotaYomu_search_excluded_ncodes_v1";
 const $=id=>document.getElementById(id);
 let selectedFiles=[];
+let analyzedNewCandidates=[];
 $("files").addEventListener("change",()=>{
  selectedFiles=[...$("files").files];
  $("analyze").disabled=selectedFiles.length===0;
@@ -200,6 +216,8 @@ $("analyze").addEventListener("click",async()=>{
    fileSummaries.push({...p,valid,duplicates:dups,invalid:bad});
   });
   const counts={new:0,exists:0,excluded:0};uniqueRows.forEach(x=>counts[x.state]++);
+  analyzedNewCandidates=uniqueRows.filter(x=>x.state==="new");
+  $("fetchApi").disabled=analyzedNewCandidates.length===0;
   setNum("total",total);setNum("unique",uniqueRows.length);setNum("newCount",counts.new);setNum("existsCount",counts.exists);setNum("excludedCount",counts.excluded);setNum("dupCount",duplicates);setNum("invalidCount",invalid+errors.length);setNum("dbCount",existing.length);
   $("dbStatus").textContent="既存DB：tomotaYomuWorksDB v2 / works（読み取り専用）。検索除外Nコード："+excluded.size+"件。"+(errors.length?"読み込み失敗："+errors.join(" / "):"");
   $("fileDetails").innerHTML="";
@@ -222,6 +240,75 @@ $("analyze").addEventListener("click",async()=>{
  }catch(e){$("status").className="status error";$("status").textContent="照合できませんでした："+e.message}
  finally{$("analyze").disabled=selectedFiles.length===0}
 });
+
+function narouJsonp(url){
+ return new Promise((resolve,reject)=>{
+  const cb="tomotaFavoritesApi_"+Date.now()+"_"+Math.random().toString(36).slice(2);
+  const script=document.createElement("script");
+  const timer=setTimeout(()=>{cleanup();reject(new Error("API応答タイムアウト"))},25000);
+  function cleanup(){clearTimeout(timer);try{script.remove()}catch(e){};try{delete window[cb]}catch(e){window[cb]=undefined}}
+  window[cb]=data=>{cleanup();resolve(data)};
+  script.onerror=()=>{cleanup();reject(new Error("API通信エラー"))};
+  script.src=url+"&out=jsonp&callback="+cb+"&_cb="+Date.now();
+  document.head.appendChild(script);
+ });
+}
+function normalizeApiDate(value,label){
+ const s=String(value||"").trim(),m=s.match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?::(\d{2}))?$/);
+ if(!m)throw new Error(label+"の形式不正");
+ const [y,mo,d,h,mi,se]=[m[1],m[2],m[3],m[4],m[5],m[6]||"00"].map(Number);
+ const dt=new Date(y,mo-1,d,h,mi,se);
+ if(dt.getFullYear()!==y||dt.getMonth()!==mo-1||dt.getDate()!==d||h>23||mi>59||se>59)throw new Error(label+"が実在しない日時");
+ return y+"/"+String(mo).padStart(2,"0")+"/"+String(d).padStart(2,"0")+" "+String(h).padStart(2,"0")+":"+String(mi).padStart(2,"0");
+}
+$("fetchApi").addEventListener("click",async()=>{
+ const btn=$("fetchApi");btn.disabled=true;
+ $("apiStageStatus").className="status";$("apiStageStatus").textContent="全年齢APIから作品情報を取得しています…";
+ $("apiFailureList").textContent="";$("apiStageStats").classList.add("hidden");
+ const candidates=[...analyzedNewCandidates],results=new Map(),failures=[];
+ try{
+  for(let i=0;i<candidates.length;i+=100){
+   const batch=candidates.slice(i,i+100),codes=batch.map(x=>x.ncode);
+   $("apiStageStatus").textContent="API照会中… "+Math.min(i+batch.length,candidates.length)+" / "+candidates.length+"件";
+   let data;
+   try{
+    const url="https://api.syosetu.com/novelapi/api/?ncode="+encodeURIComponent(codes.join("-"))+"&lim=500";
+    data=await narouJsonp(url);
+    if(!Array.isArray(data))throw new Error("応答形式が不正です");
+   }catch(e){batch.forEach(x=>failures.push({code:x.ncode,reason:e.message}));continue}
+   const rows=data.filter(x=>x&&x.ncode),byCode=new Map(rows.map(x=>[String(x.ncode).toUpperCase(),x]));
+   for(const candidate of batch){
+    const raw=byCode.get(candidate.ncode);
+    if(!raw){failures.push({code:candidate.ncode,reason:"APIから作品レコードなし"});continue}
+    try{
+     if(String(raw.title||"").trim()===""||String(raw.writer||"").trim()===""||typeof raw.story!=="string")throw new Error("タイトル・作者名・あらすじ不足");
+     const userid=Number(raw.userid),novelType=Number(raw.novel_type),end=Number(raw.end),episodeCount=Number(raw.general_all_no);
+     if(!Number.isInteger(userid)||userid<1)throw new Error("作者ID不正");
+     if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("総話数不正");
+     let status="";
+     if(novelType===2&&end===0)status="短編";
+     else if(novelType===1&&end===0)status="完結";
+     else if(novelType===1&&end===1)status="連載中";
+     else throw new Error("作品状態を判定できません");
+     const publishedAt=normalizeApiDate(raw.general_firstup,"初回掲載日時");
+     const lastPublishedAt=normalizeApiDate(raw.general_lastup,"最新掲載日時");
+     results.set(candidate.ncode,{ncode:candidate.ncode,title:raw.title,authorName:raw.writer,authorId:String(userid),synopsis:raw.story,status,episodeCount,publishedAt,lastPublishedAt,noveltype:novelType,end,url:"https://ncode.syosetu.com/"+candidate.ncode.toLowerCase()+"/"});
+    }catch(e){failures.push({code:candidate.ncode,reason:e.message})}
+   }
+  }
+  $("apiCandidateCount").textContent=candidates.length;
+  $("apiSuccessCount").textContent=results.size;
+  $("apiMissingCount").textContent=failures.filter(x=>x.reason==="APIから作品レコードなし").length;
+  $("apiInvalidCount").textContent=failures.length-$("apiMissingCount").textContent;
+  $("apiStageStats").classList.remove("hidden");
+  $("apiFailureList").textContent=failures.length?("取得・検証できなかった作品：\n"+failures.map(x=>x.code+"："+x.reason).join("\n")):"全候補のAPI取得・必須項目検証に成功しました。";
+  $("apiStageStatus").className="status "+(failures.length?"error":"ok");
+  $("apiStageStatus").textContent=failures.length?"API取得・検証完了。ただし未取得またはエラーがあるため、登録準備は未完了です。":"API取得・検証完了。"+results.size+"作品の登録用データを作成できました。DBへの書き込みは行っていません。";
+ }catch(e){
+  $("apiStageStatus").className="status error";$("apiStageStatus").textContent="API取得を完了できませんでした："+e.message;
+ }finally{btn.disabled=analyzedNewCandidates.length===0}
+});
+
 </script>
 </body>
 </html>
