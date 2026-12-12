@@ -112,10 +112,12 @@ $("compare").addEventListener("click",async()=>{
   const excluded=excludedCodes();const favoriteMap=new Map();let invalid=0;const fileInfo=[];
   for(const file of chosen){try{const p=await parseFavorite(file);invalid+=p.invalid;fileInfo.push(file.name+"（"+p.rows.length+"件 / v"+p.version+" / "+(p.scope==="normal"?"全年齢":p.scope==="r18"?"R18":"旧形式")+" / カテゴリー"+p.category+" / "+p.page+"ページ）");for(const row of p.rows)if(!favoriteMap.has(row.code))favoriteMap.set(row.code,row)}catch(e){fileInfo.push(file.name+"：読込失敗 - "+e.message);invalid++}}
   if(!favoriteMap.size)throw new Error("有効なお気に入り作品がありません。JSONファイルを確認してください。");
-  const onlyA=[...excluded].filter(c=>!favoriteMap.has(c)).sort();
-  const onlyB=[...favoriteMap.keys()].filter(c=>!excluded.has(c)).sort();
-  const both=[...favoriteMap.keys()].filter(c=>excluded.has(c)).sort();
-  $("excludedTotal").textContent=excluded.size;$("favoriteTotal").textContent=favoriteMap.size;$("onlyExcluded").textContent=onlyA.length;$("onlyFavorite").textContent=onlyB.length;$("overlap").textContent=both.length;$("invalid").textContent=invalid;
+  const excludedForDiff=new Set([...excluded].filter(c=>!OWN_WORK_CODES.has(c)));
+  const favoritesForDiff=new Map([...favoriteMap].filter(([c])=>!OWN_WORK_CODES.has(c)));
+  const onlyA=[...excludedForDiff].filter(c=>!favoritesForDiff.has(c)).sort();
+  const onlyB=[...favoritesForDiff.keys()].filter(c=>!excludedForDiff.has(c)).sort();
+  const both=[...favoritesForDiff.keys()].filter(c=>excludedForDiff.has(c)).sort();
+  $("excludedTotal").textContent=excludedForDiff.size;$("favoriteTotal").textContent=favoritesForDiff.size;$("onlyExcluded").textContent=onlyA.length;$("onlyFavorite").textContent=onlyB.length;$("overlap").textContent=both.length;$("invalid").textContent=invalid;
   $("meta").textContent="読み込んだファイル："+fileInfo.join(" ／ ");
   $("aItems").innerHTML="";onlyA.forEach(code=>addWork($("aItems"),{code,url:linkOf(code)}));
   $("bItems").innerHTML="";onlyB.forEach(code=>addWork($("bItems"),favoriteMap.get(code)));
