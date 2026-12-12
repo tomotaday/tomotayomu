@@ -451,7 +451,7 @@ async function registerPreparedWorks(){
    return {
     id:"narou:"+w.ncode,site:"narou",workId:w.ncode,
     title:String(w.title||""),authorName:String(w.authorName||""),
-    authorId:w.isR18?"":matchedAuthorId,
+    authorId:w.isR18?"":(matchedAuthorId||String(w.authorId||"")),
     authorType:w.isR18?"r18":"normal",
     authorUrl:"",authorManageName:"",authorKana:"",authorKanaChecked:false,
     shelfId:String(targetShelf?.shelf_id||""),bookmark:null,
