@@ -166,7 +166,7 @@ function applyMetadata(data){
   .map(([k,v])=>k+"："+String(v).trim());
  document.getElementById("metadataSummary").textContent=summary.length?summary.join("\n"):"読み込める作品情報がありません。";
  document.getElementById("manualAuthorId").value=String(data.author_id||"");
- const required=["title","author","synopsis","status","general_all_no","general_firstup","general_lastup","disclosure"];
+ const required=["title","author","synopsis","status","general_all_no","general_firstup","disclosure"];
  const missing=required.filter(k=>data[k]===undefined||data[k]===null||String(data[k]).trim()==="");
  if(!ncode)missing.unshift("ncode");
 
@@ -295,7 +295,7 @@ async function saveManualWork(){
   const episodeCount=Number(String(data.general_all_no||"").replace(/,/g,""));
   if(!Number.isInteger(episodeCount)||episodeCount<1)throw new Error("メタデータのエピソード数が不正です。");
   const published=canonicalDate(data.general_firstup,"掲載日時");
-  const latest=canonicalDate(data.general_lastup,"最新掲載日時");
+  const latest=String(data.general_lastup??"").trim()?canonicalDate(data.general_lastup,"最新掲載日時"):null;
   const numeric=(key)=>{const value=String(data[key]??"").trim();if(!value)return null;if(!/^\d+$/.test(value))throw new Error(key+"の値が不正です。");return Number(value);};
    const end=status==="完結"?0:1,noveltype=status==="短編"?2:1;
   const work={ncode,title,writer,story:String(data.synopsis||"").trim(),site:data.site||"",author_type:data.author_type||"",noveltype:data.noveltype||noveltype,
