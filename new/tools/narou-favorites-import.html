@@ -34,6 +34,13 @@ button:disabled{opacity:.45}
 .pill{display:inline-block;padding:2px 7px;border-radius:999px;background:#eeeae2;font-size:11px;font-weight:750;margin-left:5px}
 .pill.new{background:#e3f0e5;color:#285b35}.pill.exists{background:#e9edf2;color:#44566c}.pill.excluded{background:#f7e8e5;color:#8c3027}.pill.duplicate{background:#f7f0d9;color:#725b1c}.pill.invalid{background:#eee;color:#555}
 .small{font-size:12px;color:var(--muted)}
+details.fold{border:1px solid var(--line);border-radius:10px;background:#fff;margin:8px 0;padding:10px 12px}
+details.fold>summary{cursor:pointer;font-weight:750;overflow-wrap:anywhere}
+details.fold[open]>summary{margin-bottom:9px}
+details.fold summary::marker{color:var(--accent)}
+.failure-item{padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.failure-item:last-child{border-bottom:0}
+.failure-item a{display:inline-block;margin-left:8px;color:#245e8c;font-weight:700}
 .hidden{display:none!important}
 footer{font-size:12px;color:var(--muted);padding:10px 3px}
 @media(min-width:560px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -87,7 +94,7 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 <section id="candidates" class="hidden">
 <h2>4. 新規候補の一覧</h2>
 <p class="small">ここに表示されるのは、既存DBに見つからず、検索除外にも登録されていないNコードです。まだ登録はされていません。</p>
-<ol id="candidateList" class="worklist"></ol>
+<details class="fold"><summary id="candidateSummary">新規候補を表示</summary><ol id="candidateList" class="worklist"></ol></details>
 </section>
 
 <section id="apiStage">
@@ -222,13 +229,14 @@ $("analyze").addEventListener("click",async()=>{
   $("dbStatus").textContent="既存DB：tomotaYomuWorksDB v2 / works（読み取り専用）。検索除外Nコード："+excluded.size+"件。"+(errors.length?"読み込み失敗："+errors.join(" / "):"");
   $("fileDetails").innerHTML="";
   fileSummaries.forEach(p=>{
-   const box=document.createElement("div");box.className="stat";box.style.margin="8px 0";
-   const h=document.createElement("strong");h.textContent=p.file;box.appendChild(h);
+   const box=document.createElement("details");box.className="fold";
+   const h=document.createElement("summary");h.textContent=p.file+"（"+p.actualCount+"件）";box.appendChild(h);
    const d=document.createElement("div");d.className="small";d.textContent="形式 v"+p.version+" / "+(p.scope==="legacy"?"旧形式（scope情報なし）":p.scope==="normal"?"全年齢": "R18")+" / カテゴリー "+p.category+" / "+p.page+"ページ目・JSON宣言 "+p.declaredCount+"件・実データ "+p.actualCount+"件・有効 "+p.valid+"件・ファイル内重複 "+p.duplicates+"件・形式エラー "+p.invalid+"件";box.appendChild(d);
    $("fileDetails").appendChild(box);
   });
   if(errors.length){const p=document.createElement("p");p.className="small";p.textContent="読み込みできなかったファイル："+errors.join(" / ");$("fileDetails").appendChild(p)}
   $("candidateList").innerHTML="";
+  $("candidateSummary").textContent="新規候補 "+counts.new+"件を表示";
   uniqueRows.filter(x=>x.state==="new").forEach(x=>{
    const li=document.createElement("li");li.textContent=x.ncode+" — "+x.title;
    const tag=document.createElement("span");tag.className="pill new";tag.textContent="新規候補";li.appendChild(tag);$("candidateList").appendChild(li);
@@ -272,7 +280,7 @@ $("fetchApi").addEventListener("click",async()=>{
   try{host=new URL(candidate.url).hostname.toLowerCase()}catch(e){}
   if(host==="ncode.syosetu.com")groups.normal.push(candidate);
   else if(host==="novel18.syosetu.com")groups.r18.push(candidate);
-  else failures.push({code:candidate.ncode,reason:"作品URLからAPI区分を判定できません"});
+  else failures.push({code:candidate.ncode,url:"https://ncode.syosetu.com/"+candidate.ncode.toLowerCase()+"/",reason:"作品URLからAPI区分を判定できません"});
  }
  try{
   for(const [type,group] of Object.entries(groups)){
@@ -285,11 +293,11 @@ $("fetchApi").addEventListener("click",async()=>{
      const url=apiBase+"?ncode="+encodeURIComponent(codes.join("-"))+"&lim=500";
      data=await narouJsonp(url);
      if(!Array.isArray(data))throw new Error("応答形式が不正です");
-    }catch(e){batch.forEach(x=>failures.push({code:x.ncode,reason:e.message}));continue}
+    }catch(e){batch.forEach(x=>failures.push({code:x.ncode,url:x.url,reason:e.message}));continue}
     const rows=data.filter(x=>x&&x.ncode),byCode=new Map(rows.map(x=>[String(x.ncode).toUpperCase(),x]));
     for(const candidate of batch){
      const raw=byCode.get(candidate.ncode);
-     if(!raw){failures.push({code:candidate.ncode,reason:"該当区分APIから作品レコードなし"});continue}
+     if(!raw){failures.push({code:candidate.ncode,url:candidate.url,reason:"該当区分APIから作品レコードなし"});continue}
      try{
       if(String(raw.ncode).toUpperCase()!==candidate.ncode)throw new Error("Nコード不一致");
       if(String(raw.title||"").trim()===""||String(raw.writer||"").trim()===""||typeof raw.story!=="string")throw new Error("タイトル・作者名・あらすじ不足");
@@ -310,7 +318,7 @@ $("fetchApi").addEventListener("click",async()=>{
        synopsis:raw.story,status,episodeCount,publishedAt,lastPublishedAt,
        noveltype:novelType,end,url:candidate.url
       });
-     }catch(e){failures.push({code:candidate.ncode,reason:e.message})}
+     }catch(e){failures.push({code:candidate.ncode,url:candidate.url,reason:e.message})}
     }
    }
   }
@@ -321,8 +329,21 @@ $("fetchApi").addEventListener("click",async()=>{
   $("apiStageStats").classList.remove("hidden");
   const normalSuccess=[...results.values()].filter(x=>!x.isR18).length;
   const r18Success=results.size-normalSuccess;
-  $("apiFailureList").textContent="取得成功内訳：全年齢 "+normalSuccess+"件 / R18 "+r18Success+"件。"+
-   (failures.length?"\n取得・検証できなかった作品：\n"+failures.map(x=>x.code+"："+x.reason).join("\n"):"\n全候補のAPI取得・必須項目検証に成功しました。");
+  $("apiFailureList").innerHTML="";
+  const breakdown=document.createElement("p");breakdown.className="small";breakdown.textContent="取得成功内訳：全年齢 "+normalSuccess+"件 / R18 "+r18Success+"件。";$("apiFailureList").appendChild(breakdown);
+  if(failures.length){
+   const fold=document.createElement("details");fold.className="fold";
+   const summary=document.createElement("summary");summary.textContent="取得・検証できなかった作品 "+failures.length+"件を表示";fold.appendChild(summary);
+   failures.forEach(x=>{
+    const item=document.createElement("div");item.className="failure-item";
+    const label=document.createElement("strong");label.textContent=x.code+"："+x.reason;item.appendChild(label);
+    const link=document.createElement("a");link.href=x.url||("https://ncode.syosetu.com/"+x.code.toLowerCase()+"/");link.target="_blank";link.rel="noopener noreferrer";link.textContent="作品Webページ ↗";item.appendChild(link);
+    fold.appendChild(item);
+   });
+   $("apiFailureList").appendChild(fold);
+  }else{
+   const ok=document.createElement("p");ok.className="small";ok.textContent="全候補のAPI取得・必須項目検証に成功しました。";$("apiFailureList").appendChild(ok);
+  }
   $("apiStageStatus").className="status "+(failures.length?"error":"ok");
   $("apiStageStatus").textContent=failures.length?
    "API取得・検証完了。ただし未取得またはエラーがあるため、登録準備は未完了です。":
