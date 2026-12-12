@@ -195,7 +195,7 @@ const META_LABELS=[
  {key:"general_all_no",labels:["エピソード数","全話数","話数","general_all_no","episode_count"]},
  {key:"site",labels:["掲載サイト","サイト","site"]},
  {key:"general_firstup",labels:["初回掲載日時","初回掲載日","初回投稿日","掲載日時","掲載日","general_firstup","published_at"]},
- {key:"general_lastup",labels:["最新掲載日時","最新話掲載日時","最終話掲載日時","最終掲載日時","最終掲載日","最新掲載日","general_lastup","latest_episode_at"]},
+ {key:"general_lastup",labels:["最終更新日","最終更新日時","最新掲載日時","最新話掲載日時","最終話掲載日時","最終掲載日時","最終掲載日","最新掲載日","general_lastup","latest_episode_at"]},
  {key:"disclosure",labels:["開示設定","公開設定","公開状態","検索設定","disclosure"]}
 ];
 function parsePlainMetadata(raw){
@@ -224,6 +224,18 @@ function parsePlainMetadata(raw){
     if(k<lines.length&&!labelOf(lines[k])){value=clean(lines[k]);i=k;}
    }
    data[current]=current==="synopsis"?value:(value||"");
+   continue;
+  }
+  // 短編の作品情報ページは「タイトル」「短編」が独立した行で表示され、
+  // 連載作品のような「短編(全1エピソード)」形式ではない。
+  if(line==="短編"){
+   data.status="短編";
+   data.general_all_no="1";
+   if(!data.title){
+    const previous=[...lines.slice(0,i)].reverse().map(clean).find(v=>v&&!/^(?:コピー|Tweet|LINEで送る|ログイン|作品情報|感想|レビュー|ブックマークに追加|↓|↑ページトップへ)$/.test(v));
+    if(previous&&!labelOf(previous))data.title=previous;
+   }
+   current="";
    continue;
   }
   if(/^(?:R18)?(?:完結済|完結|連載中|短編)/.test(line)&&/エピソード/.test(line)){
