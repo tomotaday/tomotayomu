@@ -97,6 +97,19 @@ footer{font-size:12px;color:var(--muted);padding:10px 3px}
 <details class="fold"><summary id="candidateSummary">新規候補を表示</summary><ol id="candidateList" class="worklist"></ol></details>
 </section>
 
+<section id="matchedWorks" class="hidden">
+<h2>5. ともたよむとの照合済み作品</h2>
+<p class="small">お気に入りJSONに含まれる作品Webアドレスを使って、登録済み作品と検索除外作品を一覧表示します。リンク先はなろうの作品ページです。ここではDB・検索除外リストへの書き込みは行いません。</p>
+<details class="fold">
+ <summary id="existsSummary">登録済み作品を表示</summary>
+ <ol id="existsList" class="worklist"></ol>
+</details>
+<details class="fold">
+ <summary id="excludedSummary">検索除外作品を表示</summary>
+ <ol id="excludedList" class="worklist"></ol>
+</details>
+</section>
+
 <section id="apiStage">
 <h2>5. なろうAPI取得・登録データ準備</h2>
 <p>新規候補のNコードを全年齢APIで照会し、作品情報を取得します。この段階ではAPI取得と検査だけを行い、作品DBには書き込みません。</p>
@@ -223,6 +236,24 @@ $("analyze").addEventListener("click",async()=>{
    fileSummaries.push({...p,valid,duplicates:dups,invalid:bad});
   });
   const counts={new:0,exists:0,excluded:0};uniqueRows.forEach(x=>counts[x.state]++);
+  const matched={exists:uniqueRows.filter(x=>x.state==="exists"),excluded:uniqueRows.filter(x=>x.state==="excluded")};
+  function renderMatchedList(listId,rows){
+   const list=$(listId);list.innerHTML="";
+   rows.forEach(row=>{
+    const li=document.createElement("li");
+    li.appendChild(document.createTextNode(row.ncode+" — "+row.title+" "));
+    const link=document.createElement("a");
+    link.href=row.url;link.target="_blank";link.rel="noopener noreferrer";
+    link.textContent="作品Webページ ↗";
+    li.appendChild(link);list.appendChild(li);
+   });
+   if(!rows.length){const li=document.createElement("li");li.textContent="該当作品はありません。";list.appendChild(li)}
+  }
+  renderMatchedList("existsList",matched.exists);
+  renderMatchedList("excludedList",matched.excluded);
+  $("existsSummary").textContent="登録済み "+matched.exists.length+"作品を表示";
+  $("excludedSummary").textContent="検索除外 "+matched.excluded.length+"作品を表示";
+  $("matchedWorks").classList.remove("hidden");
   analyzedNewCandidates=uniqueRows.filter(x=>x.state==="new");
   $("fetchApi").disabled=analyzedNewCandidates.length===0;
   setNum("total",total);setNum("unique",uniqueRows.length);setNum("newCount",counts.new);setNum("existsCount",counts.exists);setNum("excludedCount",counts.excluded);setNum("dupCount",duplicates);setNum("invalidCount",invalid+errors.length);setNum("dbCount",existing.length);
