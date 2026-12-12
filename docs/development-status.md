@@ -858,3 +858,18 @@
 - DB・検索除外localStorageへの書き込みは行わない。照合機能は引き続き読み取り専用。
 - 関連commit：`f0f931de3f0b2dc59e7556522730453a3ed97c76`（一覧追加）、`778c526b415fd4be6cd42a492e0883ac33f647e3`（見出し番号・リセット対応）。
 - GitHub上の反映確認後、iPhone実機での表示・リンク確認は未実施。JSONを再読み込みして35件・2件の一覧と作品リンクを確認する。
+
+
+## 2026-12-12：なろうお気に入り新規候補の一括登録機能を追加
+
+- 対象：`new/tools/narou-favorites-import.html`。既存のINDEXからの「なろうお気に入り・集団登録」リンクを継続利用。
+- 背景：お気に入りJSON 1,696作品の照合結果は新規候補1,696・登録済み0・検索除外0・重複0・形式エラー0。続くAPI取得・必須項目検証は1,696/1,696成功（全年齢1,435・R18 261、API未取得0・検証エラー0）とユーザー実機画面で確認。
+- 追加機能：API取得結果が全候補と一致し、未取得・検証エラーが0件の場合に限り「新規候補を一括登録」ボタンを有効化。押下後に登録件数・全年齢/R18内訳を明示した確認ダイアログを表示し、ユーザーが承認した場合のみDBへ書き込む。
+- 登録先は正本DB `tomotaYomuWorksDB` v2 / `works`。DBをバージョン指定なしで開き、既存DBがない場合はupgradeneededで中止して新規作成しない。version・storesが想定外なら停止。
+- 登録直前にworks全件を再読込し、`id=narou:Nコード` または既存Narouレコードの `workId` が一致するものはスキップ。既存レコードを上書きしない。書き込みは `add()` のみを使う。
+- 一括書き込みは単一のIndexedDB readwrite transactionで実施。通常のエラーでtransactionがabortした場合は全体をコミットしない。重複キー競合のみスキップとして処理。
+- 保存レコードは既存の `app/register/work_add.html` と同じ主要構造（id/site/workId/title/authorName/authorId/authorType/shelfId/bookmark/registeredAt/url/synopsis/status/episodeCount/publishedAt/lastPublishedAt/siteData）を使用。全年齢authorIdは既存作品から作者名・区分が一意に一致すれば既存ID、そうでなければAPIのuseridを使用。R18 authorIdは空文字。しおりはnull。棚は `work_add_target` 指定棚、未指定なら未分類相当の空shelfId。
+- 登録後にworks全件を再読込し、今回の追加予定Nコードが存在するか確認。今回登録数・既存スキップ数・確認不足数・DB内なろう作品数を表示。
+- API再取得、JSON再選択・照合、リセット時には以前のAPI結果を無効化し、古い結果を誤登録できないようにした。
+- 関連commit：`23cb6d461fde8d8eff665430846956f335c048f3`（一括登録UI・処理）、`9a6793c1d08cd7a04355b6e7b3270b9d833e7d5a`（API再取得時の結果無効化）、`5ddca753010d32a3a39b3dfd871a77c520ff6774`（全年齢作者IDの補完）。
+- **コード反映は完了したが、iPhone実機での最終確認および本番DBへの登録は未実施。** 登録ボタンはユーザーが確認ダイアログで承認した場合にのみ実行される。テスト前にページを再読み込みし、JSON照合・API取得を再実行する。
