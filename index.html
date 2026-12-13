@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.1.15【2026/12/13】作品状態別並び替え</title>
+<title>ともたよむ v4.2.0【2026/12/13】作品移動の軽量化・スクロール位置維持</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -1937,6 +1937,110 @@ async function moveWorkToShelf(ncode,newShelfId){
     });
   }finally{db.close()}
 }
+function shelfMoveIdentity(card){
+  if(card?.dataset?.noteId)return "note:"+String(card.dataset.noteId);
+  if(card?.dataset?.kakuyomuId)return "kakuyomu:"+String(card.dataset.kakuyomuId);
+  if(card?.dataset?.ncode)return "narou:"+String(card.dataset.ncode).toUpperCase();
+  return "";
+}
+function shelfMoveAnchor(container,card){
+  if(!container||!card)return null;
+  const cards=[...container.querySelectorAll(".card")];
+  const index=cards.indexOf(card);
+  const anchor=cards.slice(index+1).find(x=>x!==card)||cards.slice(0,index).reverse().find(x=>x!==card);
+  return anchor?{element:anchor,top:anchor.getBoundingClientRect().top}:null;
+}
+function restoreShelfMoveAnchor(anchor){
+  if(!anchor?.element?.isConnected)return;
+  requestAnimationFrame(()=>{
+    if(!anchor.element.isConnected)return;
+    const delta=anchor.element.getBoundingClientRect().top-anchor.top;
+    if(Math.abs(delta)>1)window.scrollBy(0,delta);
+  });
+}
+function refreshShelfMoveSummary(key){
+  const root=document.getElementById("shelfSections");
+  if(!root)return;
+  const source=document.getElementById("shelf");
+  const cards=[...source.querySelectorAll(":scope > .card")];
+  const node=root.querySelector('details[data-shelf-key="'+CSS.escape(key)+'"]');
+  if(!node)return;
+  const summary=node.querySelector(":scope > summary");
+  if(!summary)return;
+  let count=0;
+  if(key==="system:unclassified")count=cards.filter(x=>!String(x.dataset.shelfId||"").trim()).length;
+  else if(key==="system:all")count=cards.length;
+  else if(key.startsWith("custom:"))count=cards.filter(x=>String(x.dataset.shelfId||"").trim()===key.slice(7)).length;
+  const label=key==="system:unclassified"?"未分類":key==="system:all"?"🏠全作品":String(v3ShelfText?.(v3Shelves.find(x=>String(x.shelf_id||"").trim()===key.slice(7)))||"");
+  summary.textContent=label+" "+count;
+}
+function updateShelfCardPresentation(card,shelfId){
+  const sid=String(shelfId||"").trim();
+  const shelf=sid?String(v3ShelfText?.(v3Shelves.find(x=>String(x.shelf_id||"").trim()===sid))||""):"";
+  card.dataset.shelfId=sid;
+  card.dataset.shelf=shelf;
+  const meta=card.querySelector(".meta");
+  if(meta){
+    if(card.dataset.noteId){
+      const mark=meta.querySelector(".noteShelfMark");if(mark)mark.textContent=shelf;
+      const separator=meta.querySelector(".noteShelfSeparator");if(separator)separator.hidden=!shelf;
+    }else if(card.dataset.kakuyomuId){
+      const mark=meta.querySelector(".kakuyomuShelfMark");if(mark)mark.textContent=shelf;
+      const separator=meta.querySelector(".kakuyomuShelfSeparator");if(separator)separator.hidden=!shelf;
+    }else if(meta.lastChild?.nodeType===Node.TEXT_NODE)meta.lastChild.textContent=shelf;
+  }
+}
+function syncShelfMoveCard(card,newShelfId,oldShelfId){
+  const identity=shelfMoveIdentity(card);
+  if(!identity)return;
+  const source=document.getElementById("shelf");
+  const root=document.getElementById("shelfSections");
+  const oldKey=String(oldShelfId||"").trim()?"custom:"+String(oldShelfId).trim():"system:unclassified";
+  const newKey=String(newShelfId||"").trim()?"custom:"+String(newShelfId).trim():"system:unclassified";
+  const allCards=[...document.querySelectorAll("#shelfSections .card, #searchResults .card")].filter(x=>shelfMoveIdentity(x)===identity);
+  const sourceCard=[...source.querySelectorAll(":scope > .card")].find(x=>shelfMoveIdentity(x)===identity);
+  if(sourceCard)updateShelfCardPresentation(sourceCard,newShelfId);
+  allCards.forEach(x=>updateShelfCardPresentation(x,newShelfId));
+  const currentContainer=card.closest(".folderCards");
+  const anchor=shelfMoveAnchor(currentContainer,card);
+  const inAllWorks=!!card.closest('[data-shelf-key="system:all"]');
+  const inSourceShelf=!!card.closest('[data-shelf-key="'+CSS.escape(oldKey)+'"]');
+  if(inSourceShelf&&!inAllWorks)card.remove();
+  const destination=root?.querySelector('details[data-shelf-key="'+CSS.escape(newKey)+'"]');
+  if(destination?.open){
+    const body=destination.querySelector(":scope > .folderCards");
+    if(body&&body.dataset.loaded==="1"&&!body.querySelector('.card[data-ncode="'+CSS.escape(String(card.dataset.ncode||""))+'"], .card[data-note-id="'+CSS.escape(String(card.dataset.noteId||""))+'"], .card[data-kakuyomu-id="'+CSS.escape(String(card.dataset.kakuyomuId||""))+'"]')){
+      const base=sourceCard||card;
+      const clone=base.cloneNode(true);
+      body.appendChild(clone);
+      const sorted=[...body.querySelectorAll(":scope > .card")].sort(compareWorkDate);
+      sorted.forEach(x=>body.appendChild(x));
+    }
+  }
+  refreshShelfMoveSummary(oldKey);
+  if(newKey!==oldKey)refreshShelfMoveSummary(newKey);
+  if(anchor)restoreShelfMoveAnchor(anchor);
+  else if(inAllWorks&&card.isConnected)restoreShelfMoveAnchor({element:card,top:card.getBoundingClientRect().top});
+}
+async function persistShelfMove(card,newShelfId){
+  const noteId=String(card?.dataset?.noteId||"");
+  const kakuyomuId=String(card?.dataset?.kakuyomuId||"");
+  const n=String(card?.dataset?.ncode||"").toUpperCase();
+  const oldShelfId=String(card?.dataset?.shelfId||"").trim();
+  if(noteId){
+    const item=readNoteItems().find(x=>String(x.workId)===noteId);
+    if(!item)throw new Error("note作品データが見つかりません");
+    await saveNoteItem({...item,shelfId:newShelfId});
+  }else if(kakuyomuId){
+    const item=readKakuyomuItems().find(x=>String(x.workId)===kakuyomuId);
+    if(!item)throw new Error("カクヨム作品データが見つかりません");
+    await saveKakuyomuItem({...item,shelfId:newShelfId});
+  }else{
+    await moveWorkToShelf(n,newShelfId);
+  }
+  syncShelfMoveCard(card,newShelfId,oldShelfId);
+  return {oldShelfId,newShelfId};
+}
 function showShelfMoveDialog(card){
   const noteId=String(card?.dataset?.noteId||"");
   const kakuyomuId=String(card?.dataset?.kakuyomuId||"");
@@ -1945,75 +2049,33 @@ function showShelfMoveDialog(card){
   if(card.querySelector(".shelfMovePanel"))return;
 
   const usable=(v3Shelves||[])
-    .map(v=>({
-      id:String(v?.shelf_id||"").trim(),
-      name:String(v?.shelf_name??v?.name??v?.title??v?.label??v?.display_name??v?.shelf_id??"").trim(),
-      order:Number(v?.display_order)||999999
-    }))
+    .map(v=>({id:String(v?.shelf_id||"").trim(),name:String(v?.shelf_name??v?.name??v?.title??v?.label??v?.display_name??v?.shelf_id??"").trim(),order:Number(v?.display_order)||999999}))
     .filter(v=>v.id&&v.name)
     .sort((a,b)=>a.order-b.order);
 
-  if(!usable.length){
-    alert("本棚マスターが読み込まれていません。");
-    return;
-  }
-
+  if(!usable.length){alert("本棚マスターが読み込まれていません。");return;}
   const currentId=String(card.dataset.shelfId||"").trim();
   const panel=document.createElement("div");
   panel.className="shelfMovePanel";
   panel.innerHTML='<div class="shelfMoveLabel">移動先の本棚</div><select class="shelfMoveSelect"></select><div class="shelfMoveActions"><button type="button" class="shelfMoveSave">移動する</button><button type="button" class="shelfMoveCancel">キャンセル</button></div>';
-
   const select=panel.querySelector(".shelfMoveSelect");
   if(currentId&&!usable.some(v=>v.id===currentId)){
-    const unknownOption=document.createElement("option");
-    unknownOption.value=currentId;
-    unknownOption.textContent="⚠️ 本棚不明（現在の所属）";
-    unknownOption.selected=true;
-    select.appendChild(unknownOption);
+    const unknownOption=document.createElement("option");unknownOption.value=currentId;unknownOption.textContent="⚠️ 本棚不明（現在の所属）";unknownOption.selected=true;select.appendChild(unknownOption);
   }
-  usable.forEach(v=>{
-    const o=document.createElement("option");
-    o.value=v.id;
-    o.textContent=v.name+(v.id===currentId?"（現在）":"");
-    o.selected=v.id===currentId;
-    select.appendChild(o);
-  });
-
-  const unclassified=document.createElement("option");
-  unclassified.value="";
-  unclassified.textContent="本棚から外す（未登録）";
-  unclassified.selected=currentId==="";
-  select.appendChild(unclassified);
-
-  const moveButton=card.querySelector(".moveShelfBtn");
-  if(!moveButton)return;
+  usable.forEach(v=>{const o=document.createElement("option");o.value=v.id;o.textContent=v.name+(v.id===currentId?"（現在）":"");o.selected=v.id===currentId;select.appendChild(o)});
+  const unclassified=document.createElement("option");unclassified.value="";unclassified.textContent="本棚から外す（未登録）";unclassified.selected=currentId==="";select.appendChild(unclassified);
+  const moveButton=card.querySelector(".moveShelfBtn");if(!moveButton)return;
   moveButton.insertAdjacentElement("afterend",panel);
-
   panel.querySelector(".shelfMoveCancel").addEventListener("click",()=>panel.remove());
   panel.querySelector(".shelfMoveSave").addEventListener("click",async()=>{
     const newId=String(select.value||"").trim();
     if(newId===currentId){panel.remove();return;}
+    const saveButton=panel.querySelector(".shelfMoveSave");saveButton.disabled=true;
     try{
-      if(noteId){
-        const item=readNoteItems().find(x=>x.workId===noteId);
-        if(!item)throw new Error("note作品データが見つかりません");
-        await saveNoteItem({...item,shelfId:newId});
-      }else if(kakuyomuId){
-        const item=readKakuyomuItems().find(x=>String(x.workId)===kakuyomuId);
-        if(!item)throw new Error("カクヨム作品データが見つかりません");
-        await saveKakuyomuItem({...item,shelfId:newId});
-      }else{
-        await moveWorkToShelf(n,newId);
-      }
-      await buildV3CardsFromIndexedDB();
-      prepareBookmarkCards();
-      renderGlobalBaseline();
-      buildUpdateView();
-      buildShelfFolders();
+      await persistShelfMove(card,newId);
       document.getElementById("apiStatus").textContent="本棚を移動しました："+(newId?select.options[select.selectedIndex].textContent:"未登録");
     }catch(e){
-      console.error(e);
-      alert("本棚移動に失敗しました："+e.message);
+      console.error(e);saveButton.disabled=false;alert("本棚移動に失敗しました："+e.message);
     }
   });
 }
