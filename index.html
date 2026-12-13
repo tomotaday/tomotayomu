@@ -2008,14 +2008,18 @@ function syncShelfMoveCard(card,newShelfId,oldShelfId){
   if(oldShelfNode){
     oldShelfNode.querySelectorAll(".folderCards .card").forEach(x=>{if(shelfMoveIdentity(x)===identity)x.remove()});
     const oldBody=oldShelfNode.querySelector(":scope > .folderCards");
-    if(oldBody&&!oldBody.querySelector(".card"))oldBody.dataset.loaded="0";
+    if(oldBody&&!oldBody.querySelector(".card")){
+      const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";
+      oldBody.replaceChildren(empty);oldBody.dataset.loaded="1";
+    }
   }
   const destination=root?.querySelector('details[data-shelf-key="'+CSS.escape(newKey)+'"]');
   if(destination?.open){
     const body=destination.querySelector(":scope > .folderCards");
-    if(body&&body.dataset.loaded==="1"&&!body.querySelector('.card[data-ncode="'+CSS.escape(String(card.dataset.ncode||""))+'"], .card[data-note-id="'+CSS.escape(String(card.dataset.noteId||""))+'"], .card[data-kakuyomu-id="'+CSS.escape(String(card.dataset.kakuyomuId||""))+'"]')){
+    if(body&&!body.querySelector('.card[data-ncode="'+CSS.escape(String(card.dataset.ncode||""))+'"], .card[data-note-id="'+CSS.escape(String(card.dataset.noteId||""))+'"], .card[data-kakuyomu-id="'+CSS.escape(String(card.dataset.kakuyomuId||""))+'"]')){
       const base=sourceCard||card;
       const clone=base.cloneNode(true);
+      body.dataset.loaded="1";body.replaceChildren(...[...body.children].filter(x=>!x.classList.contains("searchHint")));
       body.appendChild(clone);
       const sorted=[...body.querySelectorAll(":scope > .card")].sort(compareWorkDate);
       sorted.forEach(x=>body.appendChild(x));
