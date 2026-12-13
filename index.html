@@ -2074,6 +2074,7 @@ function showShelfMoveDialog(card){
     try{
       await persistShelfMove(card,newId);
       document.getElementById("apiStatus").textContent="本棚を移動しました："+(newId?select.options[select.selectedIndex].textContent:"未登録");
+      panel.remove();
     }catch(e){
       console.error(e);saveButton.disabled=false;alert("本棚移動に失敗しました："+e.message);
     }
