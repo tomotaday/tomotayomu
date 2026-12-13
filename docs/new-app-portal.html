@@ -56,6 +56,7 @@ footer{padding:12px 4px;color:var(--muted);font-size:12px}
 <a class="link" href="../new/docs/narou-api-flow.md"><strong>なろうAPI取得フロー</strong><small>通常API・R18 APIの照会順、応答検証、エラー処理、再開方法</small></a>
 <a class="link" href="../new/docs/narou-api-field-map.md"><strong>なろうAPI項目対応表</strong><small>公式API項目とWorks正規項目の対応候補・未確定事項</small></a>
 <a class="link" href="../new/docs/architecture.md"><strong>アーキテクチャ設計</strong><small>アプリ構成、既存DBの利用方針、設計上の決定事項</small></a>
+<a class="link" href="../docs/new-app-development-record.md"><strong>標準作品カードの設計決定（2026-12-13）</strong><small>一作品単位のショーケース、責務分離、属性・読書状態・サイト固有機能の追加方針</small></a>
 <a class="link" href="../new/docs/feature-inventory.md"><strong>機能移植台帳</strong><small>現行版の機能を整理し、新版での対応状況を管理</small></a>
 <a class="link" href="../new/docs/code-style.md"><strong>コード作成・保守ルール</strong><small>ファイル分割、命名、責務、コメントなどの共通ルール</small></a>
 </div>
@@ -74,7 +75,7 @@ footer{padding:12px 4px;color:var(--muted);font-size:12px}
 
 <section>
 <h2>🗺️ 現在地と次の作業</h2>
-<p><strong>現在：</strong>既存DBの実機構造・作品フィールド分布の確認を終え、データフローの基本設計を整理中。</p>
+<p><strong>現在：</strong>既存DBの実機構造・作品フィールド分布の確認を終え、データフローと標準作品カードの責務・拡張方針を設計中。</p>
 <p><strong>次：</strong>なろう通常/R18 APIの取得仕様を確定し、取得から作品カード表示までの具体的な経路と、保存する正規項目一覧を定義する。</p>
 <h3>開発の大きな流れ</h3>
 <ol>
