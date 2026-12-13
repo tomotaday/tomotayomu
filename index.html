@@ -2004,8 +2004,12 @@ function syncShelfMoveCard(card,newShelfId,oldShelfId){
   const currentContainer=card.closest(".folderCards");
   const anchor=shelfMoveAnchor(currentContainer,card);
   const inAllWorks=!!card.closest('[data-shelf-key="system:all"]');
-  const inSourceShelf=!!card.closest('[data-shelf-key="'+CSS.escape(oldKey)+'"]');
-  if(inSourceShelf&&!inAllWorks)card.remove();
+  const oldShelfNode=root?.querySelector('details[data-shelf-key="'+CSS.escape(oldKey)+'"]');
+  if(oldShelfNode){
+    oldShelfNode.querySelectorAll(".folderCards .card").forEach(x=>{if(shelfMoveIdentity(x)===identity)x.remove()});
+    const oldBody=oldShelfNode.querySelector(":scope > .folderCards");
+    if(oldBody&&!oldBody.querySelector(".card"))oldBody.dataset.loaded="0";
+  }
   const destination=root?.querySelector('details[data-shelf-key="'+CSS.escape(newKey)+'"]');
   if(destination?.open){
     const body=destination.querySelector(":scope > .folderCards");
