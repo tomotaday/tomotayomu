@@ -5,9 +5,9 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.3.0【2026/12/16】操作ボタン縮小・件数位置調整・タブ切替時のスクロール維持</title>
+<title>ともたよむ v4.3.1【2026/12/16】本棚レイアウト調整・カラー工房拡張</title>
 <style>
-:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.55}
 main{width:min(100%,720px);margin:auto;padding:0 14px 40px}
@@ -301,13 +301,17 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 .folderCards{padding:3px 8px 8px}
 
 .shelfMovePanel{margin-top:10px;padding:10px;border-top:1px solid #d0c8bd}.shelfMoveLabel{font-size:13px;margin-bottom:6px;color:#555}.shelfMoveSelect{width:100%;padding:8px;border:1px solid #aaa195;border-radius:8px;background:var(--card);color:var(--ink);font-size:14px}.shelfMoveActions{display:flex;gap:8px;margin-top:8px}.shelfMoveActions button{font-size:13px}
+/* v4.3.1 カラー工房：件数色・タブ色 */
+.tomotaTabPanel .folderDetails>summary .folderCatalogCount,.tomotaTabPanel .catalogTitleCount{color:var(--count-ink,var(--muted))!important}
+.tomotaTabButton{background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));border-color:var(--tab-inactive-line,var(--shelf-line))}
+.tomotaTabButton[aria-selected="true"]{background:var(--tab-active-bg,var(--shelf-card));color:var(--tab-active-ink,var(--shelf-ink));border-color:var(--tab-active-line,var(--shelf-line))}
 </style>
 </head>
 <body>
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.8</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.1</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1549,15 +1553,19 @@ function buildShelfFolders(){
  const nodes=new Map([["system:search",search],["system:authors",author],["system:works",works],["system:study-room",studyRoom],["system:read-parent",readParent],["system:all",all],["system:history",history],["system:trash",trash],["system:unclassified",ud],["system:management",management]]);customNodes.forEach(n=>nodes.set(n.dataset.shelfKey,n));
   if(unknownShelfCards.length)nodes.set("system:unknown-shelf",unknownShelf);
  const parentKey="system:read-parent";
+ const knotShelf=shelves.find(x=>x.id==="shelf20"||x.id==="20"||x.name.includes("🪢"));
+ const knotShelfKey=knotShelf?"custom:"+knotShelf.id:null;
  const defaults=["system:search","system:authors","system:works","system:study-room",...shelves.map(x=>readParentIds.has(x.id)?parentKey:"custom:"+x.id),"system:all","system:history","system:trash","system:unknown-shelf","system:unclassified","system:management"];
  let saved=[];try{saved=JSON.parse(localStorage.getItem("tomotaYomu_mixed_shelf_order_v1")||"[]");if(!Array.isArray(saved))saved=[]}catch(e){saved=[]}
  const normalizedSaved=[];saved.forEach(k=>{const key=String(k||"");if(key.startsWith("custom:")&&readParentIds.has(key.slice(7)))return;if(nodes.has(key)&&!normalizedSaved.includes(key))normalizedSaved.push(key);});
- const order=[...normalizedSaved,...defaults.filter(k=>nodes.has(k)&&!normalizedSaved.includes(k))],seen=new Set();
+ const order=[...normalizedSaved,...defaults.filter(k=>nodes.has(k)&&!normalizedSaved.includes(k))];
+ if(knotShelfKey&&order.includes(knotShelfKey)&&order.includes("system:history")){order.splice(order.indexOf(knotShelfKey),1);order.splice(order.indexOf("system:history"),0,knotShelfKey);}
+ const seen=new Set();
  const tabShell=document.createElement("section");tabShell.className="tomotaTabShell";
  const tabNav=document.createElement("div");tabNav.className="tomotaTabNav";tabNav.setAttribute("role","tablist");tabNav.setAttribute("aria-label","本棚の表示切替");
  const tabPanels=document.createElement("div");tabPanels.className="tomotaTabPanels";
  const tabDefinitions=[
-  {id:"today",label:"今日読む",keys:new Set(["system:works","system:history","custom:shelf01"])},
+  {id:"today",label:"今日読む",keys:new Set(["system:works","system:history","custom:shelf01",...(knotShelfKey?[knotShelfKey]:[])])},
   {id:"bookshelf",label:"本棚",keys:null},
   {id:"management",label:"管理",keys:new Set(["system:management","system:trash"])}
  ];
@@ -1578,7 +1586,7 @@ function buildShelfFolders(){
   tabNav.appendChild(button);tabPanels.appendChild(panel);panelMap.set(tab.id,panel);
  });
  const getTabForKey=key=>{
-  if(key==="system:works"||key==="system:history"||key==="custom:shelf01")return "today";
+  if(key==="system:works"||key==="system:history"||key==="custom:shelf01"||key===knotShelfKey)return "today";
   if(key==="system:management"||key==="system:trash")return "management";
   if(key==="system:search")return null;
   return "bookshelf";
@@ -1635,7 +1643,7 @@ function setupAtomDisplayDays(){
 }
 function applyFontSize(){const size=localStorage.getItem("tomotaYomu_font_size");document.body.dataset.fontSize=["small","standard","large"].includes(size)?size:"standard";}
 function applyFontFamily(){const family=localStorage.getItem("tomotaYomu_font_family")||"standard";const map={standard:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif',serif:'"Yu Mincho","Hiragino Mincho ProN",serif',rounded:'"Hiragino Maru Gothic ProN","Arial Rounded MT Bold",sans-serif',"Hiragino Sans":'"Hiragino Sans","ヒラギノ角ゴシック",sans-serif'};if(!map[family]){const id="google-font-"+family.replace(/[^a-z0-9]/gi,"-");if(!document.getElementById(id)){const link=document.createElement("link");link.id=id;link.rel="stylesheet";link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(family).replace(/%20/g,"+")+"&display=swap";document.head.appendChild(link);}document.body.style.fontFamily='"'+family+'",sans-serif';}else{document.body.style.fontFamily=map[family];}}
-function applyCustomColors(){try{const colors=JSON.parse(localStorage.getItem("tomotaYomu_custom_colors_v1")||"null");if(!colors||typeof colors!=="object")return;const allowed=["--bg","--card","--ink","--muted","--line","--shelf-card","--shelf-ink" ,"--shelf-line","--work-card-line","--topbtn-bg","--topbtn-ink","--topbtn-line"];for(const key of allowed){const value=colors[key];if(typeof value==="string"&&/^#[0-9a-fA-F]{6}$/.test(value))document.body.style.setProperty(key,value);}}catch(e){console.warn("カスタムカラー読込失敗",e)}}
+function applyCustomColors(){try{const colors=JSON.parse(localStorage.getItem("tomotaYomu_custom_colors_v1")||"null");if(!colors||typeof colors!=="object")return;const allowed=["--bg","--card","--ink","--muted","--line","--shelf-card","--shelf-ink" ,"--shelf-line","--work-card-line","--topbtn-bg","--topbtn-ink","--topbtn-line","--count-ink","--tab-active-bg","--tab-active-ink","--tab-active-line","--tab-inactive-bg","--tab-inactive-ink","--tab-inactive-line"];for(const key of allowed){const value=colors[key];if(typeof value==="string"&&/^#[0-9a-fA-F]{6}$/.test(value))document.body.style.setProperty(key,value);}}catch(e){console.warn("カスタムカラー読込失敗",e)}}
 function applyDressup(theme){
   const t=theme==="seiji"||theme==="night"||theme==="autumn"?theme:"default";
   document.body.dataset.theme=t;
