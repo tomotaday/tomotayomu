@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.2.0【2026/12/13】作品移動の軽量化・スクロール位置維持</title>
+<title>ともたよむ v4.2.1【2026/12/16】INDEX上部デザイン調整</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -84,6 +84,25 @@ summary{cursor:pointer}
 .readParentDialogTools button,.readParentDialogActions button{flex:1;min-width:100px;padding:9px}
 .readParentDialogActions .readParentSave{background:#2678d4;color:#fff;border-color:#2678d4;font-weight:700}
 @media(max-width:360px){.readParentGrid{gap:5px;padding:6px}.readParentGrid>.folderDetails>summary{padding:7px 2px;font-size:11px}}
+
+/* v4.2.1 INDEX上部：目録カードの道具バー */
+.appHeader{display:flex;align-items:baseline;gap:8px;margin:0 0 7px;min-height:30px}
+.appHeader h1{font-size:clamp(21px,6vw,27px);line-height:1.2;margin:0;font-weight:800;white-space:nowrap}
+.appVersion{font-size:11px;font-weight:600;color:var(--muted);vertical-align:baseline}
+.top-update-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;width:100%;margin:0 0 7px;background:var(--shelf-card);border:1px solid var(--shelf-line);border-radius:13px;overflow:hidden}
+.top-update-actions button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;min-height:58px;padding:5px 2px;border:0;border-right:1px solid var(--shelf-line);border-radius:0;box-shadow:none;background:transparent;color:var(--shelf-ink);font-size:clamp(10px,2.9vw,12px);font-weight:700;line-height:1.2;white-space:nowrap}
+.top-update-actions button:last-child{border-right:0}
+.top-update-actions button:active{background:rgba(127,170,158,.14)}
+.top-update-actions .toolIcon{font-size:18px;line-height:1.1}
+.top-update-actions .toolLabel{font-size:clamp(9px,2.7vw,11px);letter-spacing:-.02em}
+#baselineDate{font-size:12px!important;color:var(--muted);margin:3px 2px 8px!important}
+.searchDetails{margin:0 0 10px;border:1px solid var(--shelf-line);border-radius:999px;background:var(--shelf-card);overflow:hidden}
+.searchDetails>summary{display:none}
+.searchDetails[open]>summary{display:none}
+.searchDetails .searchBody{padding:0}
+.searchDetails .searchInput{display:block;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:999px;background:transparent;color:var(--shelf-ink);font-size:15px;outline-offset:-3px}
+.searchDetails .searchHint{display:none}
+@media(max-width:360px){.top-update-actions button{min-height:54px}.top-update-actions .toolIcon{font-size:16px}.top-update-actions .toolLabel{font-size:9px}}
 </style>
 <style id="author-atom-style">
 #authorFeedTitle{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -149,13 +168,13 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<h1 style="font-size:18px;margin:-4px 0 4px;white-space:nowrap;font-size:clamp(15px,4.4vw,18px)">ともたよむ v4.2.0【2026/12/13】</h1><p style="font-size:14px;margin:0 0 4px;color:var(--muted)">作品移動の軽量化・スクロール位置維持</p>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.1</span></h1></header>
 
 <div class="top-update-actions">
-<button id="updateBtn" type="button">🔄 本棚更新</button>
-<button id="copyAuthorJsonBtn" type="button">① JSON更新</button>
-<button id="launchAuthorAtomBtn" type="button">② Atom更新</button>
-<button id="reverseOrderBtn" type="button">🔃 順序反転</button>
+<button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
+<button id="copyAuthorJsonBtn" type="button"><span class="toolIcon">①</span><span class="toolLabel">JSON更新</span></button>
+<button id="launchAuthorAtomBtn" type="button"><span class="toolIcon">②</span><span class="toolLabel">Atom更新</span></button>
+<button id="reverseOrderBtn" type="button"><span class="toolIcon">🔃</span><span class="toolLabel">順序反転</span></button>
 </div>
 <div id="baselineDate" style="font-size:13px;margin:4px 0">本棚基準日：反映待ち</div>
 <div id="registrationResult" hidden style="border:1px solid #8caa9b;border-radius:10px;background:#f1f8f4;padding:10px;margin:10px 0;overflow-wrap:anywhere"></div>
@@ -185,7 +204,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 <div id="r18AuditResult" hidden style="border:1px solid #999;border-radius:10px;padding:10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere"></div>
 <div id="apiProbeResult" hidden style="border:1px solid #999;border-radius:10px;padding:10px;margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere"></div>
 <div id="noteReceiveStatus" hidden style="border:1px solid #8caa9b;border-radius:10px;background:#f1f8f4;padding:10px;margin:10px 0;overflow-wrap:anywhere"></div>
-<details class="searchDetails">
+<details class="searchDetails" open>
 <summary>🔎 検索</summary>
 <div class="searchBody">
 <input id="searchInput" class="searchInput" type="search" placeholder="作品名・作者名・作者管理名・Nコード">
