@@ -96,6 +96,11 @@ summary{cursor:pointer}
 .tomotaTabPanel{min-width:0}
 @media(max-width:360px){.tomotaTabButton{font-size:12px;min-height:43px}.tomotaTabButton[aria-selected="true"]{min-height:47px}}
 
+/* v4.2.7 棚見出しのUPを赤い傾きスタンプに統一 */
+.tomotaTabPanel .catalogTitleName{min-width:0}
+.tomotaTabPanel .catalogUpStamp{display:inline-block;flex:0 0 auto;margin:0 4px 0 2px;padding:1px 4px;border:1.5px solid #c65b4e;border-radius:4px;color:#c65b4e;background:rgba(255,254,249,.82);font-size:10px;font-weight:900;letter-spacing:.03em;line-height:1.2;transform:rotate(-10deg);vertical-align:middle}
+.tomotaTabPanel .catalogTitleCount{flex:0 0 auto;margin-left:2px;color:var(--muted);font-size:.88em;font-weight:650;font-variant-numeric:tabular-nums}
+
 /* v4.2.6 特殊棚（新着・作者・管理設定用）も目録行へ統一 */
 .tomotaTabPanel>.updateDetails,
 .tomotaTabPanel>.managementSettingsDetails{margin:0;border:0;border-radius:0;background:transparent;color:var(--shelf-ink);overflow:visible}
@@ -224,7 +229,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.6</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.7</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
@@ -270,7 +275,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 </div>
 </details>
 <details class="updateDetails" id="authorFeedDetails">
-  <summary id="authorFeedTitle">👤作者 🆙 0件</summary>
+  <summary id="authorFeedTitle"><span class="catalogTitleName">👤作者</span><span class="catalogUpStamp">UP!</span><span class="catalogTitleCount">0</span></summary>
   <div style="padding:8px">
     <div id="authorAtomStatus" style="font-size:13px;margin:8px 0">作者情報の取得状態を確認しています。</div>
     <div id="authorAtomList"></div>
@@ -278,7 +283,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 </details>
 
 <details class="updateDetails">
-<summary id="updateTitle">✨新着作品 0</summary>
+<summary id="updateTitle"><span class="catalogTitleName">✨新着作品</span><span class="catalogTitleCount">0</span></summary>
 <div class="update-empty" id="updateEmpty">作品はありません。</div>
 <section class="update-list" id="updateList"></section>
 </details>
@@ -1529,6 +1534,14 @@ function decorateFolderCatalogRows(root){
   summary.dataset.catalogDecorated="1";
  });
 }
+function setCatalogUpTitle(element,icon,label,count,suffix=""){
+ if(!element)return;
+ element.replaceChildren();
+ const name=document.createElement("span");name.className="catalogTitleName";name.textContent=icon+label;
+ const stamp=document.createElement("span");stamp.className="catalogUpStamp";stamp.textContent="UP!";
+ const number=document.createElement("span");number.className="catalogTitleCount";number.textContent=Number(count||0).toLocaleString("ja-JP")+suffix;
+ element.append(name,stamp,number);
+}
 function setupAtomDisplayDays(){
   const slider=document.getElementById("atomDisplayDays"),value=document.getElementById("atomDisplayDaysValue");
   if(!slider||!value||slider.dataset.bound==="1")return;
@@ -1588,7 +1601,7 @@ function buildUpdateView(){
   });
   updates.sort((a,b)=>(candidates[b.dataset.ncode.toUpperCase()]||"").localeCompare(candidates[a.dataset.ncode.toUpperCase()]||""));
   const list=document.getElementById("updateList"); list.innerHTML=""; updates.forEach(c=>list.appendChild(c.cloneNode(true)));
-  document.getElementById("updateTitle").textContent="✨新着作品 🆙 "+updates.length.toLocaleString("ja-JP");
+  setCatalogUpTitle(document.getElementById("updateTitle"),"✨","新着作品",updates.length);
   document.getElementById("updateEmpty").classList.toggle("hidden",updates.length!==0);
 }
 function jsonp(url){ return new Promise((resolve,reject)=>{ const cb="tomotaYomu_v211_"+Date.now()+"_"+Math.random().toString(36).slice(2); const s=document.createElement("script"), timer=setTimeout(()=>{cleanup();reject(new Error("JSONP timeout"))},20000); function cleanup(){clearTimeout(timer);try{s.remove()}catch(e){};try{delete window[cb]}catch(e){window[cb]=undefined}} window[cb]=d=>{cleanup();resolve(d)}; s.onerror=()=>{cleanup();reject(new Error("JSONP load error"))}; s.src=url+"&out=jsonp&callback="+cb+"&_cb="+Date.now(); document.head.appendChild(s); }); }
@@ -2728,7 +2741,7 @@ async function renderAuthorAtom(){
   const trashDb=await openExistingWorksDB();let trashedNcodes=new Set();try{const rows=await new Promise((resolve,reject)=>{const tx=trashDb.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error("ごみばこ照合失敗"));tx.onerror=()=>reject(tx.error||new Error("ごみばこ照合失敗"))});trashedNcodes=new Set(rows.filter(w=>w.site==="narou"&&w.deletedAt).map(w=>String(w.workId||"").toUpperCase()))}finally{trashDb.close()}
   const entries=allEntries.filter(e=>{const t=Date.parse(e.updated||"");const isTrashedWork=e.feedType!=="activity"&&trashedNcodes.has(String(e.workNcode||"").toUpperCase());return !isTrashedWork&&Number.isFinite(t)&&t>=cutoff;});
   const unread=entries.filter(e=>!e.read).length;
-  document.getElementById("authorFeedTitle").textContent="👤作者 🆙 "+unread.toLocaleString("ja-JP");
+  setCatalogUpTitle(document.getElementById("authorFeedTitle"),"👤","作者",unread);
   list.innerHTML="";
   if(!entries.length){list.textContent="直近"+days+"日間の作者更新はありません。";return}
   const categories=[
@@ -2795,7 +2808,7 @@ async function markAtomRead(id){
   const list=document.getElementById("authorAtomList");
   const totalUnread=countUnread(list);
   const title=document.getElementById("authorFeedTitle");
-  if(title)title.textContent="👤作者 🆙 "+totalUnread.toLocaleString("ja-JP");
+  if(title)setCatalogUpTitle(title,"👤","作者",totalUnread);
 }
 window.addEventListener("load",async()=>{try{setupAtomDisplayDays();await renderAuthorAtom();if(sessionStorage.getItem("tomotaYomu_atom_wait_started"))waitForPublishedAuthorFeeds();else await importPublishedAuthorFeeds()}catch(e){console.warn("作者Atom表示準備失敗",e)}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&sessionStorage.getItem("tomotaYomu_atom_wait_started"))waitForPublishedAuthorFeeds()});
