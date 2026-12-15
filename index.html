@@ -96,6 +96,31 @@ summary{cursor:pointer}
 .tomotaTabPanel{min-width:0}
 @media(max-width:360px){.tomotaTabButton{font-size:12px;min-height:43px}.tomotaTabButton[aria-selected="true"]{min-height:47px}}
 
+/* v4.2.6 特殊棚（新着・作者・管理設定用）も目録行へ統一 */
+.tomotaTabPanel>.updateDetails,
+.tomotaTabPanel>.managementSettingsDetails{margin:0;border:0;border-radius:0;background:transparent;color:var(--shelf-ink);overflow:visible}
+.tomotaTabPanel>.updateDetails>summary,
+.tomotaTabPanel>.managementSettingsDetails>summary{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:55px;padding:7px 5px;border:0;border-bottom:1px solid color-mix(in srgb,var(--shelf-line) 52%,transparent);border-radius:0;background:transparent;color:var(--shelf-ink);font-size:16px;font-weight:700;line-height:1.25;list-style:none;cursor:pointer}
+.tomotaTabPanel>.updateDetails>summary::-webkit-details-marker,
+.tomotaTabPanel>.managementSettingsDetails>summary::-webkit-details-marker{display:none}
+.tomotaTabPanel>.updateDetails>summary::before,
+.tomotaTabPanel>.managementSettingsDetails>summary::before{content:none!important;display:none!important}
+.tomotaTabPanel>.updateDetails>summary::after,
+.tomotaTabPanel>.managementSettingsDetails>summary::after{content:"›";margin-left:auto;flex:0 0 auto;color:var(--muted);font-size:25px;font-weight:400;line-height:1}
+.tomotaTabPanel>.updateDetails[open]>summary,
+.tomotaTabPanel>.managementSettingsDetails[open]>summary{border-bottom-color:var(--shelf-line)}
+.tomotaTabPanel>.updateDetails[open]>summary::after,
+.tomotaTabPanel>.managementSettingsDetails[open]>summary::after{content:"⌄";font-size:20px}
+.tomotaTabPanel>.updateDetails>.update-list,
+.tomotaTabPanel>.updateDetails>.update-empty{padding:7px 3px 12px}
+.tomotaTabPanel>.updateDetails>#authorAtomStatus,
+.tomotaTabPanel>.updateDetails>#authorAtomList{margin-left:4px;margin-right:4px}
+.tomotaTabPanel>.managementSettingsDetails>.managementSettingsBody{padding:8px 4px 12px}
+@media(max-width:360px){
+ .tomotaTabPanel>.updateDetails>summary,
+ .tomotaTabPanel>.managementSettingsDetails>summary{min-height:53px;padding-left:3px;padding-right:3px;font-size:15px}
+}
+
 /* v4.2.5 新着UP表示を赤い傾きスタンプに */
 .newMark:not([hidden]){display:inline-block;margin:0 5px 0 1px;padding:1px 4px;border:1.5px solid #c83232;border-radius:3px;color:#c83232;background:rgba(255,248,246,.92);font-size:10px;font-weight:900;letter-spacing:.04em;line-height:1.15;transform:rotate(-11deg);transform-origin:center;vertical-align:1px;box-shadow:1px 1px 0 rgba(120,20,20,.12)}
 /* v4.2.4 INDEX目録カード風の棚一覧：表示だけを整える */
@@ -199,7 +224,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.5</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.6</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
