@@ -1209,6 +1209,7 @@ function syncSearchExcludedButtons(){
 function buildShelfFolders(){
  const root=document.getElementById("shelfSections"),source=document.getElementById("shelf");if(!root||!source)return;
  const openKeys=new Set([...root.querySelectorAll("details[open]")].map(x=>x.dataset.shelfKey).filter(Boolean));
+ const activeTabId=root.querySelector(".tomotaTabButton[aria-selected=\"true\"]")?.dataset.tabId||"today";
  const search=document.querySelector(".searchDetails"),author=document.getElementById("authorFeedDetails"),works=[...document.querySelectorAll(".updateDetails")].find(x=>x.id!=="authorFeedDetails");
  root.innerHTML="";
  const cards=[...source.querySelectorAll(":scope > .card")],historyCards=new Map(cards.map(card=>[historyIdentityKey(historyIdentityFromCard(card)),card]).filter(([key])=>key));
@@ -1434,8 +1435,8 @@ function buildShelfFolders(){
  ];
  const panelMap=new Map();
  tabDefinitions.forEach((tab,index)=>{
-  const button=document.createElement("button");button.type="button";button.className="tomotaTabButton";button.dataset.tabId=tab.id;button.setAttribute("role","tab");button.setAttribute("aria-selected",index===0?"true":"false");button.textContent=tab.label;
-  const panel=document.createElement("section");panel.className="tomotaTabPanel";panel.dataset.panelId=tab.id;panel.setAttribute("role","tabpanel");panel.hidden=index!==0;
+  const button=document.createElement("button");button.type="button";button.className="tomotaTabButton";button.dataset.tabId=tab.id;button.setAttribute("role","tab");button.setAttribute("aria-selected",tab.id===activeTabId?"true":"false");button.textContent=tab.label;
+  const panel=document.createElement("section");panel.className="tomotaTabPanel";panel.dataset.panelId=tab.id;panel.setAttribute("role","tabpanel");panel.hidden=tab.id!==activeTabId;
   button.addEventListener("click",()=>{
    tabDefinitions.forEach(item=>{
     const active=item.id===tab.id;
