@@ -96,6 +96,22 @@ summary{cursor:pointer}
 .tomotaTabPanel{min-width:0}
 @media(max-width:360px){.tomotaTabButton{font-size:12px;min-height:43px}.tomotaTabButton[aria-selected="true"]{min-height:47px}}
 
+/* v4.2.4 INDEX目録カード風の棚一覧：表示だけを整える */
+.tomotaTabPanel .folderDetails{margin:0;border:0;border-radius:0;background:transparent;color:var(--shelf-ink);overflow:visible}
+.tomotaTabPanel .folderDetails>summary{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:55px;padding:7px 5px;border:0;border-bottom:1px solid color-mix(in srgb,var(--shelf-line) 52%,transparent);border-radius:0;background:transparent;font-size:16px;font-weight:700;line-height:1.25;list-style:none;cursor:pointer}
+.tomotaTabPanel .folderDetails>summary::-webkit-details-marker{display:none}
+.tomotaTabPanel .folderDetails>summary::before{content:none!important}
+.tomotaTabPanel .folderDetails>summary::after{content:"›";margin-left:auto;flex:0 0 auto;color:var(--muted);font-size:25px;font-weight:400;line-height:1;transition:transform .15s ease}
+.tomotaTabPanel .folderDetails[open]>summary::after{content:"⌄";font-size:20px}
+.tomotaTabPanel .folderDetails>summary .folderCatalogLabel{display:block;min-width:0;flex:1;overflow-wrap:anywhere}
+.tomotaTabPanel .folderDetails>summary .folderCatalogCount{flex:0 0 auto;min-width:2ch;text-align:right;color:var(--muted);font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+.tomotaTabPanel .folderDetails[open]>summary{border-bottom-color:var(--shelf-line)}
+.tomotaTabPanel .folderDetails>.folderCards{padding:7px 3px 12px}
+.tomotaTabPanel .folderDetails .readParentGrid{padding:4px 0}
+.tomotaTabPanel .folderDetails .readParentGrid>.folderDetails>summary{min-height:48px;padding-left:12px;font-size:14px}
+.tomotaTabPanel .folderDetails .folderDetails{border-bottom:1px solid color-mix(in srgb,var(--shelf-line) 35%,transparent)}
+@media(max-width:360px){.tomotaTabPanel .folderDetails>summary{min-height:53px;padding-left:3px;padding-right:3px;font-size:15px}.tomotaTabPanel .folderDetails>summary .folderCatalogCount{font-size:13px}}
+
 /* v4.2.3 INDEX三タブ構成 */
 /* v4.2.2 INDEX上部：検索欄のiPhone表示・検索結果領域を修正 */
 .appHeader{display:flex;align-items:baseline;gap:8px;margin:0 0 7px;min-height:30px}
@@ -181,7 +197,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.3</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.4</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
@@ -1466,9 +1482,25 @@ function buildShelfFolders(){
  tabShell.append(tabNav,tabPanels);root.appendChild(tabShell);
  order.forEach(key=>{if(key==="system:search")return;appendShelfNode(key,nodes.get(key));});
  nodes.forEach((node,key)=>{if(key!=="system:search"&&!seen.has(key))appendShelfNode(key,node);});
+ decorateFolderCatalogRows(root);
  root.querySelectorAll("details[data-shelf-key]").forEach(node=>{if(openKeys.has(node.dataset.shelfKey))node.open=true;});
  source.hidden=true;
  setupAtomDisplayDays();
+}
+function decorateFolderCatalogRows(root){
+ root.querySelectorAll("details.folderDetails > summary").forEach(summary=>{
+  if(summary.dataset.catalogDecorated==="1")return;
+  const textNodes=[...summary.childNodes].filter(node=>node.nodeType===Node.TEXT_NODE&&node.textContent.trim());
+  if(textNodes.length!==1||summary.children.length) return;
+  const raw=textNodes[0].textContent.trim();
+  const match=raw.match(/^(.*?)(?:\\s+(\\d{1,3}(?:,\\d{3})*|\\d+)(棚)?)?$/);
+  if(!match)return;
+  const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=match[1].trim();
+  const count=match[2]?document.createElement("span"):null;
+  if(count){count.className="folderCatalogCount";count.textContent=match[2]+(match[3]||"");}
+  summary.replaceChildren(label,...(count?[count]:[]));
+  summary.dataset.catalogDecorated="1";
+ });
 }
 function setupAtomDisplayDays(){
   const slider=document.getElementById("atomDisplayDays"),value=document.getElementById("atomDisplayDaysValue");
