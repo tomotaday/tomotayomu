@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.2.1【2026/12/16】INDEX上部デザイン調整</title>
+<title>ともたよむ v4.2.2【2026/12/16】検索欄の拡大・結果表示修正</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -85,7 +85,7 @@ summary{cursor:pointer}
 .readParentDialogActions .readParentSave{background:#2678d4;color:#fff;border-color:#2678d4;font-weight:700}
 @media(max-width:360px){.readParentGrid{gap:5px;padding:6px}.readParentGrid>.folderDetails>summary{padding:7px 2px;font-size:11px}}
 
-/* v4.2.1 INDEX上部：目録カードの道具バー */
+/* v4.2.2 INDEX上部：検索欄のiPhone表示・検索結果領域を修正 */
 .appHeader{display:flex;align-items:baseline;gap:8px;margin:0 0 7px;min-height:30px}
 .appHeader h1{font-size:clamp(21px,6vw,27px);line-height:1.2;margin:0;font-weight:800;white-space:nowrap}
 .appVersion{font-size:11px;font-weight:600;color:var(--muted);vertical-align:baseline}
@@ -96,12 +96,13 @@ summary{cursor:pointer}
 .top-update-actions .toolIcon{font-size:18px;line-height:1.1}
 .top-update-actions .toolLabel{font-size:clamp(9px,2.7vw,11px);letter-spacing:-.02em}
 #baselineDate{font-size:12px!important;color:var(--muted);margin:3px 2px 8px!important}
-.searchDetails{margin:0 0 10px;border:1px solid var(--shelf-line);border-radius:999px;background:var(--shelf-card);overflow:hidden}
-.searchDetails>summary{display:none}
-.searchDetails[open]>summary{display:none}
-.searchDetails .searchBody{padding:0}
-.searchDetails .searchInput{display:block;width:100%;min-height:44px;padding:10px 16px;border:0;border-radius:999px;background:transparent;color:var(--shelf-ink);font-size:15px;outline-offset:-3px}
+/* 検索欄だけをピル型にし、結果カードは独立して表示する */
+.searchDetails{margin:0 0 10px;border:0;border-radius:0;background:transparent;overflow:visible}
+.searchDetails>summary,.searchDetails[open]>summary{display:none}
+.searchDetails .searchBody{padding:0;overflow:visible}
+.searchDetails .searchInput{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:10px 16px;border:1px solid var(--shelf-line);border-radius:999px;background:var(--shelf-card);color:var(--shelf-ink);font-size:16px;line-height:1.4;outline-offset:-3px;-webkit-appearance:none;appearance:none}
 .searchDetails .searchHint{display:none}
+.searchDetails .searchResults{margin-top:8px;overflow:visible}
 @media(max-width:360px){.top-update-actions button{min-height:54px}.top-update-actions .toolIcon{font-size:16px}.top-update-actions .toolLabel{font-size:9px}}
 </style>
 <style id="author-atom-style">
@@ -168,7 +169,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.1</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.2</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
