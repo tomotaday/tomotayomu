@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.2.8【2026/12/16】青磁色・テーマ配色調整</title>
+<title>ともたよむ v4.2.9【2026/12/16】棚一覧・操作ボタンの高さと文字サイズ調整</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -164,6 +164,56 @@ summary{cursor:pointer}
 .searchDetails .searchHint{display:none}
 .searchDetails .searchResults{margin-top:8px;overflow:visible}
 @media(max-width:360px){.top-update-actions button{min-height:54px}.top-update-actions .toolIcon{font-size:16px}.top-update-actions .toolLabel{font-size:9px}}
+
+/* v4.2.9 棚行・件数・上部操作ボタンの高さと文字サイズを統一 */
+.tomotaTabPanel .folderDetails>summary,
+.tomotaTabPanel>.updateDetails>summary,
+.tomotaTabPanel>.managementSettingsDetails>summary{
+  min-height:49px;
+  padding-top:5px;
+  padding-bottom:5px;
+  font-size:16px;
+}
+.tomotaTabPanel .folderDetails>summary .folderCatalogCount,
+.tomotaTabPanel .catalogTitleCount{
+  font-size:16px;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+}
+.tomotaTabPanel>.updateDetails>summary .catalogTitleCount{
+  margin-left:auto;
+  min-width:3ch;
+  text-align:right;
+}
+.tomotaTabPanel>#authorFeedDetails>summary,
+.tomotaTabPanel>#authorFeedDetails>summary .catalogTitleName{
+  font-size:16px!important;
+}
+.top-update-actions button{
+  min-height:49px;
+  height:49px;
+  padding:4px 2px;
+  display:flex;
+  flex-direction:row;
+  align-items:center;
+  justify-content:center;
+  gap:0;
+  font-size:clamp(10px,2.9vw,12px);
+}
+.top-update-actions .toolLabel{
+  font-size:clamp(10px,2.9vw,12px);
+  letter-spacing:-.03em;
+}
+.top-update-actions .toolIcon{display:none!important}
+@media(max-width:360px){
+  .tomotaTabPanel .folderDetails>summary,
+  .tomotaTabPanel>.updateDetails>summary,
+  .tomotaTabPanel>.managementSettingsDetails>summary{min-height:47px;padding-top:4px;padding-bottom:4px;font-size:15px}
+  .tomotaTabPanel .folderDetails>summary .folderCatalogCount,
+  .tomotaTabPanel .catalogTitleCount{font-size:15px}
+  .top-update-actions button{min-height:47px;height:47px}
+  .top-update-actions .toolLabel{font-size:9px}
+}
 </style>
 <style id="author-atom-style">
 #authorFeedTitle{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -232,10 +282,10 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 <header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.8</span></h1></header>
 
 <div class="top-update-actions">
-<button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
-<button id="copyAuthorJsonBtn" type="button"><span class="toolIcon">①</span><span class="toolLabel">JSON更新</span></button>
-<button id="launchAuthorAtomBtn" type="button"><span class="toolIcon">②</span><span class="toolLabel">Atom更新</span></button>
-<button id="reverseOrderBtn" type="button"><span class="toolIcon">🔃</span><span class="toolLabel">順序反転</span></button>
+<button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
+<button id="copyAuthorJsonBtn" type="button"><span class="toolLabel">JSON更新</span></button>
+<button id="launchAuthorAtomBtn" type="button"><span class="toolLabel">Atom更新</span></button>
+<button id="reverseOrderBtn" type="button"><span class="toolLabel">順序反転</span></button>
 </div>
 <div id="baselineDate" style="font-size:13px;margin:4px 0">本棚基準日：反映待ち</div>
 <div id="registrationResult" hidden style="border:1px solid #8caa9b;border-radius:10px;background:#f1f8f4;padding:10px;margin:10px 0;overflow-wrap:anywhere"></div>
