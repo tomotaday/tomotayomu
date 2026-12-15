@@ -1235,6 +1235,8 @@ function buildShelfFolders(){
   const initialPattern=/(あ行|か行|さ行|た行|な行|は行|ま行|や行|ら行|わ行|ほか|⏰|⏱|時計)/;
   readParentIds=new Set(shelves.filter(x=>initialPattern.test(x.name)).map(x=>x.id));
  }
+ // 📌（shelf01）は「気になる作品」棚として独立表示し、読了親棚へ吸収しない。
+ readParentIds.delete("shelf01");
  const customNodes=[];
  const childNodes=new Map();
  for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
