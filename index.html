@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.2.3【2026/12/16】INDEX三タブ構成</title>
+<title>ともたよむ v4.2.8【2026/12/16】青磁色・テーマ配色調整</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195}
 *{box-sizing:border-box}
@@ -89,7 +89,7 @@ summary{cursor:pointer}
 /* v4.2.3 INDEX三タブの器：棚の生成・データ処理は既存のまま */
 .tomotaTabShell{margin:0;min-width:0}
 .tomotaTabNav{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px 0 0;margin:0 0 0;background:var(--bg);}
-.tomotaTabButton{min-width:0;min-height:46px;padding:8px 3px;border:1px solid var(--shelf-line);border-bottom:0;border-radius:13px 13px 0 0;background:var(--shelf-card);color:var(--muted);font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap;}
+.tomotaTabButton{min-width:0;min-height:46px;padding:8px 3px;border:1px solid var(--shelf-line);border-bottom:0;border-radius:13px 13px 0 0;background:var(--shelf-tab-bg,var(--shelf-card));color:var(--shelf-ink);font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap;}
 .tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:50px;margin-top:-4px;padding-top:10px;background:var(--shelf-card);color:var(--shelf-ink);border-color:var(--shelf-line);}
 .tomotaTabPanels{background:var(--shelf-card);color:var(--shelf-ink);border:1px solid var(--shelf-line);border-radius:0 0 14px 14px;padding:7px 9px 10px;min-width:0;}
 .tomotaTabPanel[hidden]{display:none!important}
@@ -185,15 +185,15 @@ summary{cursor:pointer}
 #authorAtomList .atomReadState.is-read{color:var(--muted)}
 </style>
 <style id="tomota-theme-style">
-body[data-theme="seiji"]{--bg:#edf4f1;--card:#f9fcfb;--ink:#20302d;--muted:#64736f;--line:#9aada7;--shelf-card:#f8fcfa;--shelf-ink:#20302d;--shelf-line:#b8c9c4}
-body[data-theme="night"]{--bg:#20242a;--card:#2b3038;--ink:#f1f3f4;--muted:#c1c7ce;--line:#59616b;--shelf-card:#303640;--shelf-ink:#f1f3f4;--shelf-line:#555f6b}
+body[data-theme="seiji"]{--bg:#e9f5f1;--card:#fffef9;--ink:#20302d;--muted:#64736f;--line:#a9d2c8;--shelf-card:#fffef9;--shelf-ink:#20302d;--shelf-line:#dceee9;--shelf-tab-bg:#cdeee7;--topbtn-bg:#fffef9;--topbtn-ink:#20302d;--topbtn-line:#a9d2c8;--work-card-line:#a9d2c8}
+body[data-theme="night"]{--bg:#20242a;--card:#2b3038;--ink:#f1f3f4;--muted:#c1c7ce;--line:#59616b;--shelf-card:#303640;--shelf-ink:#f1f3f4;--shelf-line:#555f6b;--shelf-tab-bg:#394b4a;--topbtn-bg:#303640;--topbtn-ink:#f1f3f4;--topbtn-line:#596b68;--work-card-line:#59616b}
 body[data-theme="night"] .meta,
 body[data-theme="night"] .author,
 body[data-theme="night"] .ncode,
 body[data-theme="night"] .synopsis{color:#c1c7ce}
 body[data-theme="night"] .card{border-color:#59616b}
 body[data-theme="night"] .actions a{color:#f1f3f4}
-body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806d5d;--line:#b8a18d;--shelf-card:#fff8ee;--shelf-ink:#3a2b21;--shelf-line:#cbb49e}
+body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806d5d;--line:#b8a18d;--shelf-card:#fff8ee;--shelf-ink:#3a2b21;--shelf-line:#cbb49e;--shelf-tab-bg:#ead9c6;--topbtn-bg:#fff8ee;--topbtn-ink:#3a2b21;--topbtn-line:#cbb49e;--work-card-line:#b8a18d}
 .dressup{display:flex;gap:7px;flex-wrap:wrap;padding-top:2px}
 .dressup button{border:1px solid var(--shelf-line);background:var(--shelf-card);color:var(--shelf-ink);border-radius:8px;padding:6px 9px;font-size:13px}
 .dressup button.active{font-weight:800;box-shadow:inset 0 0 0 2px var(--shelf-line)}
@@ -229,7 +229,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.7</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.8</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
