@@ -96,6 +96,8 @@ summary{cursor:pointer}
 .tomotaTabPanel{min-width:0}
 @media(max-width:360px){.tomotaTabButton{font-size:12px;min-height:43px}.tomotaTabButton[aria-selected="true"]{min-height:47px}}
 
+/* v4.2.5 新着UP表示を赤い傾きスタンプに */
+.newMark:not([hidden]){display:inline-block;margin:0 5px 0 1px;padding:1px 4px;border:1.5px solid #c83232;border-radius:3px;color:#c83232;background:rgba(255,248,246,.92);font-size:10px;font-weight:900;letter-spacing:.04em;line-height:1.15;transform:rotate(-11deg);transform-origin:center;vertical-align:1px;box-shadow:1px 1px 0 rgba(120,20,20,.12)}
 /* v4.2.4 INDEX目録カード風の棚一覧：表示だけを整える */
 .tomotaTabPanel .folderDetails{margin:0;border:0;border-radius:0;background:transparent;color:var(--shelf-ink);overflow:visible}
 .tomotaTabPanel .folderDetails>summary{display:flex;align-items:center;gap:8px;box-sizing:border-box;min-height:55px;padding:7px 5px;border:0;border-bottom:1px solid color-mix(in srgb,var(--shelf-line) 52%,transparent);border-radius:0;background:transparent;font-size:16px;font-weight:700;line-height:1.25;list-style:none;cursor:pointer}
@@ -197,7 +199,7 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.4</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.2.5</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolIcon">🔄</span><span class="toolLabel">本棚更新</span></button>
@@ -563,7 +565,7 @@ async function buildV3CardsFromIndexedDB(){
     card.dataset.authorId=String(w.authorId||"");
     card.dataset.current="";
 
-    card.innerHTML='<div class="meta"><span class="newMark" hidden>🆙 </span><span class="lastUpdated">—</span> ｜ <span class="status">—</span> '+shelf+'</div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="searchExcludedMark" hidden title="検索除外に設定中">🚫</span><span class="siteBadge siteBadge-narou">なろう</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続きから　📖 未読 / —話</a><button type="button" class="shortStoryReadToggle" hidden>未読</button></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode">Nコード：'+n+'</div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="narouApiRefreshBtn">🔄 API更新</button><span class="narouApiRefreshStatus" role="status" aria-live="polite"></span><button type="button" class="searchExcludedToggle">🔎 検索除外にする</button><button type="button" class="deleteWorkBtn">削除</button></div></details></article>';
+    card.innerHTML='<div class="meta"><span class="newMark" hidden>UP!</span><span class="lastUpdated">—</span> ｜ <span class="status">—</span> '+shelf+'</div><h2></h2><div class="author">作者：<span class="authorName"></span><span class="searchExcludedMark" hidden title="検索除外に設定中">🚫</span><span class="siteBadge siteBadge-narou">なろう</span></div><details><summary>あらすじを読む</summary><p class="synopsis"></p></details><div class="actions"><a class="workLink" rel="noopener" target="_blank">作品を開く</a><a class="resumeLink" rel="noopener" target="_blank">続きから　📖 未読 / —話</a><button type="button" class="shortStoryReadToggle" hidden>未読</button></div><details class="managementDetails"><summary>詳細を開く</summary><div class="managementBody"><div class="ncode">Nコード：'+n+'</div><button type="button" class="moveShelfBtn">本棚を移動</button><button type="button" class="narouApiRefreshBtn">🔄 API更新</button><span class="narouApiRefreshStatus" role="status" aria-live="polite"></span><button type="button" class="searchExcludedToggle">🔎 検索除外にする</button><button type="button" class="deleteWorkBtn">削除</button></div></details></article>';
     card.querySelector("h2").textContent=w.title||"";
     card.querySelector(".authorName").textContent=writer;
     updateCard(card,w);
