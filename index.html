@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.3.4【2026/12/16】読了子棚・検索窓・見出し調整</title>
+<title>ともたよむ v4.3.5【2026/12/16】読了子棚4列・作品数2段表示</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -428,13 +428,31 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 }
 .readParentGrid>.folderDetails>summary::after{display:none!important}
 .readParentGrid>.folderDetails>summary .folderCatalogCount{display:none!important}
+/* v4.3.5 読了子棚：棚名と作品数を上下2段に配置。4列3行を固定 */
+.readParentGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
+.readParentGrid>.folderDetails>summary{
+ display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
+ gap:2px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;
+ min-height:48px!important;height:48px!important;padding:3px 1px!important;overflow:hidden!important;
+ white-space:nowrap!important;text-overflow:clip!important;line-height:1.1!important;font-size:12px!important;
+}
+.readParentGrid>.folderDetails>summary .folderCatalogLabel{
+ display:block!important;width:100%!important;min-width:0!important;overflow:hidden!important;
+ white-space:nowrap!important;text-overflow:ellipsis!important;text-align:center!important;
+ font-size:12px!important;line-height:1.1!important;letter-spacing:-.04em!important;font-weight:650!important;
+}
+.readParentGrid>.folderDetails>summary .folderCatalogCount{
+ display:block!important;min-width:0!important;width:100%!important;text-align:center!important;
+ font-size:11px!important;line-height:1.1!important;font-weight:500!important;color:var(--muted)!important;
+}
+.readParentGrid>.folderDetails>summary::after{display:none!important}
 </style>
 </head>
 <body>
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.4</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.5</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1493,7 +1511,7 @@ function buildShelfFolders(){
  const customNodes=[];
  const childNodes=new Map();
  for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
-  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");sm.textContent=x.name+" "+members.length;const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);if(!readParentIds.has(x.id))customNodes.push(d);
+  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=String(members.length);sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);if(!readParentIds.has(x.id))customNodes.push(d);
  }
  const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
  const readParentSummary=document.createElement("summary");
