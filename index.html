@@ -163,6 +163,15 @@ summary{cursor:pointer}
 .searchDetails .searchInput{display:block;box-sizing:border-box;width:100%;min-height:44px;padding:10px 16px;border:1px solid var(--shelf-line);border-radius:999px;background:var(--shelf-card);color:var(--shelf-ink);font-size:16px;line-height:1.4;outline-offset:-3px;-webkit-appearance:none;appearance:none}
 .searchDetails .searchHint{display:none}
 .searchDetails .searchResults{margin-top:8px;overflow:visible}
+.searchResultsDetails{margin-top:8px;border:1px solid var(--shelf-line);border-radius:11px;background:var(--card);color:var(--ink);overflow:hidden}
+.searchResultsDetails>summary{padding:9px 12px;font-size:14px;font-weight:800;cursor:pointer;list-style:none;color:var(--ink)}
+.searchResultsDetails>summary::-webkit-details-marker{display:none}
+.searchResultsDetails>summary::after{content:"⌄";float:right;font-size:18px;line-height:1}
+.searchResultsDetails:not([open])>summary::after{content:"›"}
+.searchResultsDetails[open]>summary{border-bottom:1px solid var(--shelf-line)}
+.searchResultsDetails .searchCount{padding:7px 10px 0;margin:0;color:var(--muted)}
+.searchResultsDetails .searchResults{padding:0 8px 8px;margin-top:0}
+.searchResultsDetails[hidden]{display:none!important}
 @media(max-width:360px){.top-update-actions button{min-height:54px}.top-update-actions .toolIcon{font-size:16px}.top-update-actions .toolLabel{font-size:9px}}
 
 /* v4.3.0 棚行・件数・上部操作ボタンの高さと文字サイズを統一 */
@@ -536,8 +545,11 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 <div class="searchBody">
 <input id="searchInput" class="searchInput" type="search" placeholder="🔍 作品名・作者名・作者管理名・Nコード">
 <div class="searchHint">作品名・作品ごとの作者名・作者IDの管理名・Nコードから検索できます。</div>
+<details id="searchResultsDetails" class="searchResultsDetails" open hidden>
+<summary id="searchResultsSummary">🔎 検索結果</summary>
 <div id="searchCount" class="searchCount"></div>
 <div id="searchResults" class="searchResults"></div>
+</details>
 </div>
 </details>
 <details class="updateDetails" id="authorFeedDetails">
@@ -1438,11 +1450,15 @@ function initSearch(){
   const input=document.getElementById("searchInput");
   const resultBox=document.getElementById("searchResults");
   const count=document.getElementById("searchCount");
-  if(!input||!resultBox||!count)return;
+  const resultsDetails=document.getElementById("searchResultsDetails");
+  const resultsSummary=document.getElementById("searchResultsSummary");
+  if(!input||!resultBox||!count||!resultsDetails||!resultsSummary)return;
   const run=()=>{
     const q=String(input.value||"").trim().toLocaleLowerCase("ja-JP");
     resultBox.innerHTML="";
-    if(!q){count.textContent="";return;}
+    if(!q){count.textContent="";resultsDetails.hidden=true;resultsSummary.textContent="🔎 検索結果";return;}
+    resultsDetails.hidden=false;
+    resultsDetails.open=true;
     const cards=[...document.querySelectorAll("#shelf > .card")];
     const hits=cards.filter(card=>{
       const hay=[
@@ -1454,7 +1470,8 @@ function initSearch(){
       ].join("\n").toLocaleLowerCase("ja-JP");
       return hay.includes(q);
     });
-    count.textContent=hits.length+"作品";
+    count.textContent="";
+    resultsSummary.textContent="🔎 検索結果 "+hits.length.toLocaleString("ja-JP")+"件";
     if(!hits.length){
       resultBox.innerHTML='<div class="searchHint">該当する作品はありません。</div>';
       return;
