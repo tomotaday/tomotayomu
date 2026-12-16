@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.3.3【2026/12/16】タブ・文字・余白の統一</title>
+<title>ともたよむ v4.3.4【2026/12/16】読了子棚・検索窓・見出し調整</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -381,13 +381,60 @@ body[data-font-size="large"] .tomotaTabButton{font-size:22px!important}
   .tomotaTabPanel>.updateDetails>summary,
   .tomotaTabPanel>.managementSettingsDetails>summary{padding-left:8px!important;padding-right:8px!important}
 }
+
+/* v4.3.4 読了子棚4列・検索窓・見出し・管理設定矢印 */
+body[data-font-size="small"] .appHeader h1{font-size:15px!important}
+body[data-font-size="standard"] .appHeader h1{font-size:17px!important}
+body[data-font-size="medium"] .appHeader h1{font-size:19px!important}
+body[data-font-size="large"] .appHeader h1{font-size:22px!important}
+/* バージョンはタイトル文字に合わせて控えめに */
+.appVersion{font-size:.72em!important}
+/* 検索語の補助表示を小さくし、長い案内を一行に収めやすく */
+.searchDetails .searchInput{font-size:15px!important}
+.searchDetails .searchInput::placeholder{font-size:13px!important;letter-spacing:-.035em}
+/* 管理設定用の矢印は棚行と同じく右端へ */
+.tomotaTabPanel>.managementSettingsDetails>summary::after{margin-left:auto!important}
+/* 読了作品の子棚：4列3行を維持。文字の重なりを防ぐ */
+.readParentGrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:7px 5px}
+.readParentGrid>.folderDetails>summary{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:36px!important;
+  height:36px!important;
+  padding:1px 0!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  font-size:11px!important;
+  line-height:1.15!important;
+  letter-spacing:-.045em!important;
+  font-weight:600!important;
+}
+.readParentGrid>.folderDetails>summary .folderCatalogLabel{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  text-align:center!important;
+  font-size:11px!important;
+  line-height:1.15!important;
+  letter-spacing:-.045em!important;
+}
+.readParentGrid>.folderDetails>summary::after{display:none!important}
+.readParentGrid>.folderDetails>summary .folderCatalogCount{display:none!important}
 </style>
 </head>
 <body>
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.3</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.4</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1450,14 +1497,14 @@ function buildShelfFolders(){
  }
  const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
  const readParentSummary=document.createElement("summary");
- const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️読了作品 "+readParentIds.size+"棚";
+ const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️読了作品";
  const readParentSettings=document.createElement("button");readParentSettings.type="button";readParentSettings.className="readParentSettings";readParentSettings.textContent="⚙️";readParentSettings.setAttribute("aria-label","読了作品にまとめる小棚を設定");
  readParentSummary.append(readParentLabel,readParentSettings);
  const readParentGrid=document.createElement("div");readParentGrid.className="readParentGrid";
  function renderReadParentChildren(){
   readParentGrid.replaceChildren();
   const selected=shelves.filter(x=>readParentIds.has(x.id));
-  readParentLabel.textContent="✔️読了作品 "+selected.length+"棚";
+  readParentLabel.textContent="✔️読了作品";
   if(!selected.length){const empty=document.createElement("div");empty.className="readParentEmpty";empty.textContent="まとめる小棚が選択されていません。⚙️から設定できます。";readParentGrid.appendChild(empty);return;}
   selected.forEach(x=>{const child=childNodes.get(x.id);if(child)readParentGrid.appendChild(child);});
  }
