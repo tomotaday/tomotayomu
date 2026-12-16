@@ -1554,7 +1554,7 @@ function buildShelfFolders(){
  const customNodes=[];
  const childNodes=new Map();
  for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
-  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=String(members.length);sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);if(!readParentIds.has(x.id))customNodes.push(d);
+  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=members.length.toLocaleString("ja-JP");sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);if(!readParentIds.has(x.id))customNodes.push(d);
  }
  const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
  const readParentSummary=document.createElement("summary");
@@ -1799,7 +1799,7 @@ function decorateFolderCatalogRows(root){
   if(!match)return;
   const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=match[1].trim();
   const count=match[2]?document.createElement("span"):null;
-  if(count){count.className="folderCatalogCount";count.textContent=match[2]+(match[3]||"");}
+  if(count){count.className="folderCatalogCount";count.textContent=Number(match[2].replace(/,/g,"")).toLocaleString("ja-JP")+(match[3]||"");}
   summary.replaceChildren(label,...(count?[count]:[]));
   summary.dataset.catalogDecorated="1";
  });
