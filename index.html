@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.3.2【2026/12/16】文字サイズ・件数位置・操作ボタン調整</title>
+<title>ともたよむ v4.3.3【2026/12/16】タブ・文字・余白の統一</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -347,13 +347,47 @@ body[data-font-size="large"] .tomotaTabPanel .catalogTitleCount{font-size:22px!i
 /* 上部4ボタンは高さ40pxを維持し、文字だけ読みやすく */
 .top-update-actions button{min-height:40px!important;height:40px!important}
 .top-update-actions .toolLabel{font-size:clamp(13px,3.6vw,15px)!important;letter-spacing:-.025em!important}
+
+/* v4.3.3 INDEX文字・タブ・余白の最終バランス調整 */
+/* タブ文字を本棚の文字サイズ設定と連動 */
+body[data-font-size="small"] .tomotaTabButton{font-size:15px!important}
+body[data-font-size="standard"] .tomotaTabButton{font-size:17px!important}
+body[data-font-size="medium"] .tomotaTabButton{font-size:19px!important}
+body[data-font-size="large"] .tomotaTabButton{font-size:22px!important}
+/* 上部操作ボタンは棚と同じ文字色・少し軽い太さに */
+.top-update-actions button,
+.top-update-actions .toolLabel{
+  color:var(--shelf-ink)!important;
+  font-weight:600!important;
+}
+/* アプリ名は他の見出しに馴染む大きさ・太さへ */
+.appHeader h1{
+  font-size:24px!important;
+  font-weight:600!important;
+  color:var(--ink);
+  letter-spacing:0;
+}
+.appVersion{font-size:14px!important;font-weight:600!important}
+/* 本棚基準日は読みやすく */
+#baselineDate{font-size:15px!important;line-height:1.35}
+/* 本棚の左右に余白を追加し、各行の文字も端から離す */
+.tomotaTabPanels{padding-left:15px!important;padding-right:15px!important}
+.tomotaTabPanel .folderDetails>summary{padding-left:10px!important;padding-right:10px!important}
+.tomotaTabPanel>.updateDetails>summary,
+.tomotaTabPanel>.managementSettingsDetails>summary{padding-left:10px!important;padding-right:10px!important}
+@media(max-width:360px){
+  .tomotaTabPanels{padding-left:12px!important;padding-right:12px!important}
+  .tomotaTabPanel .folderDetails>summary,
+  .tomotaTabPanel>.updateDetails>summary,
+  .tomotaTabPanel>.managementSettingsDetails>summary{padding-left:8px!important;padding-right:8px!important}
+}
 </style>
 </head>
 <body>
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.2</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.3.3</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
