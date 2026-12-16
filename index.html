@@ -305,6 +305,48 @@ body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806
 .tomotaTabPanel .folderDetails>summary .folderCatalogCount,.tomotaTabPanel .catalogTitleCount{color:var(--count-ink,var(--muted))!important}
 .tomotaTabButton{background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));border-color:var(--tab-inactive-line,var(--shelf-line))}
 .tomotaTabButton[aria-selected="true"]{background:var(--tab-active-bg,var(--shelf-card));color:var(--tab-active-ink,var(--shelf-ink));border-color:var(--tab-active-line,var(--shelf-line))}
+
+/* v4.3.2 文字サイズ段階・目録行の件数位置・操作ボタン文字を再調整 */
+body[data-font-size="small"] .tomotaTabPanel .folderDetails>summary,
+body[data-font-size="small"] .tomotaTabPanel>.updateDetails>summary,
+body[data-font-size="small"] .tomotaTabPanel>.managementSettingsDetails>summary,
+body[data-font-size="small"] .tomotaTabPanel>#authorFeedDetails>summary,
+body[data-font-size="small"] .tomotaTabPanel .catalogTitleName,
+body[data-font-size="small"] .tomotaTabPanel .folderCatalogLabel{font-size:15px!important}
+body[data-font-size="small"] .tomotaTabPanel .folderCatalogCount,
+body[data-font-size="small"] .tomotaTabPanel .catalogTitleCount{font-size:15px!important}
+body[data-font-size="standard"] .tomotaTabPanel .folderDetails>summary,
+body[data-font-size="standard"] .tomotaTabPanel>.updateDetails>summary,
+body[data-font-size="standard"] .tomotaTabPanel>.managementSettingsDetails>summary,
+body[data-font-size="standard"] .tomotaTabPanel>#authorFeedDetails>summary,
+body[data-font-size="standard"] .tomotaTabPanel .catalogTitleName,
+body[data-font-size="standard"] .tomotaTabPanel .folderCatalogLabel{font-size:17px!important}
+body[data-font-size="standard"] .tomotaTabPanel .folderCatalogCount,
+body[data-font-size="standard"] .tomotaTabPanel .catalogTitleCount{font-size:17px!important}
+body[data-font-size="medium"] .tomotaTabPanel .folderDetails>summary,
+body[data-font-size="medium"] .tomotaTabPanel>.updateDetails>summary,
+body[data-font-size="medium"] .tomotaTabPanel>.managementSettingsDetails>summary,
+body[data-font-size="medium"] .tomotaTabPanel>#authorFeedDetails>summary,
+body[data-font-size="medium"] .tomotaTabPanel .catalogTitleName,
+body[data-font-size="medium"] .tomotaTabPanel .folderCatalogLabel{font-size:19px!important}
+body[data-font-size="medium"] .tomotaTabPanel .folderCatalogCount,
+body[data-font-size="medium"] .tomotaTabPanel .catalogTitleCount{font-size:19px!important}
+body[data-font-size="large"] .tomotaTabPanel .folderDetails>summary,
+body[data-font-size="large"] .tomotaTabPanel>.updateDetails>summary,
+body[data-font-size="large"] .tomotaTabPanel>.managementSettingsDetails>summary,
+body[data-font-size="large"] .tomotaTabPanel>#authorFeedDetails>summary,
+body[data-font-size="large"] .tomotaTabPanel .catalogTitleName,
+body[data-font-size="large"] .tomotaTabPanel .folderCatalogLabel{font-size:22px!important}
+body[data-font-size="large"] .tomotaTabPanel .folderCatalogCount,
+body[data-font-size="large"] .tomotaTabPanel .catalogTitleCount{font-size:22px!important}
+/* 作者・新着は件数だけを右寄せ、矢印は件数の直後に固定 */
+.tomotaTabPanel>.updateDetails>summary::after,
+.tomotaTabPanel>.managementSettingsDetails>summary::after{margin-left:0!important}
+.tomotaTabPanel>.updateDetails>summary .catalogTitleCount,
+.tomotaTabPanel>.managementSettingsDetails>summary .catalogTitleCount{margin-left:auto!important;min-width:4ch;text-align:right;flex:0 0 auto}
+/* 上部4ボタンは高さ40pxを維持し、文字だけ読みやすく */
+.top-update-actions button{min-height:40px!important;height:40px!important}
+.top-update-actions .toolLabel{font-size:clamp(13px,3.6vw,15px)!important;letter-spacing:-.025em!important}
 </style>
 </head>
 <body>
@@ -1641,7 +1683,7 @@ function setupAtomDisplayDays(){
     renderAuthorAtom().catch(e=>console.warn("作者更新表示期間の再描画失敗",e));
   });
 }
-function applyFontSize(){const size=localStorage.getItem("tomotaYomu_font_size");document.body.dataset.fontSize=["small","standard","large"].includes(size)?size:"standard";}
+function applyFontSize(){const size=localStorage.getItem("tomotaYomu_font_size");document.body.dataset.fontSize=["small","standard","medium","large"].includes(size)?size:"standard";}
 function applyFontFamily(){const family=localStorage.getItem("tomotaYomu_font_family")||"standard";const map={standard:'-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif',serif:'"Yu Mincho","Hiragino Mincho ProN",serif',rounded:'"Hiragino Maru Gothic ProN","Arial Rounded MT Bold",sans-serif',"Hiragino Sans":'"Hiragino Sans","ヒラギノ角ゴシック",sans-serif'};if(!map[family]){const id="google-font-"+family.replace(/[^a-z0-9]/gi,"-");if(!document.getElementById(id)){const link=document.createElement("link");link.id=id;link.rel="stylesheet";link.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(family).replace(/%20/g,"+")+"&display=swap";document.head.appendChild(link);}document.body.style.fontFamily='"'+family+'",sans-serif';}else{document.body.style.fontFamily=map[family];}}
 function applyCustomColors(){try{const colors=JSON.parse(localStorage.getItem("tomotaYomu_custom_colors_v1")||"null");if(!colors||typeof colors!=="object")return;const allowed=["--bg","--card","--ink","--muted","--line","--shelf-card","--shelf-ink" ,"--shelf-line","--work-card-line","--topbtn-bg","--topbtn-ink","--topbtn-line","--count-ink","--tab-active-bg","--tab-active-ink","--tab-active-line","--tab-inactive-bg","--tab-inactive-ink","--tab-inactive-line"];for(const key of allowed){const value=colors[key];if(typeof value==="string"&&/^#[0-9a-fA-F]{6}$/.test(value))document.body.style.setProperty(key,value);}}catch(e){console.warn("カスタムカラー読込失敗",e)}}
 function applyDressup(theme){
