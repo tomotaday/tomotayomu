@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "source": "tomotaYomuWorksDB.works",
-  "exported_at": "2026-12-13T11:56:44.291Z",
-  "author_count": 1895,
+  "exported_at": "2026-12-16T21:01:50.645Z",
+  "author_count": 1892,
   "authors": [
     {
       "author_id": "11772",
@@ -58,10 +58,6 @@
     },
     {
       "author_id": "31942",
-      "author_type": "normal"
-    },
-    {
-      "author_id": "32471",
       "author_type": "normal"
     },
     {
@@ -1186,6 +1182,10 @@
     },
     {
       "author_id": "399573",
+      "author_type": "normal"
+    },
+    {
+      "author_id": "399883",
       "author_type": "normal"
     },
     {
@@ -4901,10 +4901,6 @@
       "author_type": "r18"
     },
     {
-      "author_id": "X1521BR",
-      "author_type": "r18"
-    },
-    {
       "author_id": "X1549BL",
       "author_type": "r18"
     },
@@ -7265,10 +7261,6 @@
       "author_type": "r18"
     },
     {
-      "author_id": "X8956M",
-      "author_type": "r18"
-    },
-    {
       "author_id": "X8964BV",
       "author_type": "r18"
     },
@@ -7422,10 +7414,6 @@
     },
     {
       "author_id": "X9479Z",
-      "author_type": "r18"
-    },
-    {
-      "author_id": "X9481CS",
       "author_type": "r18"
     },
     {
