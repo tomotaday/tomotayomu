@@ -115,7 +115,7 @@ nightLibrary:{"--bg":"#1E2A38","--shelf-card":"#2A3A4C","--tab-active-bg":"#2A3A
 };
 document.querySelectorAll('[data-color-preset]').forEach(button=>button.addEventListener('click',()=>{
  const preset=COLOR_PRESETS[button.dataset.colorPreset];if(!preset)return;
- colors={...defaults,...preset};sync();render();
+ colors={...defaults,...preset};render();
  document.querySelectorAll('[data-color-preset]').forEach(b=>b.classList.toggle('selected',b===button));
  document.getElementById('themeStatus').textContent=button.textContent.trim()+'をプレビュー中。';
  document.getElementById('presetStatus').textContent='';
@@ -152,12 +152,12 @@ function render(){preview.style.setProperty('--preview-font-size',fontSizeChoice
 function sync(){const v=colors[target.value]||defaults[target.value];exact.value=v;const [h,s,l]=hexToHsl(v);hue.value=h;sat.value=s;light.value=l;document.getElementById('hueValue').textContent=h+'°';document.getElementById('satValue').textContent=s+'%';document.getElementById('lightValue').textContent=l+'%';}
 function changedFromSliders(){const h=Number(hue.value),s=Number(sat.value),l=Number(light.value);colors[target.value]=hslHex(h,s,l);exact.value=colors[target.value];document.getElementById('hueValue').textContent=h+'°';document.getElementById('satValue').textContent=s+'%';document.getElementById('lightValue').textContent=l+'%';render();status.textContent='調色中。保存すると本棚に反映されます。';}
 
-target.addEventListener('change',sync);[hue,sat,light].forEach(el=>el.addEventListener('input',changedFromSliders));exact.addEventListener('input',()=>{colors[target.value]=exact.value;sync();render();status.textContent='調色中。保存すると本棚に反映されます。'});
+if(target&&hue&&sat&&light&&exact){target.addEventListener('change',sync);[hue,sat,light].forEach(el=>el.addEventListener('input',changedFromSliders));exact.addEventListener('input',()=>{colors[target.value]=exact.value;sync();render();status.textContent='調色中。保存すると本棚に反映されます。'});}
 fontSizeChoice.addEventListener('change',()=>{render();status.textContent='文字サイズを選択しました。保存すると本棚に反映されます。';});
 fontFamilyChoice.addEventListener('change',()=>{render();status.textContent='フォントを選択しました。保存すると本棚に反映されます。';});
 document.getElementById('save').addEventListener('click',()=>{try{localStorage.setItem(KEY,JSON.stringify(colors));localStorage.setItem(THEME,'custom');localStorage.setItem(FONT_SIZE,fontSizeChoice.value);localStorage.setItem(FONT_FAMILY,fontFamilyChoice.value);document.querySelectorAll('[data-color-preset]').forEach(b=>b.classList.remove('selected'));status.textContent='保存しました。本棚に戻ると色・文字サイズ・フォントが反映されます。';}catch(e){status.textContent='保存できませんでした：'+e;}});
-document.getElementById('reset').addEventListener('click',()=>{try{localStorage.removeItem(KEY);localStorage.setItem(THEME,'default');}catch(e){}colors={...defaults};fontSizeChoice.value='standard';fontFamilyChoice.value='standard';try{localStorage.removeItem(FONT_SIZE);localStorage.removeItem(FONT_FAMILY);}catch(e){}render();sync();status.textContent='色と文字サイズを初期設定に戻しました。作品データや本棚配置には触れていません。';});
-render();sync();
+document.getElementById('reset').addEventListener('click',()=>{try{localStorage.removeItem(KEY);localStorage.setItem(THEME,'default');}catch(e){}colors={...defaults};fontSizeChoice.value='standard';fontFamilyChoice.value='standard';try{localStorage.removeItem(FONT_SIZE);localStorage.removeItem(FONT_FAMILY);}catch(e){}render();if(target&&hue&&sat&&light&&exact)sync();status.textContent='色と文字サイズを初期設定に戻しました。作品データや本棚配置には触れていません。';});
+render();
 })();
 </script>
 </body>
