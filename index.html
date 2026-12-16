@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.4.0【2026/12/16】カラー工房12色テーマ追加・2列表示</title>
+<title>ともたよむ v4.4.1【2026/12/16】作品カード文字色の視認性統一</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -273,8 +273,8 @@ summary{cursor:pointer}
 .searchDetails .searchInput{background:var(--topbtn-bg,var(--shelf-card));color:var(--topbtn-ink,var(--shelf-ink));border-color:var(--topbtn-line,var(--shelf-line))}
 .searchDetails .searchInput::placeholder{color:var(--placeholder,var(--muted));opacity:1}
 .top-update-actions{background:var(--topbtn-bg,var(--shelf-card))}
-.meta,.author,.ncode,.synopsis{color:var(--muted)}
-.actions a{color:var(--accent,var(--ink));border-bottom-color:var(--accent,var(--line))}
+.meta,.author,.ncode,.synopsis{color:var(--ink)}
+.actions a{color:var(--ink);border-bottom-color:var(--line)}
 .newMark:not([hidden]){background:var(--update-badge,#ff9f43);border-color:var(--up-stamp,#c65b4e);color:var(--ink)}
 .tomotaTabPanel .catalogUpStamp{border-color:var(--up-stamp,#c65b4e);color:var(--up-stamp,#c65b4e)}
 .siteBadge-narou{background:var(--narou-badge-bg,#DDF3E7);color:var(--narou-badge-ink,#278454)}
@@ -305,9 +305,9 @@ body[data-theme="night"]{--bg:#20242a;--card:#2b3038;--ink:#f1f3f4;--muted:#c1c7
 body[data-theme="night"] .meta,
 body[data-theme="night"] .author,
 body[data-theme="night"] .ncode,
-body[data-theme="night"] .synopsis{color:#c1c7ce}
+body[data-theme="night"] .synopsis{color:var(--ink)}
 body[data-theme="night"] .card{border-color:#59616b}
-body[data-theme="night"] .actions a{color:#f1f3f4}
+body[data-theme="night"] .actions a{color:var(--ink);border-bottom-color:var(--line)}
 body[data-theme="autumn"]{--bg:#f5eee4;--card:#fffaf2;--ink:#3a2b21;--muted:#806d5d;--line:#b8a18d;--shelf-card:#fff8ee;--shelf-ink:#3a2b21;--shelf-line:#cbb49e;--shelf-tab-bg:#ead9c6;--topbtn-bg:#fff8ee;--topbtn-ink:#3a2b21;--topbtn-line:#cbb49e;--work-card-line:#b8a18d}
 .dressup{display:flex;gap:7px;flex-wrap:wrap;padding-top:2px}
 .dressup button{border:1px solid var(--shelf-line);background:var(--shelf-card);color:var(--shelf-ink);border-radius:8px;padding:6px 9px;font-size:13px}
