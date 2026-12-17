@@ -68,7 +68,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 
 <script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.20";
+const VERSION="3.1.0.21";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -188,27 +188,30 @@ async function autoFillMissingAuthorWeb(){
  const status=document.getElementById("autoFillAuthorWebStatus");
  const button=document.getElementById("autoFillAuthorWeb");
  button.disabled=true;
+ let db;
  try{
-  const db=await openDB(),raw=await readAll(db,"works");
+  db=await openDB();
+  const raw=await readAll(db,"works");
   const groups=new Map();
   for(const w of raw){
    if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;
    const id=String(w.authorId).trim(),type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+id;
-   if(!groups.has(key))groups.set(key,{id,type,existingUrl:"",targets:[]});
+   if(!groups.has(key))groups.set(key,{id,type,name:"",existingUrl:"",targets:[]});
    const g=groups.get(key);
+   if(!g.name&&String(w.authorName||"").trim())g.name=String(w.authorName).trim();
    if(String(w.authorUrl||"").trim())g.existingUrl=String(w.authorUrl).trim();
    else g.targets.push(w);
   }
-  const updates=[];
-  let skipped=0;
+  const updates=[],skipped=[];
   for(const g of groups.values()){
    if(!g.targets.length)continue;
-   let url=g.existingUrl;
+   let url=g.existingUrl,reason="";
    if(!url){
-    if(g.type==="normal"&&/^\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+    if(g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
     else if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/x"+g.id.replace(/^x/i,"").toLowerCase()+"/";
-    else{skipped++;continue;}
+    else reason=g.type==="normal"?"全年齢作者IDが数字のみの形式ではありません":"R18作者IDが英数字のみの形式ではありません";
    }
+   if(reason){skipped.push({...g,reason});continue;}
    g.targets.forEach(w=>updates.push({...w,authorUrl:url}));
   }
   if(updates.length){
@@ -218,11 +221,40 @@ async function autoFillMissingAuthorWeb(){
     tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("一括保存に失敗しました"));tx.onabort=()=>reject(tx.error||new Error("一括保存が中止されました"));
    });
   }
-  db.close();
-  status.textContent="完了：作者WEBを"+updates.length+"作品に補完しました。形式不明でスキップ："+skipped+"作者。既存URLは上書きしていません。";
+  db.close();db=null;
+  status.textContent="完了：作者WEBを"+updates.length+"作品に補完しました。形式不明でスキップ："+skipped.length+"作者。既存URLは上書きしていません。";
+  let detail=document.getElementById("autoFillAuthorWebSkipped");
+  if(!detail){
+   detail=document.createElement("details");
+   detail.id="autoFillAuthorWebSkipped";
+   detail.className="small";
+   detail.style.marginTop="10px";
+   status.insertAdjacentElement("afterend",detail);
+  }
+  detail.replaceChildren();
+  if(skipped.length){
+   const summary=document.createElement("summary");
+   summary.textContent="スキップした作者の詳細（"+skipped.length+"人）";
+   detail.append(summary);
+   const list=document.createElement("div");
+   list.style.marginTop="8px";
+   skipped.forEach(g=>{
+    const row=document.createElement("p");
+    row.style.margin="8px 0";
+    row.textContent=(g.type==="r18"?"[R18] ":"[全年齢] ")+(g.name||"作者名未登録")+" ／ ID: "+g.id+" ／ "+g.reason;
+    list.append(row);
+   });
+   detail.append(list);
+   detail.open=true;
+  }else{
+   const summary=document.createElement("span");
+   summary.textContent="スキップした作者はいません。";
+   detail.append(summary);
+   detail.open=false;
+  }
   await render();
  }catch(e){status.textContent="補完失敗："+e.message;}
- finally{button.disabled=false;}
+ finally{if(db)db.close();button.disabled=false;}
 }
 function normalizeKanaName(value){
  const normalized=String(value??"").normalize("NFKC").trim();
