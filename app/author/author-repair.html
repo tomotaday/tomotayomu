@@ -5,6 +5,15 @@
 </style></head><body>
 <div class="top"><a href="./author.html">← 作者管理へ戻る</a><h1>作品ごとの作者情報修正</h1><div class="muted">作者ページ・作品ページを確認し、作品を一件ずつ修正します。</div></div>
 <div class="panel">
+<h2>作者・作品を検索</h2>
+<label class="field"><span>検索語（作者名・作品名・作者ID・Nコード）</span><input id="searchQuery" type="search" placeholder="例：作品名、N1234AB、作者ID"></label>
+<div class="row">
+<label class="field"><span>検索対象</span><select id="searchScope"><option value="both">作者・作品の両方</option><option value="author">作者情報</option><option value="work">作品情報</option></select></label>
+<label class="field"><span>年齢区分</span><select id="searchAge"><option value="all">すべて</option><option value="normal">全年齢</option><option value="r18">R18</option></select></label>
+</div>
+<div id="searchResults" class="small">検索語を入力すると候補が表示されます。</div>
+</div>
+<div class="panel">
 <label class="field"><span>確認する作者グループ</span><select id="authorSelect"><option value="">読み込み中…</option></select></label>
 <div id="authorSummary" class="muted">作者を選択してください。</div>
 </div>
@@ -22,10 +31,39 @@ function ncodeOf(w){return String(w.workId||w.ncode||"").replace(/^NAROU:/i,"").
 function makeWorkUrl(n,type){const code=ncodeOf({workId:n});if(!/^N[0-9A-Z]+$/.test(code))return "";return "https://"+(type==="r18"?"novel18.syosetu.com":"ncode.syosetu.com")+"/"+code.toLowerCase()+"/";}
 function makeAuthorUrl(id,type){const v=String(id||"").trim();if(type==="normal"&&/^\d+$/.test(v))return "https://mypage.syosetu.com/"+v+"/";if(type==="r18"&&/^x?[a-z0-9]+$/i.test(v))return "https://xmypage.syosetu.com/x"+v.replace(/^x/i,"").toLowerCase()+"/";return "";}
 function groupWorks(){groups=new Map();for(const w of allWorks){if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;const k=keyOf(w);if(!groups.has(k))groups.set(k,{key:k,id:String(w.authorId).trim(),type:w.siteData?.isR18===true?"r18":"normal",name:w.authorName||"作者名不明",works:[]});groups.get(k).works.push(w);}}
+function renderSearch(){
+ const q=$("searchQuery").value.trim().toLocaleLowerCase(),scope=$("searchScope").value,age=$("searchAge").value,box=$("searchResults");
+ if(!q&&age==="all"){box.textContent="検索語を入力すると候補が表示されます。";return;}
+ const rows=[];
+ for(const g of groups.values()){
+  if(age!=="all"&&g.type!==age)continue;
+  const authorText=[g.name,g.id,g.type==="r18"?"R18":"全年齢"].join(" ").toLocaleLowerCase();
+  if(scope!=="work"&&(!q||authorText.includes(q)))rows.push({kind:"author",g});
+  if(scope!=="author")for(const w of g.works){
+   const workText=[w.title,ncodeOf(w),w.authorName,w.authorId].join(" ").toLocaleLowerCase();
+   if((!q||workText.includes(q)))rows.push({kind:"work",g,w});
+  }
+ }
+ if(!rows.length){box.textContent="該当する作者・作品はありません。";return;}
+ box.innerHTML='<div class="small">検索結果：'+rows.length+'件</div>'+rows.slice(0,100).map((r,i)=>r.kind==="author"
+  ?'<button type="button" class="searchHit" data-key="'+esc(r.g.key)+'" style="display:block;width:100%;text-align:left;margin:5px 0;background:#f0f0f0">👤 '+esc(r.g.name)+' ／ '+(r.g.type==="r18"?"R18":"全年齢")+' ／ ID '+esc(r.g.id)+'（'+r.g.works.length+'作品）</button>'
+  :'<button type="button" class="searchHit" data-key="'+esc(r.g.key)+'" data-work="'+esc(ncodeOf(r.w))+'" style="display:block;width:100%;text-align:left;margin:5px 0;background:#f0f0f0">📖 '+esc(r.w.title||"作品名未登録")+'<span class="small" style="display:block">'+esc(r.g.name)+' ／ '+esc(ncodeOf(r.w))+' ／ '+(r.g.type==="r18"?"R18":"全年齢")+'</span></button>'
+ ).join("")+(rows.length>100?'<div class="small">先頭100件を表示しています。検索語を追加してください。</div>':"");
+}
 function renderSelect(){const sel=$("authorSelect"),list=[...groups.values()].sort((a,b)=>a.name.localeCompare(b.name,"ja"));sel.innerHTML='<option value="">作者を選択…</option>'+list.map(g=>'<option value="'+esc(g.key)+'">'+(g.type==="r18"?"[R18] ":"[全年齢] ")+esc(g.name)+" ／ "+esc(g.id)+" ／ "+g.works.length+"作品</option>").join("");}
 function renderEditor(){const g=groups.get(selectedKey);if(!g){$("editor").hidden=true;return;}$("editor").hidden=false;$("authorSummary").textContent=g.name+"｜現在の区分："+(g.type==="r18"?"R18":"全年齢")+"｜"+g.works.length+"作品（個別修正）";
 $("works").innerHTML=g.works.map((w,i)=>{const type=w.siteData?.isR18===true?"r18":"normal";return '<article class="work" data-index="'+i+'"><div class="workhead">'+esc(w.title||"作品名未登録")+'</div><div class="small">Nコード：'+esc(ncodeOf(w))+' ／ 現在：'+(type==="r18"?"R18":"全年齢")+' ／ 作者ID：'+esc(w.authorId)+'</div><div class="workgrid"><label class="field"><span>この作品の年齢区分</span><select class="ageType"><option value="normal" '+(type==="normal"?"selected":"")+'>全年齢</option><option value="r18" '+(type==="r18"?"selected":"")+'>R18</option></select></label><label class="field"><span>この作品の作者ID</span><input class="authorId" value="'+esc(w.authorId||"")+'" autocomplete="off" spellcheck="false"></label><label class="field"><span>この作品の作者WEB URL</span><input class="authorUrl" value="'+esc(w.authorUrl||"")+'" placeholder="作者ページURL"></label><div class="row"><button type="button" class="makeAuthor">作者WEB URLを生成</button><button type="button" class="openAuthor">作者WEBを開く</button></div><label class="field"><span>この作品のURL</span><input class="workUrl" value="'+esc(w.url||"")+'" placeholder="作品URL"></label><div class="row"><button type="button" class="makeWork">作品URLを生成</button><a class="openWork" href="'+esc(w.url||"#")+'" target="_blank" rel="noopener">現在の作品ページを開く</a></div><button type="button" class="primary saveOne">この作品だけ保存</button><div class="status saveStatus" hidden></div></div></article>';}).join("");}
 $("authorSelect").addEventListener("change",()=>{selectedKey=$("authorSelect").value;renderEditor();});
+["searchQuery","searchScope","searchAge"].forEach(id=>$(id).addEventListener("input",renderSearch));
+$("searchResults").addEventListener("click",e=>{
+ const hit=e.target.closest(".searchHit");if(!hit)return;
+ selectedKey=hit.dataset.key;$("authorSelect").value=selectedKey;renderEditor();
+ if(hit.dataset.work){
+  const cards=[...document.querySelectorAll(".work")],card=cards.find(c=>c.querySelector(".small")?.textContent.includes(hit.dataset.work));
+  if(card){card.scrollIntoView({behavior:"smooth",block:"center"});card.style.outline="3px solid #4a9b62";setTimeout(()=>card.style.outline="",2500);}
+ }
+});
+
 $("works").addEventListener("click",async e=>{const card=e.target.closest(".work");if(!card)return;const i=Number(card.dataset.index),g=groups.get(selectedKey),w=g?.works[i];if(!w)return;const type=card.querySelector(".ageType").value,id=card.querySelector(".authorId").value.trim(),authorInput=card.querySelector(".authorUrl"),workInput=card.querySelector(".workUrl"),status=card.querySelector(".saveStatus");
 if(e.target.closest(".makeAuthor")){authorInput.value=makeAuthorUrl(id,type);return;}
 if(e.target.closest(".makeWork")){workInput.value=makeWorkUrl(w,type);card.querySelector(".openWork").href=workInput.value||"#";return;}
@@ -33,6 +71,6 @@ if(e.target.closest(".openAuthor")){const u=authorInput.value.trim();if(/^https:
 if(e.target.closest(".saveOne")){if(!id){alert("作者IDを入力してください。");return;}const au=authorInput.value.trim(),wu=workInput.value.trim();if((au&&!/^https:\/\//i.test(au))||(wu&&!/^https:\/\//i.test(wu))){alert("URLはHTTPSで入力してください。");return;}const label=type==="r18"?"R18":"全年齢";if(!confirm("この作品1件だけを保存します。\n作品："+(w.title||ncodeOf(w))+"\n年齢区分："+label+"\n作者ID："+id+"\n\nよろしいですか？"))return;const next={...w,authorId:id,authorUrl:au,url:wu,siteData:{...(w.siteData||{}),isR18:type==="r18"}};try{await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite");tx.objectStore("works").put(next);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存失敗"));tx.onabort=()=>reject(tx.error||new Error("保存中止"));});status.hidden=false;status.textContent="保存完了。この作品1件だけを更新しました。";card.classList.add("saved");}catch(err){status.hidden=false;status.textContent="保存エラー："+err.message;}}
 });
 $("works").addEventListener("input",e=>{if(e.target.classList.contains("workUrl")){const card=e.target.closest(".work");card.querySelector(".openWork").href=e.target.value.trim()||"#";}});
-async function reload(){allWorks=await readAll();groupWorks();renderSelect();}
+async function reload(){allWorks=await readAll();groupWorks();renderSelect();renderSearch();}
 (async()=>{try{db=await openDB();await reload();$("authorSummary").textContent="作者を選択してください。";}catch(e){$("authorSummary").textContent="読込エラー："+e.message;}})();
 </script></body></html>
