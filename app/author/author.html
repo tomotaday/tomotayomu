@@ -228,7 +228,7 @@ function normalizeKanaName(value){
  const normalized=String(value??"").normalize("NFKC").trim();
  if(!normalized)return "";
  // ひらがな・カタカナ・長音・空白・中黒だけを許可。漢字・英数字・装飾記号は対象外。
- if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FF\\s・]+$/u.test(normalized))return "";
+ if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FF\s・]+$/u.test(normalized))return "";
  if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FF]/u.test(normalized))return "";
  return normalized.replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
 }
