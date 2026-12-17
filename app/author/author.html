@@ -42,6 +42,10 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <button id="autoFillAuthorWeb" type="button">🌐 未登録の作者WEBを一括補完</button>
 <p id="autoFillAuthorWebStatus" class="small">作者IDと全年齢・R18区分からURLを生成します。既存URLは上書きしません。</p>
 </div>
+<div class="card">
+<button id="autoFillKanaFromName" type="button">🔤 かなだけの作者名から読み仮名を自動補完</button>
+<p id="autoFillKanaFromNameStatus" class="small">カナ未登録のなろう作者（全年齢・R18）のうち、作者名がひらがな・カタカナだけで構成される人を対象にします。実行前に対象者を確認します。</p>
+</div>
 <h2 id="normalSection">未登録作品｜全年齢</h2><div id="normalList"></div>
 <h2 id="r18Section">未登録作品｜R18</h2><div id="r18List"></div>
 
@@ -64,7 +68,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 
 <script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.19";
+const VERSION="3.1.0.20";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -219,6 +223,76 @@ async function autoFillMissingAuthorWeb(){
   await render();
  }catch(e){status.textContent="補完失敗："+e.message;}
  finally{button.disabled=false;}
+}
+function normalizeKanaName(value){
+ const normalized=String(value??"").normalize("NFKC").trim();
+ if(!normalized)return "";
+ // ひらがな・カタカナ・長音・空白・中黒だけを許可。漢字・英数字・装飾記号は対象外。
+ if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FF\s・]+$/u.test(normalized))return "";
+ if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FF]/u.test(normalized))return "";
+ return normalized.replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
+}
+function collectNameKanaCandidates(raw){
+ const groups=new Map();
+ for(const w of raw){
+  if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;
+  const id=String(w.authorId).trim(),type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+id;
+  if(!groups.has(key))groups.set(key,{id,type,key,rows:[],name:"",hasKana:false});
+  const g=groups.get(key);
+  g.rows.push(w);
+  if(!g.name&&String(w.authorName||"").trim())g.name=String(w.authorName).trim();
+  if(String(w.authorKana||"").trim())g.hasKana=true;
+ }
+ return [...groups.values()].filter(g=>!g.hasKana).map(g=>({...g,kana:normalizeKanaName(g.name)})).filter(g=>g.kana);
+}
+async function autoFillKanaFromAuthorName(){
+ const button=document.getElementById("autoFillKanaFromName"),status=document.getElementById("autoFillKanaFromNameStatus");
+ button.disabled=true;
+ let db;
+ try{
+  db=await openDB();
+  const initial=await readAll(db,"works");
+  const candidates=collectNameKanaCandidates(initial);
+  if(!candidates.length){
+   status.textContent="補完対象はありませんでした。既存カナあり、または作者名がかなだけではない作者は変更していません。";
+   return;
+  }
+  const sample=candidates.slice(0,15).map(g=>(g.type==="r18"?"[R18] ":"[全年齢] ")+g.name+" → "+g.kana);
+  const more=candidates.length>sample.length?"\nほか "+(candidates.length-sample.length)+"人":"";
+  const message="読み仮名を自動補完します。\n\n対象："+candidates.length+"人\n\n"+sample.join("\n")+more+"\n\n既存カナは上書きしません。実行しますか？";
+  if(!window.confirm(message)){
+   status.textContent="キャンセルしました。作者データに変更はありません。";
+   return;
+  }
+  // 確認中に状態が変わっている可能性があるため、保存直前に再読込・再判定する。
+  const latest=await readAll(db,"works");
+  const fresh=collectNameKanaCandidates(latest);
+  if(!fresh.length){
+   status.textContent="保存直前の再確認で対象がなくなりました。変更はありません。";
+   return;
+  }
+  const updates=[];
+  for(const g of fresh){
+   for(const w of g.rows){
+    updates.push({...w,authorKana:g.kana,authorKanaFirst:g.kana.charAt(0),authorKanaChecked:true});
+   }
+  }
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");
+   updates.forEach(w=>st.put(w));
+   tx.oncomplete=resolve;
+   tx.onerror=()=>reject(tx.error||new Error("自動補完の保存に失敗しました"));
+   tx.onabort=()=>reject(tx.error||new Error("自動補完の保存が中止されました"));
+  });
+  status.textContent="完了：作者 "+fresh.length+"人（"+updates.length+"作品レコード）に読み仮名を補完しました。既存カナは上書きしていません。";
+  document.getElementById("notice").textContent="かなだけの作者名から、"+fresh.length+"人の読み仮名を補完しました。";
+  await render();
+ }catch(e){
+  status.textContent="自動補完に失敗しました："+e.message+"。保存処理が完了していない場合、既存作者情報は変更されていません。";
+ }finally{
+  if(db)db.close();
+  button.disabled=false;
+ }
 }
 async function saveAuthorWeb(authorId,authorType,url){
  const id=String(authorId||"").trim(),value=String(url||"").trim();
@@ -444,6 +518,7 @@ async function downloadAuthorsJson(){
   }finally{btn.disabled=false;}
 }
 document.getElementById("autoFillAuthorWeb").addEventListener("click",autoFillMissingAuthorWeb);
+document.getElementById("autoFillKanaFromName").addEventListener("click",autoFillKanaFromAuthorName);
 document.getElementById("copyAuthors").addEventListener("click",copyAuthorsJson);
 document.getElementById("downloadAuthors").addEventListener("click",downloadAuthorsJson);
 document.getElementById("launchAtomUpdate").addEventListener("click",()=>{
