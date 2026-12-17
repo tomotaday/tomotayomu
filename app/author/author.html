@@ -207,7 +207,7 @@ async function autoFillMissingAuthorWeb(){
    if(!g.targets.length)continue;
    let url=g.existingUrl,reason="";
    if(!url){
-    if(g.type==="normal"&&/^\\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+    if(g.type==="normal"&&/^\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
     else if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/x"+g.id.replace(/^x/i,"").toLowerCase()+"/";
     else reason=g.type==="normal"?"全年齢作者IDが数字のみの形式ではありません":"R18作者IDが英数字のみの形式ではありません";
    }
