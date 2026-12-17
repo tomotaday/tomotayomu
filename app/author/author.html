@@ -228,9 +228,9 @@ function normalizeKanaName(value){
  const normalized=String(value??"").normalize("NFKC").trim();
  if(!normalized)return "";
  // ひらがな・カタカナ・長音・空白・中黒だけを許可。漢字・英数字・装飾記号は対象外。
- if(!/^[\\u3041-\\u3096\\u309D-\\u309F\\u30A1-\\u30F6\\u30FC\\u30FD-\\u30FF\\s・]+$/u.test(normalized))return "";
- if(!/[\\u3041-\\u3096\\u309D-\\u309F\\u30A1-\\u30F6\\u30FD-\\u30FF]/u.test(normalized))return "";
- return normalized.replace(/[\\u30A1-\\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
+ if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FF\\s・]+$/u.test(normalized))return "";
+ if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FF]/u.test(normalized))return "";
+ return normalized.replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
 }
 function collectNameKanaCandidates(raw){
  const groups=new Map();
@@ -258,8 +258,8 @@ async function autoFillKanaFromAuthorName(){
    return;
   }
   const sample=candidates.slice(0,15).map(g=>(g.type==="r18"?"[R18] ":"[全年齢] ")+g.name+" → "+g.kana);
-  const more=candidates.length>sample.length?"\\nほか "+(candidates.length-sample.length)+"人":"";
-  const message="読み仮名を自動補完します。\\n\\n対象："+candidates.length+"人\\n\\n"+sample.join("\\n")+more+"\\n\\n既存カナは上書きしません。実行しますか？";
+  const more=candidates.length>sample.length?"\nほか "+(candidates.length-sample.length)+"人":"";
+  const message="読み仮名を自動補完します。\n\n対象："+candidates.length+"人\n\n"+sample.join("\n")+more+"\n\n既存カナは上書きしません。実行しますか？";
   if(!window.confirm(message)){
    status.textContent="キャンセルしました。作者データに変更はありません。";
    return;
