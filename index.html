@@ -1672,7 +1672,7 @@ function buildShelfFolders(){
  };
  const renderAllWorks=()=>{
   aw.replaceChildren();
-  if(sortSelect.value==="workStatus"){
+  if(authorMode){
    ["短編","完結","連載中"].forEach(status=>{
     const items=cards.filter(card=>getWorkStatus(card)===status);
     const section=document.createElement("section");section.className="allWorksAuthorGroup";
@@ -1689,7 +1689,7 @@ function buildShelfFolders(){
     sortCards(unknown,"lastUpdated",directionSelect.value==="asc"?"asc":"desc").forEach(card=>section.appendChild(card.cloneNode(true)));
     aw.appendChild(section);
    }
-  }else if(authorMode){
+  }else if(sortSelect.value==="workStatus"){
    const groups=new Map();
    cards.forEach((card,index)=>{
     const site=card.dataset.ncode?"narou":card.dataset.noteId?"note":card.dataset.kakuyomuId?"kakuyomu":"unknown";
