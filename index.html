@@ -514,7 +514,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.4.4</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.5.0</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1592,7 +1592,7 @@ function buildShelfFolders(){
   readParentGrid.replaceChildren();
   const selected=shelves.filter(x=>readParentIds.has(x.id));
   readParentLabel.textContent="✔️読了作品";
-  if(!selected.length){const empty=document.createElement("div");empty.className="readParentEmpty";empty.textContent="まとめる小棚が選択されていません。⚙️から設定できます。";readParentGrid.appendChild(empty);return;}
+  if(!selected.length){const empty=document.createElement("div");empty.className="readParentEmpty";empty.textContent="まとめる小棚が選択されていません。「管理」タブの「本棚管理」から設定できます。";readParentGrid.appendChild(empty);return;}
   selected.forEach(x=>{const child=childNodes.get(x.id);if(child)readParentGrid.appendChild(child);});
  }
  function openReadParentSettings(){
@@ -1838,6 +1838,7 @@ function buildShelfFolders(){
  order.forEach(key=>{if(key==="system:search")return;appendShelfNode(key,nodes.get(key));});
  nodes.forEach((node,key)=>{if(key!=="system:search"&&!seen.has(key))appendShelfNode(key,node);});
  decorateFolderCatalogRows(root);
+ const todayPanel=panelMap.get("today");const siteEntranceNode=nodes.get("system:site-entrance");if(todayPanel&&siteEntranceNode?.parentElement===todayPanel)todayPanel.prepend(siteEntranceNode);
  const managementPanel=panelMap.get("management");if(managementPanel){["system:color-studio","system:bookshelf-management","system:management","system:materials-room","system:trash"].forEach(key=>{const node=nodes.get(key);if(node&&node.parentElement===managementPanel)managementPanel.appendChild(node);});}
  root.querySelectorAll("details[data-shelf-key]").forEach(node=>{if(openKeys.has(node.dataset.shelfKey))node.open=true;});
  source.hidden=true;
