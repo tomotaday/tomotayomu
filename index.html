@@ -1669,6 +1669,13 @@ function buildShelfFolders(){
   if(raw==="連載中")return "連載中";
   return "状態不明";
  };
+ let authorKanaMap=null,authorKanaLoading=null;
+ const loadAuthorKanaMap=()=>{
+  if(authorKanaMap)return Promise.resolve(authorKanaMap);
+  if(authorKanaLoading)return authorKanaLoading;
+  authorKanaLoading=openExistingWorksDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>{const map=new Map();(req.result||[]).forEach(w=>{if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim()||!String(w.authorKana||"").trim())return;const type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+String(w.authorId).trim();if(!map.has(key))map.set(key,String(w.authorKana).trim());});db.close();resolve(map);};req.onerror=()=>{db.close();reject(req.error||new Error("作者かなを読み込めません"));};tx.onerror=()=>{db.close();reject(tx.error||new Error("作者かなの読み込みに失敗しました"));};})).then(map=>{authorKanaMap=map;return map;}).catch(error=>{console.warn("作者かな順の読み込みをスキップしました",error);authorKanaMap=new Map();return authorKanaMap;});
+  return authorKanaLoading;
+ };
  const renderAllWorks=()=>{
   aw.replaceChildren();
   if(authorMode){
@@ -1677,19 +1684,18 @@ function buildShelfFolders(){
     const site=card.dataset.ncode?"narou":card.dataset.noteId?"note":card.dataset.kakuyomuId?"kakuyomu":"unknown";
     const authorId=String(card.dataset.authorId||"").trim();
     const authorName=cardAuthor(card)||"作者不明";
-    const key=authorId?site+":id:"+authorId:site+":name:"+authorName.normalize("NFKC").toLocaleLowerCase("ja");
-    if(!groups.has(key))groups.set(key,{name:authorName,items:[],firstIndex:index});
+    const authorType=card.dataset.r18==="1"?"r18":"normal";const key=authorId?site+":id:"+authorType+":"+authorId:site+":name:"+authorName.normalize("NFKC").toLocaleLowerCase("ja");
+    if(!groups.has(key))groups.set(key,{name:authorName,authorKey:site==="narou"&&authorId?authorType+":"+authorId:"",items:[],firstIndex:index});
     groups.get(key).items.push(card);
    });
    const query=String(authorSearch.value||"").trim().toLocaleLowerCase("ja");
-   const ordered=[...groups.values()].filter(group=>!query||group.name.toLocaleLowerCase("ja").includes(query)).sort((a,b)=>compareText(a.name,b.name)||a.firstIndex-b.firstIndex);
+   const ordered=[...groups.values()].filter(group=>!query||group.name.toLocaleLowerCase("ja").includes(query)).sort((a,b)=>{const ak=authorKanaMap?.get(a.authorKey)||"",bk=authorKanaMap?.get(b.authorKey)||"";if(ak&&bk)return compareText(ak,bk)||compareText(a.name,b.name)||a.firstIndex-b.firstIndex;if(ak)return -1;if(bk)return 1;return compareText(a.name,b.name)||a.firstIndex-b.firstIndex;});
    authorCount.textContent=ordered.length+"人の作者";
    if(!ordered.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="該当する作者はいません。";aw.appendChild(empty);}
    ordered.forEach(group=>{
     const details=document.createElement("details");details.className="allWorksAuthorGroup";
     const heading=document.createElement("summary");heading.className="allWorksAuthorHeading";heading.textContent=group.name+"（"+group.items.length+"作品）";
-    const body=document.createElement("div");body.className="allWorksAuthorWorks";
-    sortCards(group.items,sortSelect.value,directionSelect.value==="asc"?"asc":"desc").forEach(card=>body.appendChild(card.cloneNode(true)));
+    const body=document.createElement("div");body.className="allWorksAuthorWorks";details.addEventListener("toggle",()=>{if(!details.open||body.dataset.loaded==="1")return;body.dataset.loaded="1";sortCards(group.items,sortSelect.value,directionSelect.value==="asc"?"asc":"desc").forEach(card=>body.appendChild(card.cloneNode(true)));syncSearchExcludedButtons();});
     details.append(heading,body);aw.appendChild(details);
    });
   }else if(sortSelect.value==="workStatus"){
@@ -1715,6 +1721,7 @@ function buildShelfFolders(){
   }
   aw.dataset.loaded="1";
   syncSearchExcludedButtons();
+  if(authorMode&&!authorKanaMap&&!authorKanaLoading){loadAuthorKanaMap().then(()=>{if(all.open&&authorMode)renderAllWorks();});}
  };
  const viewTabs=document.createElement("div");viewTabs.className="allWorksViewTabs";viewTabs.setAttribute("role","tablist");viewTabs.setAttribute("aria-label","全作品の表示方法");
  const workModeButton=document.createElement("button");workModeButton.type="button";workModeButton.textContent="作品一覧";workModeButton.setAttribute("aria-selected","true");
