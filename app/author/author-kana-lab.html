@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ともたよむ｜R18作者読み仮名取得ラボ</title>
+<style>
+*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;margin:0;padding:14px;background:#fafafa;color:#222;line-height:1.5}
+h1{font-size:20px;margin:8px 0 3px}.sub{font-size:12px;color:#777;margin:0 0 14px}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:13px;margin:10px 0}
+.note{background:#fff8d8;border:1px solid #eadb9b;border-radius:9px;padding:10px;font-size:13px}
+.stat{display:flex;gap:8px;flex-wrap:wrap}.pill{background:#f1f1f1;border-radius:8px;padding:7px 9px;font-size:13px}
+button{border:0;border-radius:9px;padding:11px 13px;background:#176b2c;color:white;font-size:14px;font-weight:600;width:100%;margin-top:8px}
+button.secondary{background:#e9eee9;color:#174d25}button:disabled{opacity:.5}
+input{width:100%;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:14px;margin:6px 0}
+.item{border-top:1px solid #eee;padding:10px 0;font-size:13px}.item strong{font-size:14px}.muted{color:#777;font-size:12px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f5f5f5;padding:10px;border-radius:8px;font-size:12px;max-height:260px;overflow:auto}
+a{color:#176b2c}
+</style>
+</head>
+<body>
+<p><a href="../../index.html">← ともたよむ本棚へ戻る</a></p>
+<h1>🔎 R18作者読み仮名取得ラボ</h1>
+<p class="sub">読み取り専用・試験版 v0.1.0</p>
+<div class="note">このページは本番DBを読み取るだけです。作者情報の保存・変更・削除は一切行いません。</div>
+<div class="card">
+ <div class="stat"><span class="pill">DB：tomotaYomuWorksDB v2</span><span class="pill" id="status">読込待ち</span></div>
+ <div class="stat" style="margin-top:9px"><span class="pill">R18作者：<b id="total">--</b></span><span class="pill">読み仮名未登録：<b id="missing">--</b></span></div>
+ <button id="reload">作者一覧を読み込む</button>
+ <p class="muted">作者ID単位で集約します。同じ作者の作品が複数あっても1人として数えます。</p>
+</div>
+<div class="card">
+ <strong>取得対象の出力</strong>
+ <p class="muted">読み仮名未登録のR18作者について、Shortcutへ渡すためのURL一覧・JSONを作成します。</p>
+ <button id="copyUrls" class="secondary" disabled>作者ページURLをコピー</button>
+ <button id="copyJson" class="secondary" disabled>取得対象JSONをコピー</button>
+ <p class="muted" id="exportStatus">先に作者一覧を読み込んでください。</p>
+</div>
+<div class="card">
+ <strong>作者を検索</strong>
+ <input id="search" placeholder="作者名・作者IDで検索">
+ <div id="list" class="muted">まだ読み込まれていません。</div>
+</div>
+<div class="card">
+ <strong>取得対象JSONのプレビュー</strong>
+ <pre id="preview">まだデータがありません。</pre>
+</div>
+<script>
+"use strict";
+const DB_NAME="tomotaYomuWorksDB";
+let targets=[];
+const $=id=>document.getElementById(id);
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("DBのバージョンが想定外です。更新は行っていません。"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")){db.close();reject(new Error("tomotaYomuWorksDB v2 / works が見つかりません。"))}else resolve(db)};r.onerror=()=>reject(r.error||new Error("DBを開けません。"))})}
+function readAll(db){return new Promise((resolve,reject)=>{const out=[],r=db.transaction("works","readonly").objectStore("works").openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error("作品データを読めません。"))})}
+function render(){const q=$("search").value.trim().toLowerCase();const rows=targets.filter(x=>(x.authorName+" "+x.authorId).toLowerCase().includes(q));$("list").innerHTML=rows.length?rows.map(x=>'<div class="item"><strong>'+escapeHtml(x.authorName||"作者名未登録")+'</strong><div class="muted">ID：'+escapeHtml(x.authorId)+' ｜ '+x.workCount+'作品</div><div><a href="'+escapeHtml(x.authorUrl)+'" target="_blank" rel="noopener">作者ページを開く</a></div></div>').join(""):'<p class="muted">該当する作者はいません。</p>'}
+function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+async function load(){ $("reload").disabled=true;$("status").textContent="読込中…";try{const db=await openDB();const rows=await readAll(db);db.close();const groups=new Map();for(const w of rows){if(w.site!=="narou"||w.deletedAt||w.siteData?.isR18!==true)continue;const id=String(w.authorId||"").trim();if(!id)continue;const key=id;if(!groups.has(key))groups.set(key,{authorId:id,authorName:String(w.authorName||"").trim(),authorUrl:String(w.authorUrl||"").trim(),authorKana:String(w.authorKana||"").trim(),workCount:0});const g=groups.get(key);g.workCount++;if(!g.authorName&&w.authorName)g.authorName=String(w.authorName).trim();if(!g.authorUrl&&w.authorUrl)g.authorUrl=String(w.authorUrl).trim();if(!g.authorKana&&w.authorKana)g.authorKana=String(w.authorKana).trim()}
+targets=[...groups.values()].filter(x=>!x.authorKana).map(x=>({...x,authorUrl:x.authorUrl||"https://xmypage.syosetu.com/"+x.authorId.toLowerCase()+"/"})).sort((a,b)=>a.authorId.localeCompare(b.authorId));$("total").textContent=groups.size;$("missing").textContent=targets.length;$("status").textContent="読込完了";$("exportStatus").textContent="対象 "+targets.length+"人。作者URLとJSONをコピーできます。";$("copyUrls").disabled=!targets.length;$("copyJson").disabled=!targets.length;const payload={schema_version:1,source:"tomotaYomuWorksDB.works",read_only:true,created_at:new Date().toISOString(),authors:targets.map(x=>({author_id:x.authorId,author_name:x.authorName,author_url:x.authorUrl,work_count:x.workCount}))};$("preview").textContent=JSON.stringify(payload,null,2);render()}catch(e){$("status").textContent="読込失敗";$("list").textContent=e.message;$("exportStatus").textContent=e.message}finally{$("reload").disabled=false}}
+async function copy(text){try{await navigator.clipboard.writeText(text);$("exportStatus").textContent="コピーしました。"}catch(e){$("exportStatus").textContent="コピーできませんでした。ページをBraveで開き直してください。"}}
+$("reload").onclick=load;$("search").oninput=render;$("copyUrls").onclick=()=>copy(targets.map(x=>x.authorUrl).join("\n"));$("copyJson").onclick=()=>copy($("preview").textContent);
+load();
+</script>
+</body>
+</html>
