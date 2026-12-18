@@ -1726,7 +1726,7 @@ function buildShelfFolders(){
  const authorSearch=document.createElement("input");authorSearch.type="search";authorSearch.placeholder="作者名を入力";authorSearch.setAttribute("aria-label","作者名で検索");
  const authorCount=document.createElement("span");authorCount.className="allWorksAuthorCount";
  authorSearchWrap.append(authorSearch,authorCount);authorSearchWrap.hidden=true;
- const setAuthorMode=next=>{authorMode=next;workModeButton.setAttribute("aria-selected",next?"false":"true");authorModeButton.setAttribute("aria-selected",next?"true":"false");sortBar.hidden=next;authorSearchWrap.hidden=!next;if(aw.dataset.loaded==="1")renderAllWorks();};
+ const setAuthorMode=next=>{authorMode=next;workModeButton.setAttribute("aria-selected",next?"false":"true");authorModeButton.setAttribute("aria-selected",next?"true":"false");authorSearchWrap.hidden=!next;if(aw.dataset.loaded==="1")renderAllWorks();};
  workModeButton.addEventListener("click",()=>setAuthorMode(false));authorModeButton.addEventListener("click",()=>setAuthorMode(true));
  authorSearch.addEventListener("input",()=>{if(aw.dataset.loaded==="1"&&authorMode)renderAllWorks();});
  sortSelect.addEventListener("change",()=>{if(aw.dataset.loaded==="1")renderAllWorks();});
