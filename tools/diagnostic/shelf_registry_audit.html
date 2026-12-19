@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>ともたよむ｜棚全件監査（読み取り専用）</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#252525;background:#f6f3ed}
+*{box-sizing:border-box}body{margin:0;padding:16px;line-height:1.55}main{max-width:760px;margin:auto}
+h1{font-size:23px;margin:8px 0}.sub{font-size:13px;color:#666}
+.panel{background:#fffdf9;border:1px solid #c9c0b5;border-radius:12px;padding:13px;margin:12px 0}
+.notice{border-left:4px solid #6b8d7d;padding:8px 10px;background:#f0f6f1;font-size:13px}
+button{font:inherit;border:1px solid #aaa195;border-radius:9px;background:#fff;padding:10px 13px;color:#252525}
+button.primary{background:#355f50;color:#fff;border-color:#355f50;font-weight:700;width:100%}
+button:disabled{opacity:.55}
+h2{font-size:17px;margin:0 0 9px}
+h3{font-size:14px;margin:14px 0 6px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kpi{background:#f5f2ec;border-radius:9px;padding:9px}.kpi b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:#666}
+.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}
+th,td{border-bottom:1px solid #e1dbd2;padding:7px 6px;text-align:left}th{background:#f5f2ec}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f2ee;border-radius:8px;padding:10px;font-size:12px;max-height:360px;overflow:auto}
+.bad{color:#a33;font-weight:700}.good{color:#286342;font-weight:700}.muted{color:#777}
+.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}
+ul{padding-left:20px;margin:6px 0}li{margin:4px 0;font-size:13px}
+</style>
+</head>
+<body><main>
+<p><a href="../../index.html">← ともたよむへ戻る</a></p>
+<h1>棚全件監査</h1>
+<p class="sub">本番DB・棚ID・作品所属・保存設定を照合する診断ページ</p>
+<section class="panel">
+<div class="notice"><strong>読み取り専用です。</strong><br>既存の tomotaYomuWorksDB v2 の works / shelves を readonly で読み取ります。localStorageも指定キーを読むだけです。追加・変更・削除・設定保存は一切行いません。DBが存在しない場合や構造が異なる場合は、新規作成せず停止します。</div>
+<p class="sub">Braveで本番ともたよむを開いた状態で実行してください。監査結果は画面に表示され、JSONとしてコピーできます。</p>
+<button class="primary" id="run" type="button">棚の全件監査を開始</button>
+<div id="status" class="sub" aria-live="polite">まだ監査していません。</div>
+</section>
+<div id="output" hidden>
+<section class="panel"><h2>全体集計</h2><div id="kpis" class="kpis"></div><div id="overview"></div></section>
+<section class="panel"><h2>通常棚一覧（IndexedDB shelves）</h2><div class="tablewrap"><table><thead><tr><th>棚ID</th><th>棚名</th><th>表示順</th><th>作品数</th><th>ごみばこ</th><th>新規登録先</th></tr></thead><tbody id="shelfRows"></tbody></table></div></section>
+<section class="panel"><h2>整合性チェック</h2><div id="integrity"></div></section>
+<section class="panel"><h2>INDEX・本棚管理のシステム棚定義</h2><div id="systemDefs"></div></section>
+<section class="panel"><h2>保存設定（読み取り結果）</h2><div id="settings"></div></section>
+<section class="panel"><h2>監査JSON</h2><div class="actions"><button id="copy" type="button">JSONをコピー</button><button id="toggleJson" type="button">JSONを表示</button></div><pre id="json" hidden></pre></section>
+</div>
+<script>
+"use strict";
+const DB_NAME="tomotaYomuWorksDB";
+const INDEX_SYSTEM_KEYS=[
+ "system:site-entrance","system:search","system:authors","system:works","system:study-room",
+ "system:read-parent","system:all","system:history","system:trash","system:unclassified",
+ "system:bookshelf-management","system:materials-room","system:management","system:color-studio"
+];
+const INDEX_NESTED_KEYS=["system:search-excluded","system:note","system:kakuyomu","system:tomota-memo"];
+const MANAGER_SYSTEM_KEYS=[
+ "system:search","system:authors","system:works","system:study-room","system:read-parent",
+ "system:all","system:history","system:trash","system:unclassified","system:management"
+];
+const SETTINGS_KEYS=["tomotaYomu_mixed_shelf_order_v1","tomotaYomu_parentShelf_v1","tomotaYomu_memo_shelf_label_v1"];
+const $=id=>document.getElementById(id);
+let lastReport=null;
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function parseJSON(raw){try{return JSON.parse(raw)}catch(e){return {__parseError:String(e.message||e)}}}
+function readSetting(key){try{const raw=localStorage.getItem(key);return {present:raw!==null,raw,value:raw===null?null:parseJSON(raw)}}catch(e){return {present:false,error:String(e.message||e)}}}
+async function openExistingDB(){
+ if(typeof indexedDB.databases!=="function")throw new Error("このブラウザでは既存DBの有無を確認できません。安全のため停止しました。");
+ const list=await indexedDB.databases();
+ if(!list.some(x=>x.name===DB_NAME))throw new Error("本番DBが見つかりません。DBの新規作成は行いません。");
+ return await new Promise((resolve,reject)=>{
+  const req=indexedDB.open(DB_NAME);
+  req.onupgradeneeded=()=>{try{req.transaction.abort()}catch(e){};reject(new Error("DBのバージョン変更が必要なため停止しました。データ変更はありません。"))};
+  req.onsuccess=()=>{const db=req.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("DB v2 または works / shelves ストアが想定外です。"));return}resolve(db)};
+  req.onerror=()=>reject(req.error||new Error("DBを開けません"));
+  req.onblocked=()=>reject(new Error("別タブがDBを使用中です。"));
+ });
+}
+function shelfName(v){return String(v?.shelf_name??v?.name??v?.title??v?.label??v?.display_name??"").trim()}
+function workSite(w){const s=String(w?.site||"").toLowerCase();if(s)return s;const id=String(w?.id||"");return id.startsWith("narou:")?"narou":id.startsWith("kakuyomu:")?"kakuyomu":id.startsWith("note:")?"note":"unknown"}
+function makeCounts(works,shelves){
+ const ids=new Map(),byShelf=new Map(),trashByShelf=new Map(),siteCounts={};
+ for(const s of shelves){const id=String(s?.shelf_id??"").trim();if(id){ids.set(id,(ids.get(id)||0)+1);byShelf.set(id,0);trashByShelf.set(id,0)}}
+ let noProp=0,empty=0,trash=0,active=0;
+ const orphan=new Map(),trashPrevious=new Map();
+ for(const w of works){
+  const site=workSite(w);siteCounts[site]=(siteCounts[site]||0)+1;
+  const isTrash=!!w?.deletedAt;if(isTrash)trash++;else active++;
+  if(!Object.prototype.hasOwnProperty.call(w||{},"shelfId")||w.shelfId==null){noProp++;continue}
+  const sid=String(w.shelfId).trim();
+  if(!sid){empty++;continue}
+  if(byShelf.has(sid)){if(isTrash)trashByShelf.set(sid,(trashByShelf.get(sid)||0)+1);else byShelf.set(sid,(byShelf.get(sid)||0)+1)}
+  else orphan.set(sid,(orphan.get(sid)||0)+1);
+  if(isTrash&&w.previousShelfId){const prev=String(w.previousShelfId).trim();trashPrevious.set(prev,(trashPrevious.get(prev)||0)+1)}
+ }
+ return {byShelf,trashByShelf,siteCounts,noProp,empty,trash,active,orphan,trashPrevious,ids};
+}
+function renderTable(shelves,counts){
+ $("shelfRows").innerHTML=shelves.map(s=>{
+  const id=String(s?.shelf_id??"").trim(),n=counts.byShelf.get(id)||0,t=counts.trashByShelf.get(id)||0;
+  return "<tr><td>"+esc(id||"(IDなし)")+"</td><td>"+esc(shelfName(s)||"(棚名なし)")+"</td><td>"+esc(s?.display_order??"—")+"</td><td>"+n.toLocaleString("ja-JP")+"</td><td>"+t.toLocaleString("ja-JP")+"</td><td>"+(s?.work_add_target===true?"<span class='good'>✓ 指定</span>":"—")+"</td></tr>";
+ }).join("")||"<tr><td colspan='6'>棚レコードなし</td></tr>";
+}
+function renderReport(report){
+ const {summary,counts,shelves,issues,definitions,settings}=report;
+ $("kpis").innerHTML=[
+  ["棚レコード",summary.shelfRecords],["作品レコード",summary.totalWorks],
+  ["通常作品",summary.activeWorks],["ごみばこ",summary.trashWorks],
+  ["棚IDあり（現役作品）",summary.activeWithShelfId],["未分類・空ID",summary.emptyShelfId],
+  ["shelfIdプロパティなし",summary.missingShelfId],["登録先指定",summary.workAddTargetCount]
+ ].map(x=>"<div class='kpi'><b>"+Number(x[1]).toLocaleString("ja-JP")+"</b><span>"+esc(x[0])+"</span></div>").join("");
+ $("overview").innerHTML="<h3>サイト別レコード数</h3><ul>"+Object.entries(counts.siteCounts).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>"<li>"+esc(k)+"："+v.toLocaleString("ja-JP")+"件</li>").join("")+"</ul>";
+ renderTable(shelves,counts);
+ const issueHtml=[];
+ if(issues.duplicateShelfIds.length)issueHtml.push("<p class='bad'>重複棚ID："+esc(issues.duplicateShelfIds.join("、"))+"</p>");
+ if(issues.shelvesWithoutId.length)issueHtml.push("<p class='bad'>棚IDなし："+issues.shelvesWithoutId.length+"件</p>");
+ if(issues.shelvesWithoutName.length)issueHtml.push("<p class='bad'>棚名なし："+esc(issues.shelvesWithoutName.map(x=>x.id||"(IDなし)").join("、"))+"</p>");
+ if(issues.orphanShelfIds.length)issueHtml.push("<p class='bad'>棚マスターに存在しないshelfId："+issues.orphanShelfIds.map(x=>esc(x.id)+"（"+x.count+"件）").join("、")+"</p>");
+ if(issues.readParentUnknownIds.length)issueHtml.push("<p class='bad'>読了親棚設定に存在しない棚ID："+esc(issues.readParentUnknownIds.join("、"))+"</p>");
+ if(issues.staleOrderKeys.length)issueHtml.push("<p class='bad'>表示順設定に現在存在しないキー："+issues.staleOrderKeys.map(esc).join("、")+"</p>");
+ if(issues.multipleTargets)issueHtml.push("<p class='bad'>新規登録先が複数指定されています。</p>");
+ if(issues.noTarget)issueHtml.push("<p class='muted'>新規登録先が指定されていません（未分類扱いの可能性）。</p>");
+ if(!issueHtml.length)issueHtml.push("<p class='good'>今回の機械的チェックでは、明確な不整合は見つかりませんでした。</p>");
+ issueHtml.push("<h3>空棚（現役作品0件）</h3><p>"+(issues.emptyShelves.length?issues.emptyShelves.map(x=>esc(x.id)+"："+esc(x.name)).join("<br>"):"なし")+"</p>");
+ issueHtml.push("<h3>ごみばこ作品のpreviousShelfId</h3><p>"+(issues.trashPreviousShelfIds.length?issues.trashPreviousShelfIds.map(x=>esc(x.id)+"："+x.count+"件").join("<br>"):"該当なし")+"</p>");
+ $("integrity").innerHTML=issueHtml.join("");
+ const missingManager=definitions.indexKeys.filter(k=>!definitions.managerKeys.includes(k));
+ const managerOnly=definitions.managerKeys.filter(k=>!definitions.indexKeys.includes(k));
+ $("systemDefs").innerHTML="<h3>INDEXのトップレベル定義</h3><p>"+definitions.indexKeys.map(esc).join("、")+"</p><h3>書斎内の子キー</h3><p>"+definitions.nestedKeys.map(esc).join("、")+"</p><h3>本棚管理画面の固定定義</h3><p>"+definitions.managerKeys.map(esc).join("、")+"</p><h3>定義差分</h3><p>INDEXにあり、本棚管理にない："+(missingManager.length?missingManager.map(esc).join("、"):"なし")+"</p><p>本棚管理にあり、INDEXにない："+(managerOnly.length?managerOnly.map(esc).join("、"):"なし")+"</p><p class='sub'>※ system:unknown-shelf はINDEXで該当作品がある場合だけ生成。custom:棚ID は通常棚から動的に生成。</p>";
+ const cfg=settings["tomotaYomu_parentShelf_v1"].value;
+ const parentIds=Array.isArray(cfg?.readShelfIds)?cfg.readShelfIds.map(String):[];
+ const order=settings["tomotaYomu_mixed_shelf_order_v1"].value;
+ const memo=settings["tomotaYomu_memo_shelf_label_v1"].value;
+ $("settings").innerHTML="<h3>読了親棚設定</h3><p>"+(parentIds.length?parentIds.map(esc).join("、"):"設定なし")+"</p><h3>棚の混合表示順</h3><p>"+(Array.isArray(order)?order.map(esc).join(" → "):"設定なし／配列ではありません")+"</p><h3>ともためも表示名設定</h3><p>"+(memo&&typeof memo==="object"?esc((memo.icon||"")+" "+(memo.name||"")):"設定なし")+"</p><p class='sub'>保存設定の有無・内容は読み取りのみ。書き換えません。</p>";
+ $("json").textContent=JSON.stringify(report,null,2);
+ $("output").hidden=false;
+}
+async function runAudit(){
+ const button=$("run");button.disabled=true;$("status").textContent="既存DBを確認しています…";$("output").hidden=true;
+ let db;
+ try{
+  db=await openExistingDB();
+  $("status").textContent="works / shelves を読み取り中…";
+  const data=await new Promise((resolve,reject)=>{
+   const tx=db.transaction(["works","shelves"],"readonly"),worksReq=tx.objectStore("works").getAll(),shelvesReq=tx.objectStore("shelves").getAll();
+   let works,shelves,done=0;
+   const finish=()=>{if(++done===2)resolve({works:works||[],shelves:shelves||[]})};
+   worksReq.onsuccess=()=>{works=worksReq.result;finish()};shelvesReq.onsuccess=()=>{shelves=shelvesReq.result;finish()};
+   worksReq.onerror=()=>reject(worksReq.error||new Error("works読込失敗"));shelvesReq.onerror=()=>reject(shelvesReq.error||new Error("shelves読込失敗"));
+   tx.onerror=()=>reject(tx.error||new Error("読み取りトランザクション失敗"));
+  });
+  const {works,shelves}=data,counts=makeCounts(works,shelves);
+  const targetCount=shelves.filter(s=>s?.work_add_target===true).length;
+  const activeWithShelfId=works.filter(w=>!w?.deletedAt&&String(w?.shelfId||"").trim()).length;
+  const duplicateShelfIds=[...counts.ids].filter(([,n])=>n>1).map(([id])=>id);
+  const shelfIds=new Set(shelves.map(s=>String(s?.shelf_id??"").trim()).filter(Boolean));
+  const parentSetting=readSetting("tomotaYomu_parentShelf_v1"),orderSetting=readSetting("tomotaYomu_mixed_shelf_order_v1");
+  const parentIds=Array.isArray(parentSetting.value?.readShelfIds)?parentSetting.value.readShelfIds.map(String):[];
+  const order=Array.isArray(orderSetting.value)?orderSetting.value.map(String):[];
+  const currentKeys=new Set([...INDEX_SYSTEM_KEYS,...INDEX_NESTED_KEYS,...shelves.map(s=>"custom:"+String(s?.shelf_id??"").trim()).filter(x=>x!=="custom:")]);
+  const readParentUnknownIds=parentIds.filter(id=>!shelfIds.has(id));
+  const staleOrderKeys=order.filter(k=>!currentKeys.has(k));
+  const issues={
+   duplicateShelfIds,shelvesWithoutId:shelves.filter(s=>!String(s?.shelf_id??"").trim()).map(s=>({name:shelfName(s)})),
+   shelvesWithoutName:shelves.filter(s=>!shelfName(s)).map(s=>({id:String(s?.shelf_id??"")})),
+   orphanShelfIds:[...counts.orphan].map(([id,count])=>({id,count})),
+   readParentUnknownIds,staleOrderKeys,
+   multipleTargets:targetCount>1,noTarget:targetCount===0,
+   emptyShelves:shelves.filter(s=>{const id=String(s?.shelf_id??"").trim();return id&&!((counts.byShelf.get(id)||0)>0)}).map(s=>({id:String(s.shelf_id),name:shelfName(s)})),
+   trashPreviousShelfIds:[...counts.trashPrevious].map(([id,count])=>({id,count}))
+  };
+  const settings={};for(const key of SETTINGS_KEYS)settings[key]=readSetting(key);
+  const report={
+   auditType:"tomotayomu_shelf_registry_readonly_v1",createdAt:new Date().toISOString(),
+   safety:{readOnly:true,dbName:DB_NAME,dbVersion:db.version,stores:["works","shelves"],writesPerformed:false},
+   summary:{shelfRecords:shelves.length,totalWorks:works.length,activeWorks:counts.active,trashWorks:counts.trash,activeWithShelfId,emptyShelfId:counts.empty,missingShelfId:counts.noProp,workAddTargetCount:targetCount},
+   shelves:shelves.map(s=>({shelf_id:String(s?.shelf_id??""),shelf_name:shelfName(s),display_order:s?.display_order??null,work_add_target:s?.work_add_target===true,activeWorkCount:counts.byShelf.get(String(s?.shelf_id??"").trim())||0,trashWorkCount:counts.trashByShelf.get(String(s?.shelf_id??"").trim())||0})),
+   counts:{siteCounts:counts.siteCounts},
+   issues,
+   definitions:{indexKeys:INDEX_SYSTEM_KEYS,nestedKeys:INDEX_NESTED_KEYS,managerKeys:MANAGER_SYSTEM_KEYS},
+   settings
+  };
+  lastReport=report;renderReport(report);
+  $("status").textContent="監査完了。DB・設定への変更はありません。";
+ }catch(e){$("status").textContent="監査を中止しました："+(e.message||String(e))+"（データ変更なし）"}
+ finally{if(db)db.close();button.disabled=false}
+}
+$("run").addEventListener("click",runAudit);
+$("copy").addEventListener("click",async()=>{if(!lastReport)return;const text=JSON.stringify(lastReport,null,2);try{await navigator.clipboard.writeText(text);$("status").textContent="監査JSONをコピーしました。"}catch(e){$("json").hidden=false;$("json").focus();$("status").textContent="自動コピーできませんでした。JSON欄を長押ししてコピーしてください。"}});
+$("toggleJson").addEventListener("click",()=>{$("json").hidden=!$("json").hidden;$("toggleJson").textContent=$("json").hidden?"JSONを表示":"JSONを隠す"});
+</script>
+</main></body></html>
