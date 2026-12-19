@@ -39,7 +39,7 @@ ul{padding-left:20px;margin:6px 0}li{margin:4px 0;font-size:13px}
 </section>
 <div id="output" hidden>
 <section class="panel"><h2>全体集計</h2><div id="kpis" class="kpis"></div><div id="overview"></div></section>
-<section class="panel"><h2>通常棚一覧（IndexedDB shelves）</h2><div class="tablewrap"><table><thead><tr><th>棚ID</th><th>棚名</th><th>表示順</th><th>作品数</th><th>ごみばこ</th><th>新規登録先</th></tr></thead><tbody id="shelfRows"></tbody></table></div></section>
+<section class="panel"><h2>通常棚一覧（IndexedDB shelves）</h2><div class="tablewrap"><table><thead><tr><th>棚ID</th><th>棚名</th><th>親子関係候補</th><th>表示順</th><th>作品数</th><th>ごみばこ</th><th>新規登録先</th></tr></thead><tbody id="shelfRows"></tbody></table></div></section>
 <section class="panel"><h2>整合性チェック</h2><div id="integrity"></div></section>
 <section class="panel"><h2>INDEX・本棚管理のシステム棚定義</h2><div id="systemDefs"></div></section>
 <section class="panel"><h2>保存設定（読み取り結果）</h2><div id="settings"></div></section>
@@ -97,9 +97,9 @@ function makeCounts(works,shelves){
 }
 function renderTable(shelves,counts){
  $("shelfRows").innerHTML=shelves.map(s=>{
-  const id=String(s?.shelf_id??"").trim(),n=counts.byShelf.get(id)||0,t=counts.trashByShelf.get(id)||0;
-  return "<tr><td>"+esc(id||"(IDなし)")+"</td><td>"+esc(shelfName(s)||"(棚名なし)")+"</td><td>"+esc(s?.display_order??"—")+"</td><td>"+n.toLocaleString("ja-JP")+"</td><td>"+t.toLocaleString("ja-JP")+"</td><td>"+(s?.work_add_target===true?"<span class='good'>✓ 指定</span>":"—")+"</td></tr>";
- }).join("")||"<tr><td colspan='6'>棚レコードなし</td></tr>";
+  const id=String(s?.shelf_id??"").trim(),n=counts.byShelf.get(id)||0,t=counts.trashByShelf.get(id)||0,parentFields=Object.keys(s||{}).filter(k=>/parent|child/i.test(k)),parentText=parentFields.map(k=>k+"="+String(s[k]??"")).join(" / ")||"項目なし";
+  return "<tr><td>"+esc(id||"(IDなし)")+"</td><td>"+esc(shelfName(s)||"(棚名なし)")+"</td><td>"+esc(parentText)+"</td><td>"+esc(s?.display_order??"—")+"</td><td>"+n.toLocaleString("ja-JP")+"</td><td>"+t.toLocaleString("ja-JP")+"</td><td>"+(s?.work_add_target===true?"<span class='good'>✓ 指定</span>":"—")+"</td></tr>";
+ }).join("")||"<tr><td colspan='7'>棚レコードなし</td></tr>";
 }
 function renderReport(report){
  const {summary,counts,shelves,issues,definitions,settings}=report;
@@ -174,7 +174,7 @@ async function runAudit(){
    auditType:"tomotayomu_shelf_registry_readonly_v1",createdAt:new Date().toISOString(),
    safety:{readOnly:true,dbName:DB_NAME,dbVersion:db.version,stores:["works","shelves"],writesPerformed:false},
    summary:{shelfRecords:shelves.length,totalWorks:works.length,activeWorks:counts.active,trashWorks:counts.trash,activeWithShelfId,emptyShelfId:counts.activeEmpty,trashEmptyShelfId:counts.trashEmpty,missingShelfId:counts.noProp,workAddTargetCount:targetCount},
-   shelves:shelves.map(s=>({shelf_id:String(s?.shelf_id??""),shelf_name:shelfName(s),display_order:s?.display_order??null,work_add_target:s?.work_add_target===true,activeWorkCount:counts.byShelf.get(String(s?.shelf_id??"").trim())||0,trashWorkCount:counts.trashByShelf.get(String(s?.shelf_id??"").trim())||0})),
+   shelves:shelves.map(s=>({shelf_id:String(s?.shelf_id??""),shelf_name:shelfName(s),rawFieldNames:Object.keys(s||{}),parentChildFields:Object.fromEntries(Object.entries(s||{}).filter(([k])=>/parent|child/i.test(k))),display_order:s?.display_order??null,work_add_target:s?.work_add_target===true,activeWorkCount:counts.byShelf.get(String(s?.shelf_id??"").trim())||0,trashWorkCount:counts.trashByShelf.get(String(s?.shelf_id??"").trim())||0})),
    counts:{siteCounts:counts.siteCounts},
    issues,
    definitions:{indexKeys:INDEX_SYSTEM_KEYS,nestedKeys:INDEX_NESTED_KEYS,managerKeys:MANAGER_SYSTEM_KEYS},
