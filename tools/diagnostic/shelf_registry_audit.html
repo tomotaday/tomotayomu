@@ -81,19 +81,19 @@ function workSite(w){const s=String(w?.site||"").toLowerCase();if(s)return s;con
 function makeCounts(works,shelves){
  const ids=new Map(),byShelf=new Map(),trashByShelf=new Map(),siteCounts={};
  for(const s of shelves){const id=String(s?.shelf_id??"").trim();if(id){ids.set(id,(ids.get(id)||0)+1);byShelf.set(id,0);trashByShelf.set(id,0)}}
- let noProp=0,empty=0,trash=0,active=0;
+ let noProp=0,empty=0,activeEmpty=0,trashEmpty=0,trash=0,active=0;
  const orphan=new Map(),trashPrevious=new Map();
  for(const w of works){
   const site=workSite(w);siteCounts[site]=(siteCounts[site]||0)+1;
   const isTrash=!!w?.deletedAt;if(isTrash)trash++;else active++;
   if(!Object.prototype.hasOwnProperty.call(w||{},"shelfId")||w.shelfId==null){noProp++;continue}
   const sid=String(w.shelfId).trim();
-  if(!sid){empty++;continue}
+  if(!sid){empty++;if(isTrash)trashEmpty++;else activeEmpty++;continue}
   if(byShelf.has(sid)){if(isTrash)trashByShelf.set(sid,(trashByShelf.get(sid)||0)+1);else byShelf.set(sid,(byShelf.get(sid)||0)+1)}
   else orphan.set(sid,(orphan.get(sid)||0)+1);
   if(isTrash&&w.previousShelfId){const prev=String(w.previousShelfId).trim();trashPrevious.set(prev,(trashPrevious.get(prev)||0)+1)}
  }
- return {byShelf,trashByShelf,siteCounts,noProp,empty,trash,active,orphan,trashPrevious,ids};
+ return {byShelf,trashByShelf,siteCounts,noProp,empty,activeEmpty,trashEmpty,trash,active,orphan,trashPrevious,ids};
 }
 function renderTable(shelves,counts){
  $("shelfRows").innerHTML=shelves.map(s=>{
@@ -106,8 +106,8 @@ function renderReport(report){
  $("kpis").innerHTML=[
   ["棚レコード",summary.shelfRecords],["作品レコード",summary.totalWorks],
   ["通常作品",summary.activeWorks],["ごみばこ",summary.trashWorks],
-  ["棚IDあり（現役作品）",summary.activeWithShelfId],["未分類・空ID",summary.emptyShelfId],
-  ["shelfIdプロパティなし",summary.missingShelfId],["登録先指定",summary.workAddTargetCount]
+  ["棚IDあり（現役作品）",summary.activeWithShelfId],["未分類・空ID（現役）",summary.emptyShelfId],
+  ["shelfIdプロパティなし",summary.missingShelfId],["ごみばこ内の空ID",summary.trashEmptyShelfId],["登録先指定",summary.workAddTargetCount]
  ].map(x=>"<div class='kpi'><b>"+Number(x[1]).toLocaleString("ja-JP")+"</b><span>"+esc(x[0])+"</span></div>").join("");
  $("overview").innerHTML="<h3>サイト別レコード数</h3><ul>"+Object.entries(counts.siteCounts).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>"<li>"+esc(k)+"："+v.toLocaleString("ja-JP")+"件</li>").join("")+"</ul>";
  renderTable(shelves,counts);
@@ -157,7 +157,7 @@ async function runAudit(){
   const parentSetting=readSetting("tomotaYomu_parentShelf_v1"),orderSetting=readSetting("tomotaYomu_mixed_shelf_order_v1");
   const parentIds=Array.isArray(parentSetting.value?.readShelfIds)?parentSetting.value.readShelfIds.map(String):[];
   const order=Array.isArray(orderSetting.value)?orderSetting.value.map(String):[];
-  const currentKeys=new Set([...INDEX_SYSTEM_KEYS,...INDEX_NESTED_KEYS,...shelves.map(s=>"custom:"+String(s?.shelf_id??"").trim()).filter(x=>x!=="custom:")]);
+  const currentKeys=new Set([...INDEX_SYSTEM_KEYS,"system:unknown-shelf",...INDEX_NESTED_KEYS,...shelves.map(s=>"custom:"+String(s?.shelf_id??"").trim()).filter(x=>x!=="custom:")]);
   const readParentUnknownIds=parentIds.filter(id=>!shelfIds.has(id));
   const staleOrderKeys=order.filter(k=>!currentKeys.has(k));
   const issues={
@@ -173,7 +173,7 @@ async function runAudit(){
   const report={
    auditType:"tomotayomu_shelf_registry_readonly_v1",createdAt:new Date().toISOString(),
    safety:{readOnly:true,dbName:DB_NAME,dbVersion:db.version,stores:["works","shelves"],writesPerformed:false},
-   summary:{shelfRecords:shelves.length,totalWorks:works.length,activeWorks:counts.active,trashWorks:counts.trash,activeWithShelfId,emptyShelfId:counts.empty,missingShelfId:counts.noProp,workAddTargetCount:targetCount},
+   summary:{shelfRecords:shelves.length,totalWorks:works.length,activeWorks:counts.active,trashWorks:counts.trash,activeWithShelfId,emptyShelfId:counts.activeEmpty,trashEmptyShelfId:counts.trashEmpty,missingShelfId:counts.noProp,workAddTargetCount:targetCount},
    shelves:shelves.map(s=>({shelf_id:String(s?.shelf_id??""),shelf_name:shelfName(s),display_order:s?.display_order??null,work_add_target:s?.work_add_target===true,activeWorkCount:counts.byShelf.get(String(s?.shelf_id??"").trim())||0,trashWorkCount:counts.trashByShelf.get(String(s?.shelf_id??"").trim())||0})),
    counts:{siteCounts:counts.siteCounts},
    issues,
