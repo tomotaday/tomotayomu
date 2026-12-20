@@ -183,12 +183,7 @@ async function setWorkAddTarget(id,name){
 }
 async function deleteEmptyShelf(id,name){
   if(!id)return;
-  const ok=confirm(name+" を削除します。
-
-この棚には作品が0件です。
-棚マスターからのみ削除します。
-
-削除しますか？");
+  const ok=confirm(name+" を削除します。\n\nこの棚には作品が0件です。\n棚マスターからのみ削除します。\n\n削除しますか？");
   if(!ok)return;
   try{
     const tx=db.transaction(STORES.shelves,"readwrite");
