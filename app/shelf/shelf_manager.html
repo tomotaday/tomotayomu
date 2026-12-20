@@ -39,7 +39,7 @@ button{border:1px solid #c8c0b5;border-radius:8px;background:transparent;padding
 .idName{color:#555;min-width:0;overflow-wrap:anywhere}
 .idValue{font-family:ui-monospace,SFMono-Regular,monospace;font-size:12px;overflow-wrap:anywhere}
 .idType{font-size:10px;white-space:nowrap;border:1px solid #c8c0b5;border-radius:5px;padding:2px 5px;color:#666}
-.idType.other{border-color:#d49a65;color:#965b26;background:#fff8ef}
+ .idType.other{border-color:#d49a65;color:#965b26;background:#fff8ef}\n.metaBlock{display:grid;gap:9px;margin-top:10px;padding-top:10px;border-top:1px solid #ddd5ca}\n.metaField{display:grid;grid-template-columns:7em minmax(0,1fr);gap:8px;align-items:center;font-size:13px}\n.metaField label{color:#666}\n.metaField select{width:100%;min-width:0;padding:7px;border:1px solid #c8c0b5;border-radius:7px;background:#fffdf9;color:#252525;font:inherit}\n.metaValue{font-size:13px;color:#555}\n.stateTag{display:inline-block;border:1px solid #c8c0b5;border-radius:6px;padding:2px 7px;background:#fffdf9;font-size:12px}
 </style>
 </head>
 <body>
@@ -47,7 +47,7 @@ button{border:1px solid #c8c0b5;border-radius:8px;background:transparent;padding
 
 <main>
 <h1>📚 棚リスト</h1>
-<div class="note">既存のIndexedDBを読み込み、本棚の構成・表示順を管理します。</div>
+<div class="note">棚マスター情報を管理します。配置状態は本棚管理との連携後に判定します。</div>
 <div class="source">データ源：tomotaYomuWorksDB → shelves / works　｜　CSV再読込なし</div>
 <div class="toolbar"><button id="addBtn" type="button">➕ 本棚を追加</button><button id="saveBtn" type="button">表示順を保存</button><button id="resetBtn" type="button">初期順に戻す</button></div>
 <div id="status">IndexedDBから棚情報を読み込み中…</div>
@@ -128,7 +128,7 @@ function render(){
  if(r.kind==="system"){const fixed=document.createElement("div");fixed.className="nameInput fixedName";fixed.textContent=name;nm.appendChild(fixed)}else{const inp=document.createElement("input");inp.className="nameInput";inp.type="text";inp.value=name;inp.setAttribute("aria-label","本棚名");inp.addEventListener("click",e=>e.stopPropagation());inp.addEventListener("pointerdown",e=>e.stopPropagation());nm.appendChild(inp)}
  const ct=document.createElement("div");ct.className="count";ct.textContent=r.kind==="system"?"システム棚":count+"作品";const ord=document.createElement("div");ord.className="order";ord.textContent=String(i+1);head.append(h,nm,ct);
  if(r.kind==="shelf"){const active=r.shelf.work_add_target===true;const targetBtn=document.createElement("button");targetBtn.className="deleteBtn";targetBtn.type="button";targetBtn.textContent=active?"📥登録先✓":"📥登録先";targetBtn.style.borderColor=active?"#4b8b67":"#c8c0b5";targetBtn.addEventListener("click",e=>{e.stopPropagation();setWorkAddTarget(id,name)});head.appendChild(targetBtn)}else if(r.key==="system:unclassified"){const mark=document.createElement("span");mark.className="deleteBtn";mark.textContent=unclassifiedActive?"📥登録先✓":"未分類";mark.style.borderColor=unclassifiedActive?"#4b8b67":"#c8c0b5";head.appendChild(mark)}if(r.kind==="shelf"&&count===0){const del=document.createElement("button");del.className="deleteBtn";del.type="button";del.textContent="🗑削除";del.addEventListener("click",e=>{e.stopPropagation();deleteEmptyShelf(id,name)});head.appendChild(del)}
- head.appendChild(ord);const body=document.createElement("div");body.className="body";const sid=document.createElement("div");sid.className="shelfId";sid.textContent=r.kind==="system"?"固定システム棚。名称変更・削除はできません。":"shelf_id："+id;body.appendChild(sid);const note=document.createElement("div");note.className="empty";note.textContent=r.kind==="system"?"棚の位置だけを変更します。機能や作品の所属判定は変更しません。":(count?"作品情報を表示するには棚をタップしてください。":"この棚に所属する作品はありません");body.appendChild(note);el.append(head,body);h.addEventListener("pointerdown",startDrag);if(r.kind==="shelf")head.addEventListener("click",async e=>{if(e.target===h||e.target.closest("button")||e.target.closest("input"))return;const opening=!el.classList.contains("open");el.classList.toggle("open");if(opening&&count)await loadShelfWorks(id,body)});list.appendChild(el);
+ head.appendChild(ord);const body=document.createElement("div");body.className="body";const sid=document.createElement("div");sid.className="shelfId";sid.textContent=r.kind==="system"?"固定システム棚。名称変更・削除はできません。":"shelf_id："+id;body.appendChild(sid);if(r.kind==="shelf"){const meta=document.createElement("div");meta.className="metaBlock";const typeField=document.createElement("div");typeField.className="metaField";const typeLabel=document.createElement("label");typeLabel.textContent="棚の種類";const typeSelect=document.createElement("select");typeSelect.className="metaType";typeSelect.innerHTML='<option value="normal">通常棚</option><option value="system">システム棚</option>';typeSelect.value=r.shelf.shelf_type==="system"?"system":"normal";typeField.append(typeLabel,typeSelect);const parentField=document.createElement("div");parentField.className="metaField";const parentLabel=document.createElement("label");parentLabel.textContent="親棚";const parentSelect=document.createElement("select");parentSelect.className="metaParent";const noParent=document.createElement("option");noParent.value="";noParent.textContent="なし（親棚ではない）";parentSelect.appendChild(noParent);shelves.filter(v=>getId(v)!==id&&(v.shelf_type||"normal")==="normal"&&!String(v.parent_shelf_id||"").trim()).forEach(v=>{const op=document.createElement("option");op.value=getId(v);op.textContent=shelfText(v)+"（"+getId(v)+"）";parentSelect.appendChild(op)});parentSelect.value=String(r.shelf.parent_shelf_id||"");parentField.append(parentLabel,parentSelect);const childField=document.createElement("div");childField.className="metaField";const childLabel=document.createElement("label");childLabel.textContent="子棚数";const childValue=document.createElement("div");childValue.className="metaValue";childValue.textContent=shelves.filter(v=>String(v.parent_shelf_id||"")===id).length+"棚";childField.append(childLabel,childValue);const placeField=document.createElement("div");placeField.className="metaField";const placeLabel=document.createElement("label");placeLabel.textContent="配置状態";const placeValue=document.createElement("div");placeValue.className="metaValue";const placeTag=document.createElement("span");placeTag.className="stateTag";placeTag.textContent="未判定";placeValue.appendChild(placeTag);placeField.append(placeLabel,placeValue);meta.append(typeField,parentField,childField,placeField);body.appendChild(meta)}const note=document.createElement("div");note.className="empty";note.textContent=r.kind==="system"?"棚の位置だけを変更します。機能や作品の所属判定は変更しません。":(count?"作品情報を表示するには棚をタップしてください。":"この棚に所属する作品はありません");body.appendChild(note);el.append(head,body);h.addEventListener("pointerdown",startDrag);if(r.kind==="shelf")head.addEventListener("click",async e=>{if(e.target===h||e.target.closest("button")||e.target.closest("input"))return;const opening=!el.classList.contains("open");el.classList.toggle("open");if(opening&&count)await loadShelfWorks(id,body)});list.appendChild(el);
  });
 }
 async function addShelf(){
@@ -149,7 +149,7 @@ async function addShelf(){
   let id="";
   do{id="shelf"+String(nextNumber++).padStart(2,"0")}while(usedIds.has(id));
   const maxOrder=shelves.reduce((m,v)=>Math.max(m,Number(v.display_order)||0),0);
-  const row={shelf_id:id,shelf_name:newName,display_order:maxOrder+1};
+  const row={shelf_id:id,shelf_name:newName,shelf_type:"normal",parent_shelf_id:"",display_order:maxOrder+1};
   try{
     const tx=db.transaction(STORES.shelves,"readwrite");tx.objectStore(STORES.shelves).put(row);
     await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("追加中止"))});
@@ -217,7 +217,12 @@ async function save(){
   const key=nameKey(name);
   if(key&&seen.has(key))throw new Error("同名の棚があります：「"+name+"」");
   if(key)seen.add(key);
-  row.pendingName=name;
+  const type=rowEls[i]?.querySelector(".metaType")?.value||row.shelf.shelf_type||"normal";
+  const parent=rowEls[i]?.querySelector(".metaParent")?.value||"";
+  if(!["normal","system"].includes(type))throw new Error("棚の種類が不正です。");
+  if(type==="system"&&parent)throw new Error("システム棚に親棚は設定できません。");
+  if(parent){const p=shelves.find(v=>getId(v)===parent);if(!p||parent===getId(row.shelf)||(p.shelf_type||"normal")!=="normal"||String(p.parent_shelf_id||""))throw new Error("親棚は、親を持たない通常棚から選んでください。");}
+  row.pendingName=name;row.pendingType=type;row.pendingParent=parent;
  }
  const customRows=rows.filter(r=>r.kind==="shelf");
  const tx=db.transaction(STORES.shelves,"readwrite"),st=tx.objectStore(STORES.shelves);
