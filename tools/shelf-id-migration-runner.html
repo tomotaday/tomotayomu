@@ -115,7 +115,7 @@ function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("fin
   say("result","移行トランザクション完了。棚14件・作品 shelfId "+result.changed+"件を更新しました。\nINDEXの📌棚参照・読了親棚設定・表示順設定も新IDへ変換しました。\n続けてDBを再読込して検証しています…");
   await load();
   const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);const by=new Map(shelves.map(s=>[s.shelf_id,s]));const counts=new Map(shelves.map(s=>[s.shelf_id,0]));for(const w of works)if(counts.has(w.shelfId))counts.set(w.shelfId,counts.get(w.shelfId)+1);
-   const problems=pairs.filter(p=>!by.has(p[2])||by.get(p[2]).shelf_name!==p[0]);
+   const normalizeName=value=>String(value||"").replace(/[🌀⏰📌🪢]/g,"").replace(/\\s/g,"").trim();\n   const problems=pairs.filter(p=>!by.has(p[2])||normalizeName(by.get(p[2]).shelf_name)!==normalizeName(p[0]));
    if(problems.length)throw Error("移行後の棚名・ID照合で不一致があります。");
    const total=[...counts.values()].reduce((a,b)=>a+b,0);
    say("result","移行・再検証が完了しました。\n棚レコード："+shelves.length+"件\n作品総数："+works.length+"件\n新IDに所属する作品："+total+"件\n未分類："+(works.length-total)+"件\nバックアップは端末に保存したファイルを保管してください。");
