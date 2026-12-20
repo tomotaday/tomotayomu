@@ -46,7 +46,7 @@ button{border:1px solid var(--line);background:white;color:var(--ink);border-rad
 <script>
 (function(){
 "use strict";
-const DB="tomotaYomuWorksDB",VERSION=2;
+const DB="tomotaYomuWorksDB",VERSION=2,SETTINGS_KEYS=["tomotaYomu_parentShelf_v1","tomotaYomu_mixed_shelf_order_v1"];
 const $=id=>document.getElementById(id);
 const pairs=[
 ["あ行","shelf06","shelf01"],["か行","shelf05","shelf02"],["さ行","shelf03","shelf03"],["た行","shelf07","shelf04"],
@@ -54,7 +54,7 @@ const pairs=[
 ["ら行","shelf18","shelf09"],["わ行","shelf16","shelf10"],["ほか","shelf19","shelf11"],["⏰","shelf10","shelf12"],
 ["📌","shelf01","shelf13"],["🪢整理中","shelf20","shelf14"]
 ];
-let snapshot=null,validation=null,backupDone=false;
+let snapshot=null,validation=null,backupDone=false,settingsSnapshot={};
 const say=(id,msg,err=false)=>{$(id).textContent=msg;$(id).className="status"+(err?" error":"");};
 function openDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB);req.onupgradeneeded=()=>{req.transaction.abort();reject(Error("DB更新が必要な状態のため中断しました。"));};req.onsuccess=()=>{const db=req.result;if(db.version!==VERSION||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(Error("DB v2 / works / shelves を確認できません。"));return;}resolve(db);};req.onerror=()=>reject(req.error||Error("DBを開けません。"));});}
 function readAll(db,store){return new Promise((resolve,reject)=>{const tx=db.transaction([store],"readonly"),req=tx.objectStore(store).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error||Error("読み取りが中断されました"));});}
@@ -73,8 +73,15 @@ function validate(shelves,works,db){
  if(unknown.length)throw Error("対応表にない作品 shelfId が "+unknown.length+" 件あります（"+[...new Set(unknown)].slice(0,5).join(", ")+ "）。");
  return {shelfCount:shelves.length,workCount:works.length,assigned:count,unassigned:blank,dbKeyPath:store.keyPath};
 }
-async function load(){try{const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);snapshot={shelves,works};validation=validate(shelves,works,db);$("metrics").innerHTML="";[["棚",validation.shelfCount],["作品",validation.workCount],["棚所属あり",validation.assigned],["未分類",validation.unassigned]].forEach(([k,v])=>{const x=document.createElement("span");x.className="pill";x.textContent=k+"："+v.toLocaleString("ja-JP");$("metrics").append(x);});render(pairs);say("status","事前検証OK。棚14件・作品"+validation.workCount+"件を読み取りました。\n棚所属あり："+validation.assigned+"件／未分類："+validation.unassigned+"件。\nDBへの書き込みはまだありません。");$("backup").disabled=false;}finally{db.close();}}catch(e){say("status","事前検証に失敗しました： "+e.message,true);$("backup").disabled=true;}}
-function downloadBackup(){if(!snapshot)return;const payload={schema:"tomotayomu_shelf_id_migration_backup_v1",createdAt:new Date().toISOString(),database:DB,version:VERSION,stores:{shelves:snapshot.shelves,works:snapshot.works}};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="tomotayomu-before-shelf-id-migration-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);backupDone=true;$("backupCheck").disabled=false;say("backupStatus","バックアップファイルの書き出しを開始しました。端末への保存を確認してチェックしてください。");}
+async function load(){try{const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);snapshot={shelves,works};settingsSnapshot={};for(const key of SETTINGS_KEYS){try{settingsSnapshot[key]=localStorage.getItem(key)}catch(e){settingsSnapshot[key]=null}}validation=validate(shelves,works,db);$("metrics").innerHTML="";[["棚",validation.shelfCount],["作品",validation.workCount],["棚所属あり",validation.assigned],["未分類",validation.unassigned]].forEach(([k,v])=>{const x=document.createElement("span");x.className="pill";x.textContent=k+"："+v.toLocaleString("ja-JP");$("metrics").append(x);});render(pairs);say("status","事前検証OK。棚14件・作品"+validation.workCount+"件を読み取りました。\n棚所属あり："+validation.assigned+"件／未分類："+validation.unassigned+"件。\nDBへの書き込みはまだありません。");$("backup").disabled=false;}finally{db.close();}}catch(e){say("status","事前検証に失敗しました： "+e.message,true);$("backup").disabled=true;}}
+function downloadBackup(){if(!snapshot)return;const payload={schema:"tomotayomu_shelf_id_migration_backup_v1",createdAt:new Date().toISOString(),database:DB,version:VERSION,stores:{shelves:snapshot.shelves,works:snapshot.works},localStorage:settingsSnapshot};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="tomotayomu-before-shelf-id-migration-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);backupDone=true;$("backupCheck").disabled=false;say("backupStatus","バックアップファイルの書き出しを開始しました。端末への保存を確認してチェックしてください。");}
+function remapLocalSettings(){
+ const idMap=new Map(pairs.map(p=>[p[1],p[2]]));
+ const parentRaw=localStorage.getItem("tomotaYomu_parentShelf_v1");
+ if(parentRaw){const cfg=JSON.parse(parentRaw);if(Array.isArray(cfg.readShelfIds)){cfg.readShelfIds=[...new Set(cfg.readShelfIds.map(id=>idMap.get(String(id))||String(id)))];localStorage.setItem("tomotaYomu_parentShelf_v1",JSON.stringify(cfg));}}
+ const orderRaw=localStorage.getItem("tomotaYomu_mixed_shelf_order_v1");
+ if(orderRaw){const order=JSON.parse(orderRaw);if(Array.isArray(order)){const mapped=order.map(key=>{const value=String(key);if(!value.startsWith("custom:"))return value;const oldId=value.slice(7);return "custom:"+(idMap.get(oldId)||oldId)});localStorage.setItem("tomotaYomu_mixed_shelf_order_v1",JSON.stringify([...new Set(mapped)]));}}
+}
 function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("finalCheck").checked)return;
  $("run").disabled=true;say("result","移行処理中…ページを閉じずにお待ちください。");
  openDb().then(db=>new Promise((resolve,reject)=>{
@@ -104,7 +111,8 @@ function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("fin
   sr.onsuccess=()=>{shelfRows=sr.result||[];apply();};
   wr.onsuccess=()=>{workRows=wr.result||[];apply();};
  })).then(async result=>{
-  say("result","移行トランザクション完了。棚14件・作品 shelfId "+result.changed+"件を更新しました。\n続けてDBを再読込して検証しています…");
+  try{remapLocalSettings();}catch(e){throw Error("DB移行後、INDEX保存設定の変換に失敗しました。バックアップ内のlocalStorage情報を保持しています。詳細："+e.message)}
+  say("result","移行トランザクション完了。棚14件・作品 shelfId "+result.changed+"件を更新しました。\nINDEXの📌棚参照・読了親棚設定・表示順設定も新IDへ変換しました。\n続けてDBを再読込して検証しています…");
   await load();
   const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);const by=new Map(shelves.map(s=>[s.shelf_id,s]));const counts=new Map(shelves.map(s=>[s.shelf_id,0]));for(const w of works)if(counts.has(w.shelfId))counts.set(w.shelfId,counts.get(w.shelfId)+1);
    const problems=pairs.filter(p=>!by.has(p[2])||by.get(p[2]).shelf_name!==p[0]);
