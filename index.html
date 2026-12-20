@@ -1578,7 +1578,7 @@ function buildShelfFolders(){
   readParentIds=new Set(shelves.filter(x=>initialPattern.test(x.name)).map(x=>x.id));
  }
  // 📌（shelf01）は「気になる作品」棚として独立表示し、読了親棚へ吸収しない。
- readParentIds.delete("shelf01");
+ readParentIds.delete("shelf13");
  const customNodes=[];
  const childNodes=new Map();
  for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
@@ -1806,7 +1806,7 @@ function buildShelfFolders(){
  const tabNav=document.createElement("div");tabNav.className="tomotaTabNav";tabNav.setAttribute("role","tablist");tabNav.setAttribute("aria-label","本棚の表示切替");
  const tabPanels=document.createElement("div");tabPanels.className="tomotaTabPanels";
  const tabDefinitions=[
-  {id:"today",label:"今日読む",keys:new Set(["system:site-entrance","system:works","system:history","custom:shelf01",...(knotShelfKey?[knotShelfKey]:[])])},
+  {id:"today",label:"今日読む",keys:new Set(["system:site-entrance","system:works","system:history","custom:shelf13",...(knotShelfKey?[knotShelfKey]:[])])},
   {id:"bookshelf",label:"本棚",keys:null},
   {id:"management",label:"管理",keys:new Set(["system:color-studio","system:bookshelf-management","system:materials-room","system:management","system:trash"])}
  ];
@@ -1827,7 +1827,7 @@ function buildShelfFolders(){
   tabNav.appendChild(button);tabPanels.appendChild(panel);panelMap.set(tab.id,panel);
  });
  const getTabForKey=key=>{
-  if(key==="system:site-entrance"||key==="system:works"||key==="system:history"||key==="custom:shelf01"||key===knotShelfKey)return "today";
+  if(key==="system:site-entrance"||key==="system:works"||key==="system:history"||key==="custom:shelf13"||key===knotShelfKey)return "today";
   if(["system:color-studio","system:bookshelf-management","system:management","system:materials-room","system:trash"].includes(key))return "management";
   if(key==="system:search")return null;
   return "bookshelf";
