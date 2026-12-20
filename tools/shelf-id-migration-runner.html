@@ -64,6 +64,9 @@ function validate(shelves,works,db){
  if(shelves.length!==14)throw Error("棚レコード数が14件ではありません（"+shelves.length+"件）。安全のため中止しました。");
  if(new Set(shelves.map(s=>s.shelf_id)).size!==shelves.length)throw Error("棚IDが重複しています。");
  if(ids.some(id=>!shelfById.has(id)))throw Error("移行対象の旧棚IDが不足しています。");
+ const normalizeName=value=>String(value||"").replace(/[🌀⏰📌🪢]/g,"").replace(/\s/g,"").trim();
+ const nameMismatch=pairs.filter(([name,id])=>normalizeName(shelfById.get(id)?.shelf_name)!==normalizeName(name));
+ if(nameMismatch.length)throw Error("旧棚IDと棚名の対応が想定と異なります："+nameMismatch.map(x=>x[1]).join(", "));
  if(shelves.some(s=>!ids.includes(s.shelf_id)))throw Error("想定外の棚IDがあります。");
  if(new Set(newIds).size!==newIds.length)throw Error("新棚IDが重複しています。");
  const store=db.transaction(["shelves"],"readonly").objectStore("shelves");
