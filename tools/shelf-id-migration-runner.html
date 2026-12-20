@@ -17,7 +17,7 @@ button{border:1px solid var(--line);background:white;color:var(--ink);border-rad
 <body><main>
 <div class="eyebrow">TOMOTA YOMU / DATA MIGRATION</div>
 <h1>棚ID移行・実行ページ</h1>
-<p class="lead">ともたが確定した14棚の順序に従い、棚IDと作品の shelfId を一括変換します。実行前に必ずバックアップを書き出し、件数と対応表を照合します。</p>
+<p class="lead">ともたが確定した14棚の順序に従い、棚ID・作品の shelfId・棚の表示順を一括変換します。実行前に必ずバックアップを書き出し、件数と対応表を照合します。</p>
 <section class="panel">
 <h2>移行内容</h2>
 <div id="status" class="status">IndexedDBを読み取り専用で確認しています…</div>
@@ -103,7 +103,7 @@ function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("fin
     const targets=workRows.filter(w=>w.shelfId!==undefined&&w.shelfId!==null&&w.shelfId!=="");
     if(targets.some(w=>!map.has(w.shelfId)))throw Error("対応表にない shelfId が見つかりました。");
     ss.clear();
-    for(const old of shelfRows){const next={...old,shelf_id:map.get(old.shelf_id)};ss.put(next);}
+    for(const old of shelfRows){const orderIndex=pairs.findIndex(p=>p[1]===old.shelf_id);const next={...old,shelf_id:map.get(old.shelf_id),display_order:orderIndex};ss.put(next);}
     let changed=0;
     for(const old of targets){const next={...old,shelfId:map.get(old.shelfId)};ws.put(next);changed++;}
     tx.oncomplete=()=>{if(done)return;done=true;db.close();resolve({changed,works:workRows.length});};
@@ -118,7 +118,8 @@ function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("fin
   say("result","移行トランザクション完了。棚14件・作品 shelfId "+result.changed+"件を更新しました。\nINDEXの📌棚参照・読了親棚設定・表示順設定も新IDへ変換しました。\n続けてDBを再読込して検証しています…");
   await load();
   const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);const by=new Map(shelves.map(s=>[s.shelf_id,s]));const counts=new Map(shelves.map(s=>[s.shelf_id,0]));for(const w of works)if(counts.has(w.shelfId))counts.set(w.shelfId,counts.get(w.shelfId)+1);
-   const normalizeName=value=>String(value||"").replace(/[🌀⏰📌🪢]/g,"").replace(/\s/g,"").trim();\n   const problems=pairs.filter(p=>!by.has(p[2])||normalizeName(by.get(p[2]).shelf_name)!==normalizeName(p[0]));
+   const normalizeName=value=>String(value||"").replace(/[🌀⏰📌🪢]/g,"").replace(/\s/g,"").trim();
+   const problems=pairs.filter((p,i)=>!by.has(p[2])||normalizeName(by.get(p[2]).shelf_name)!==normalizeName(p[0])||Number(by.get(p[2]).display_order)!==i);
    if(problems.length)throw Error("移行後の棚名・ID照合で不一致があります。");
    const total=[...counts.values()].reduce((a,b)=>a+b,0);
    say("result","移行・再検証が完了しました。\n棚レコード："+shelves.length+"件\n作品総数："+works.length+"件\n新IDに所属する作品："+total+"件\n未分類："+(works.length-total)+"件\nバックアップは端末に保存したファイルを保管してください。");
