@@ -95,9 +95,9 @@ function makeCounts(works,shelves){
  }
  return {byShelf,trashByShelf,siteCounts,noProp,empty,activeEmpty,trashEmpty,trash,active,orphan,trashPrevious,ids};
 }
-function renderTable(shelves,counts){
+function renderTable(shelves){
  $("shelfRows").innerHTML=shelves.map(s=>{
-  const id=String(s?.shelf_id??"").trim(),n=counts.byShelf.get(id)||0,t=counts.trashByShelf.get(id)||0,parentFields=Object.keys(s||{}).filter(k=>/parent|child/i.test(k)),parentText=parentFields.map(k=>k+"="+String(s[k]??"")).join(" / ")||"項目なし";
+  const id=String(s?.shelf_id??"").trim(),n=Number(s?.activeWorkCount)||0,t=Number(s?.trashWorkCount)||0,parentFields=Object.keys(s||{}).filter(k=>/parent|child/i.test(k)),parentText=parentFields.map(k=>k+"="+String(s[k]??"")).join(" / ")||"項目なし";
   return "<tr><td>"+esc(id||"(IDなし)")+"</td><td>"+esc(shelfName(s)||"(棚名なし)")+"</td><td>"+esc(parentText)+"</td><td>"+esc(s?.display_order??"—")+"</td><td>"+n.toLocaleString("ja-JP")+"</td><td>"+t.toLocaleString("ja-JP")+"</td><td>"+(s?.work_add_target===true?"<span class='good'>✓ 指定</span>":"—")+"</td></tr>";
  }).join("")||"<tr><td colspan='7'>棚レコードなし</td></tr>";
 }
@@ -110,7 +110,7 @@ function renderReport(report){
   ["shelfIdプロパティなし",summary.missingShelfId],["ごみばこ内の空ID",summary.trashEmptyShelfId],["登録先指定",summary.workAddTargetCount]
  ].map(x=>"<div class='kpi'><b>"+Number(x[1]).toLocaleString("ja-JP")+"</b><span>"+esc(x[0])+"</span></div>").join("");
  $("overview").innerHTML="<h3>サイト別レコード数</h3><ul>"+Object.entries(counts.siteCounts).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>"<li>"+esc(k)+"："+v.toLocaleString("ja-JP")+"件</li>").join("")+"</ul>";
- renderTable(shelves,counts);
+ renderTable(shelves);
  const issueHtml=[];
  if(issues.duplicateShelfIds.length)issueHtml.push("<p class='bad'>重複棚ID："+esc(issues.duplicateShelfIds.join("、"))+"</p>");
  if(issues.shelvesWithoutId.length)issueHtml.push("<p class='bad'>棚IDなし："+issues.shelvesWithoutId.length+"件</p>");
