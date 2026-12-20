@@ -25,12 +25,13 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:24px}
 <div class="summary" id="summary" hidden></div>
 <div class="list" id="shelfList"></div>
 <div class="actions"><button id="reload" type="button">再読み込み</button></div>
+<div class="panel" style="margin-top:14px;background:#f7f6f2"><h2>移行案の取り込み</h2><div class="status" id="migrationStatus">棚リスト移行ページの下書きを確認しています…</div><div class="list" id="migrationList"></div></div>
 </section>
 <section class="panel">
 <h2>今回の表示について</h2>
 <p class="note">現在の棚DBに登録されている通常棚を、既存の棚ID・棚名のまま表示します。種類・親棚・配置状態は新設計上の確認表示であり、まだDBへ追加・保存していません。配置情報の実データは既存の表示設定を維持し、この画面からは変更しません。</p>
 <p class="note">システム棚は通常棚とは別に、抽出条件と機能を定義してから登録します。この初期画面では、旧INDEXの項目を名前だけでシステム棚と決めつけて混在させません。</p>
-<p class="note">このページは読み取り専用です。作品データ、棚ID、作品の棚所属、棚設定は変更しません。</p>
+<p class="note">このページは読み取り専用です。作品データ、棚ID、作品の棚所属、棚設定は変更しません。移行案は表示確認のみで、DBへ反映しません。</p>
 </section>
 <footer>ともたよむ — 棚リスト基盤 / read only</footer>
 </main>
@@ -39,6 +40,7 @@ footer{font-size:11px;color:var(--muted);text-align:center;margin-top:24px}
 "use strict";
 const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2;
 const statusEl=document.getElementById("status"),listEl=document.getElementById("shelfList"),summaryEl=document.getElementById("summary");
+const MIGRATION_KEY="tomotaYomu_shelf_migration_draft_v1";
 function status(message,error){statusEl.textContent=message;statusEl.className="status"+(error?" error":"");}
 function openDb(){
  return new Promise((resolve,reject)=>{
@@ -74,10 +76,18 @@ function render(rows){
   left.append(name,meta,fields);item.append(left,type);listEl.append(item);
  }
 }
+function renderMigrationDraft(){
+ const status=document.getElementById("migrationStatus"),list=document.getElementById("migrationList");list.replaceChildren();
+ try{const raw=localStorage.getItem(MIGRATION_KEY);if(!raw){status.textContent="移行案はまだありません。棚リスト移行ページで順番を決めて保存してください。";return;}
+ const draft=JSON.parse(raw);if(draft.schema!=="tomotayomu_shelf_migration_draft_v1"||!Array.isArray(draft.items)){status.textContent="移行案の形式を確認できません。";return;}
+ status.textContent="移行案："+draft.items.length+"棚。これは確認用の下書きで、現在の棚DBは変更されていません。";
+ draft.items.forEach((item,i)=>{const row=document.createElement("article");row.className="item";const left=document.createElement("div"),name=document.createElement("div"),meta=document.createElement("div");name.className="name";name.textContent=String(item.shelfName||"（棚名なし）");meta.className="meta";meta.textContent="旧 "+String(item.oldShelfId)+" → 新 "+String(item.newShelfId);left.append(name,meta);const badge=document.createElement("span");badge.className="type";badge.textContent="移行案 "+(i+1);row.append(left,badge);list.append(row);});
+ }catch(error){status.textContent="移行案を読み込めません："+error.message;}
+}
 async function load(){
  listEl.replaceChildren();status("IndexedDBを読み取り中…");
  let db;
- try{db=await openDb();const rows=await readShelves(db);render(rows);status("読み取り完了："+rows.length+"件の既存棚を表示しています。DBへの書き込みは行っていません。");}
+ try{db=await openDb();const rows=await readShelves(db);render(rows);renderMigrationDraft();status("読み取り完了："+rows.length+"件の既存棚を表示しています。DBへの書き込みは行っていません。");}
  catch(error){status("読み込みできませんでした："+(error&&error.message?error.message:String(error)),true);}
  finally{if(db)db.close();}
 }
