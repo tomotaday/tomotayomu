@@ -1,166 +1,94 @@
-<!DOCTYPE html>
-<html lang="ja">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f6f3ed">
-<title>ともたよむ｜棚リスト</title>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f3ed"><title>ともたよむ｜棚リスト</title>
 <style>
-:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#c8c0b5}
-*{box-sizing:border-box}
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#c8c0b5}*{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.5}
-main{width:min(100%,760px);margin:auto;padding:22px 14px 48px}
-.back{display:inline-block;margin:0 0 20px;padding:9px 12px;border-radius:8px;background:#eee;color:#111;text-decoration:none}
-h1{font-size:26px;margin:0 0 4px}
-.note{font-size:14px;color:var(--muted);margin:0 0 14px}
-.source{font-size:12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-bottom:14px;background:var(--card)}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:9px 13px;font-size:14px;font-weight:600;color:var(--ink)}
-button.primary{background:#252525;color:white;border-color:#252525}
-#status{font-size:13px;color:var(--muted);min-height:22px;margin:8px 0 14px}
-#shelfList{display:flex;flex-direction:column;gap:10px}
-.shelfCard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:13px}
-.cardTop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}
-.shelfName{font-size:17px;font-weight:700;min-width:0;overflow-wrap:anywhere}
-.shelfId{font:12px ui-monospace,SFMono-Regular,monospace;color:#777;white-space:nowrap}
-.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.field{min-width:0}
-.field.full{grid-column:1/-1}
-.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}
-.field input,.field select{width:100%;min-width:0;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:14px}
-.readonly{min-height:40px;padding:8px 10px;border:1px solid #e2ddd5;border-radius:8px;background:#f8f5ef;font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.stat{padding:8px;border-radius:8px;background:#f5f1ea;text-align:center}
-.stat strong{display:block;font-size:17px}
-.stat span{font-size:11px;color:#777}
-.badge{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:99px;font-size:12px;background:#f8f5ef}
-.sectionTitle{font-size:15px;font-weight:700;margin:18px 2px 9px}
-.help{font-size:12px;color:#777;margin:12px 2px 0}
-@media(max-width:420px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}.stats{grid-template-columns:repeat(3,1fr)}}
-</style>
-</head>
-<body>
-<main>
-<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a>
-<h1>📚 棚リスト</h1>
-<p class="note">通常棚の性質を定義する台帳です。表示順やタブへの配置は、ここでは管理しません。</p>
-<div class="source">データ源：tomotaYomuWorksDB → shelves / works ｜ 正本DBを直接参照</div>
+main{width:min(100%,760px);margin:auto;padding:22px 14px 48px}.back{display:inline-block;margin:0 0 20px;padding:9px 12px;border-radius:8px;background:#eee;color:#111;text-decoration:none}
+h1{font-size:26px;margin:0 0 4px}.note{font-size:14px;color:var(--muted);margin:0 0 14px}.source{font-size:12px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;margin-bottom:14px;background:var(--card)}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}button{border:1px solid var(--line);border-radius:9px;background:var(--card);padding:9px 13px;font-size:14px;font-weight:600;color:var(--ink)}button.primary{background:#252525;color:white;border-color:#252525}
+#status{font-size:13px;color:var(--muted);min-height:22px;margin:8px 0 14px}.group{margin:20px 0}.group h2{font-size:17px;margin:0 2px 8px}.groupHelp{font-size:12px;color:var(--muted);margin:-3px 2px 9px}
+.cards{display:flex;flex-direction:column;gap:9px}.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.name{font-size:16px;font-weight:700;min-width:0;overflow-wrap:anywhere}.key{font:11px ui-monospace,SFMono-Regular,monospace;color:#777;white-space:nowrap}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:9px}.field{min-width:0}.field.full{grid-column:1/-1}.field label{display:block;font-size:12px;color:#666;margin-bottom:4px}.field input,.field select{width:100%;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:14px}
+.readonly{min-height:38px;padding:7px 9px;border:1px solid #e2ddd5;border-radius:8px;background:#f8f5ef;font-size:13px}.stats{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.stat{padding:5px 8px;border-radius:8px;background:#f5f1ea;font-size:12px;color:#555}.pill{display:inline-block;padding:3px 8px;border:1px solid var(--line);border-radius:99px;font-size:12px;background:#f8f5ef}.help{font-size:12px;color:#777;margin:14px 2px 0}
+@media(max-width:420px){.fields{grid-template-columns:1fr}.field.full{grid-column:auto}}
+</style></head><body><main>
+<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a><h1>📚 棚リスト</h1>
+<p class="note">通常棚・システム棚・機能棚の性質と親子関係を管理します。表示順やタブへの配置は管理しません。</p>
+<div class="source">通常棚：tomotaYomuWorksDB → shelves / works ｜ システム棚・機能棚：固定キーで識別</div>
 <div class="toolbar"><button class="primary" id="addBtn" type="button">＋ 通常棚を追加</button><button id="saveBtn" type="button">変更を保存</button></div>
-<div id="status">IndexedDBから棚マスターを読み込み中…</div>
-<div class="sectionTitle">通常棚の定義</div>
-<div id="shelfList"></div>
-<p class="help">棚IDは固定です。棚名と親棚の設定を編集できます。親子関係は通常棚同士のみ・最大2階層です。子棚数と作品数は自動集計、配置状態は本棚管理との連携まで「未判定」と表示します。棚の削除・表示順・新規作品の登録先設定は、この画面では行いません。</p>
+<div id="status">正本DBから棚情報を読み込み中…</div>
+<section class="group"><h2>① 通常棚</h2><p class="groupHelp">作品を所属させる棚。棚IDは固定です。</p><div class="cards" id="normalList"></div></section>
+<section class="group"><h2>② システム棚</h2><p class="groupHelp">作品を条件やアプリ内の仕組みで表示する棚。作者はAtom更新結果を表示します。</p><div class="cards" id="systemList"></div></section>
+<section class="group"><h2>③ 機能棚</h2><p class="groupHelp">本棚管理など、アプリの機能へ移動する入口です。</p><div class="cards" id="featureList"></div></section>
+<p class="help">親子関係は分類をまたいで設定できます。親棚は1つ、最大2階層です。子棚数・作品数は自動集計、配置状態は本棚管理との連携まで「未判定」です。検索は棚ではないため、この一覧には登録しません。棚の削除・表示順・新規作品の登録先設定もここでは行いません。</p>
 </main>
 <script>
 "use strict";
-const DB_NAME="tomotaYomuWorksDB";
-const DB_VERSION=2;
-const SHELF_STORE="shelves";
-const WORK_STORE="works";
-let db=null;
-let shelves=[];
-let works=[];
-function getId(v){return String(v&&v.shelf_id||"").trim()}
-function getName(v){return String(v&& (v.shelf_name||v.name||v.title||v.label)||"").trim()}
-function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME);req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("DB構造の更新が必要な状態です。安全のため停止しました。"))};req.onsuccess=()=>{db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains(SHELF_STORE)||!db.objectStoreNames.contains(WORK_STORE)){db.close();reject(new Error("想定した正本DB構造と一致しません。"))}else resolve(db)};req.onerror=()=>reject(req.error||new Error("IndexedDBを開けません。"))})}
-function readAll(storeName){return new Promise((resolve,reject)=>{const tx=db.transaction(storeName,"readonly");const req=tx.objectStore(storeName).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||new Error(storeName+"の読み込みに失敗しました。"))})}
-function countWorks(){const m=new Map();works.forEach(w=>{const id=String(w&&w.shelfId||"").trim();if(id)m.set(id,(m.get(id)||0)+1)});return m}
+const DB_NAME="tomotaYomuWorksDB",DB_VERSION=2,SHELF_STORE="shelves",WORK_STORE="works",META_KEY="tomotaYomu_shelf_catalog_v1";
+let db=null,shelves=[],works=[],catalog={};
+const SYSTEMS=[
+ {key:"system:all",name:"🏠 全作品",role:"全作品を表示"},
+ {key:"system:unclassified",name:"未分類",role:"棚に所属していない作品"},
+ {key:"system:authors",name:"👤 作者",role:"Atom更新結果を表示"},
+ {key:"system:read-parent",name:"✔️ 読了作品",role:"読了作品のまとめ表示"},
+ {key:"system:works",name:"📖 作品更新",role:"作品更新の表示"},
+ {key:"system:history",name:"🗄️ 履歴",role:"本棚外の閲覧履歴"},
+ {key:"system:trash",name:"🗑️ ごみばこ",role:"削除済み作品の管理"},
+ {key:"system:study-room",name:"📚 書斎",role:"関連する棚をまとめる親棚"},
+ {key:"system:search-excluded",name:"🚫 検索除外",role:"検索対象から除外した作品"},
+ {key:"system:kakuyomu",name:"📘 カクヨム",role:"カクヨム作品の表示"},
+ {key:"system:note",name:"📝 note",role:"note作品の表示"},
+ {key:"system:tomota-memo",name:"🗂️ ともためも",role:"ともためも関連の表示"}
+];
+const FEATURES=[
+ {key:"system:bookshelf-management",name:"📚 本棚管理",role:"本棚のタブ配置・表示順を管理"},
+ {key:"system:materials-room",name:"🗂️ 資料室",role:"資料・開発記録への入口"},
+ {key:"system:management",name:"⚙️ 管理設定",role:"管理機能への入口"},
+ {key:"system:color-studio",name:"🎨 カラー工房",role:"表示色の設定"},
+ {key:"system:site-entrance",name:"🌐 サイト入口",role:"外部サイトへの入口"}
+];
+function idOf(v){return String(v&&v.shelf_id||"").trim()}
+function nameOf(v){return String(v&&(v.shelf_name||v.name||v.title||v.label)||"").trim()}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function render(){
- const list=document.getElementById("shelfList");list.innerHTML="";
- const counts=countWorks();
- const sorted=shelves.slice().sort((a,b)=>getId(a).localeCompare(getId(b),undefined,{numeric:true}));
- if(!sorted.length){list.textContent="通常棚はまだありません。";return}
- sorted.forEach(s=>{
-  const id=getId(s),name=getName(s),parent=String(s.parent_shelf_id||"");
-  const children=sorted.filter(x=>String(x.parent_shelf_id||"")===id).length;
-  const card=document.createElement("section");card.className="shelfCard";card.dataset.shelfId=id;
-  const top=document.createElement("div");top.className="cardTop";
-  const title=document.createElement("div");title.className="shelfName";title.textContent=name||"（棚名なし）";
-  const code=document.createElement("code");code.className="shelfId";code.textContent=id;
-  top.append(title,code);
-  const fields=document.createElement("div");fields.className="fields";
-  const nameField=document.createElement("div");nameField.className="field full";
-  nameField.innerHTML='<label>棚名</label><input class="nameInput" type="text" maxlength="80" aria-label="棚名">';
-  nameField.querySelector("input").value=name;
-  const typeField=document.createElement("div");typeField.className="field";
-  typeField.innerHTML='<label>棚の種類</label><div class="readonly"><span class="badge">通常棚</span></div>';
-  const parentField=document.createElement("div");parentField.className="field";
-  parentField.innerHTML='<label>親棚</label><select class="parentSelect" aria-label="親棚"><option value="">なし（親棚ではない）</option></select>';
-  const select=parentField.querySelector("select");
-  sorted.filter(x=>getId(x)!==id&&(x.shelf_type||"normal")==="normal"&&!String(x.parent_shelf_id||"").trim()).forEach(x=>{const op=document.createElement("option");op.value=getId(x);op.textContent=getName(x)+"（"+getId(x)+"）";select.appendChild(op)});
-  select.value=parent;
-  const stats=document.createElement("div");stats.className="stats";
-  stats.innerHTML='<div class="stat"><strong>'+children+'</strong><span>子棚数</span></div><div class="stat"><strong>'+ (counts.get(id)||0) +'</strong><span>所属作品数</span></div><div class="stat"><strong>未判定</strong><span>配置状態</span></div>';
-  fields.append(nameField,typeField,parentField);
-  card.append(top,fields,stats);list.appendChild(card);
- });
+function setStatus(s){document.getElementById("status").textContent=s}
+function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB_NAME);req.onsuccess=()=>{db=req.result;if(db.version!==DB_VERSION||!db.objectStoreNames.contains(SHELF_STORE)||!db.objectStoreNames.contains(WORK_STORE)){db.close();reject(new Error("正本DBの構造が想定と異なります。安全のため停止しました。"))}else resolve(db)};req.onerror=()=>reject(req.error||new Error("IndexedDBを開けません。"))})}
+function readAll(n){return new Promise((resolve,reject)=>{const tx=db.transaction(n,"readonly"),r=tx.objectStore(n).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error(n+"を読み込めません。"))})}
+function allItems(){return [...shelves.map(x=>({key:"custom:"+idOf(x),name:nameOf(x),type:"normal",source:x})),...SYSTEMS.map(x=>({...x,name:catalog[x.key]?.name||x.name,type:"system"})),...FEATURES.map(x=>({...x,name:catalog[x.key]?.name||x.name,type:"feature"}))]}
+function parentOf(item){if(item.type==="normal"){const p=String(item.source.parent_shelf_id||"");return p?(p.startsWith("system:")?p:"custom:"+p):""}return String(catalog[item.key]?.parent_key||"")}
+function childrenCount(key){return allItems().filter(x=>parentOf(x)===key).length}
+function workCount(id){return works.filter(w=>String(w&&w.shelfId||"").trim()===id).length}
+function renderCard(item){
+ const card=document.createElement("article");card.className="card";card.dataset.key=item.key;
+ const top=document.createElement("div");top.className="top";const title=document.createElement("div");title.className="name";title.textContent=item.name;const key=document.createElement("code");key.className="key";key.textContent=item.type==="normal"?idOf(item.source):item.key;top.append(title,key);
+ const fields=document.createElement("div");fields.className="fields";const nameField=document.createElement("div");nameField.className="field full";nameField.innerHTML='<label>表示名</label><input class="nameInput" maxlength="80">';nameField.querySelector("input").value=item.name;
+ const typeField=document.createElement("div");typeField.className="field";typeField.innerHTML='<label>棚の分類</label><div class="readonly"><span class="pill">'+({normal:"通常棚",system:"システム棚",feature:"機能棚"}[item.type])+'</span></div>';
+ const parentField=document.createElement("div");parentField.className="field";parentField.innerHTML='<label>親棚</label><select class="parentSelect"><option value="">なし（親棚ではない）</option></select>';const sel=parentField.querySelector("select");
+ allItems().filter(x=>x.key!==item.key).forEach(x=>{const op=document.createElement("option");op.value=x.key;op.textContent=x.name+" ["+({normal:"通常",system:"システム",feature:"機能"}[x.type])+"]";sel.appendChild(op)});sel.value=parentOf(item);
+ const stats=document.createElement("div");stats.className="stats";const child=document.createElement("span");child.className="stat";child.textContent="子棚："+childrenCount(item.key);const placement=document.createElement("span");placement.className="stat";placement.textContent="配置状態：未判定";stats.append(child,placement);
+ if(item.type==="normal"){const wc=document.createElement("span");wc.className="stat";wc.textContent="所属作品："+workCount(idOf(item.source));stats.appendChild(wc)}
+ const role=document.createElement("div");role.className="field full";role.innerHTML='<label>役割</label><div class="readonly">'+esc(item.role||"作品を所属させる通常棚")+'</div>';
+ fields.append(nameField,typeField,parentField,role);card.append(top,fields,stats);return card;
 }
-function setStatus(msg){document.getElementById("status").textContent=msg}
-function validate(){
- const cards=[...document.querySelectorAll(".shelfCard")];
- const names=new Set();
- const pending=[];
- for(const card of cards){
-  const id=card.dataset.shelfId;
-  const source=shelves.find(x=>getId(x)===id);
-  if(!source)throw new Error("棚ID "+id+" が正本DBに見つかりません。");
-  const name=card.querySelector(".nameInput").value.trim();
-  const parent=card.querySelector(".parentSelect").value;
-  if(!name)throw new Error("棚名を空欄にはできません（"+id+"）。");
-  const key=name.replace(/[🟠🔵🌀🎈📚⏰🔎✍️🗄️⚙️]/gu,"").replace(/\s+/g,"").toLowerCase();
-  if(names.has(key))throw new Error("棚名が重複しています："+name);
-  names.add(key);
-  if(parent){
-   const p=shelves.find(x=>getId(x)===parent);
-   if(!p||parent===id||(p.shelf_type||"normal")!=="normal"||String(p.parent_shelf_id||""))throw new Error("親棚は別の親を持たない通常棚から選んでください（"+name+"）。");
-   const hasChildren=shelves.some(x=>String(x.parent_shelf_id||"")===id);
-   if(hasChildren)throw new Error("子棚を持つ棚は、子棚にもなれません（3階層防止："+name+"）。");
-  }
-  pending.push({...source,shelf_name:name,shelf_type:"normal",parent_shelf_id:parent});
- }
- return pending;
+function render(){const normal=document.getElementById("normalList"),system=document.getElementById("systemList"),feature=document.getElementById("featureList");normal.replaceChildren();system.replaceChildren();feature.replaceChildren();
+ shelves.slice().sort((a,b)=>idOf(a).localeCompare(idOf(b),undefined,{numeric:true})).forEach(x=>normal.appendChild(renderCard({key:"custom:"+idOf(x),name:nameOf(x),type:"normal",source:x})));
+ SYSTEMS.forEach(x=>system.appendChild(renderCard({...x,name:catalog[x.key]?.name||x.name,type:"system"})));
+ FEATURES.forEach(x=>feature.appendChild(renderCard({...x,name:catalog[x.key]?.name||x.name,type:"feature"})));
 }
-async function save(){
- const pending=validate();
- const tx=db.transaction(SHELF_STORE,"readwrite");
- const store=tx.objectStore(SHELF_STORE);
- pending.forEach(v=>store.put(v));
- await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("保存に失敗しました。"));tx.onabort=()=>reject(tx.error||new Error("保存を中止しました。"))});
- shelves=pending;
- render();
- setStatus("棚マスターを保存しました："+shelves.length+"棚（棚ID・作品データ・登録先設定は維持）");
+function validate(){const cards=[...document.querySelectorAll(".card")],all=allItems(),parents=new Map(),pendingNormal=[],names=new Set();
+ for(const card of cards){const key=card.dataset.key,item=all.find(x=>x.key===key);if(!item)throw new Error("対象棚が見つかりません："+key);const name=card.querySelector(".nameInput").value.trim(),parent=card.querySelector(".parentSelect").value;if(!name)throw new Error("表示名を空欄にはできません："+key);
+ if(item.type==="normal"){const normalized=name.replace(/\s+/g,"").toLowerCase();if(names.has(normalized))throw new Error("通常棚の名前が重複しています："+name);names.add(normalized);pendingNormal.push({...item.source,shelf_name:name,shelf_type:"normal",parent_shelf_id:parent?(parent.startsWith("custom:")?parent.slice(7):parent):""})}parents.set(key,parent)}
+ for(const [key,parent] of parents){if(!parent)continue;if(!parents.has(parent))throw new Error("親棚が見つかりません："+parent);if(parent===key)throw new Error("自分自身を親棚にはできません。");if(parents.get(parent))throw new Error("親棚は最上位の棚を選んでください。3階層目は設定できません。")}
+ return {pendingNormal,parents};
 }
-async function addShelf(){
- const name=prompt("追加する通常棚の名前を入力してください。");
- if(name===null)return;
- const value=name.trim();
- if(!value){setStatus("棚名を空欄にはできません。");return}
- const key=value.replace(/[🟠🔵🌀🎈📚⏰🔎✍️🗄️⚙️]/gu,"").replace(/\s+/g,"").toLowerCase();
- if(shelves.some(x=>getName(x).replace(/[🟠🔵🌀🎈📚⏰🔎✍️🗄️⚙️]/gu,"").replace(/\s+/g,"").toLowerCase()===key)){setStatus("同じ名前の棚があります："+value);return}
- const max=shelves.reduce((n,x)=>{const m=getId(x).match(/^shelf(\d+)$/i);return m?Math.max(n,Number(m[1])):n},0);
- const id="shelf"+String(max+1).padStart(2,"0");
- const row={shelf_id:id,shelf_name:value,shelf_type:"normal",parent_shelf_id:""};
- try{
-  const tx=db.transaction(SHELF_STORE,"readwrite");tx.objectStore(SHELF_STORE).add(row);
-  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("棚の追加に失敗しました。"));tx.onabort=()=>reject(tx.error||new Error("棚の追加を中止しました。"))});
-  shelves.push(row);render();setStatus("通常棚を追加しました："+value+"（"+id+"）");
- }catch(e){setStatus("追加失敗："+e.message)}
+async function save(){const {pendingNormal,parents}=validate();const tx=db.transaction(SHELF_STORE,"readwrite"),store=tx.objectStore(SHELF_STORE);pendingNormal.forEach(v=>store.put(v));
+ await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("通常棚の保存に失敗しました。"));tx.onabort=()=>reject(tx.error||new Error("保存を中止しました。"))});
+ const next={...catalog};for(const item of [...SYSTEMS,...FEATURES]){const card=document.querySelector('.card[data-key="'+item.key+'"]');next[item.key]={name:card.querySelector(".nameInput").value.trim(),parent_key:parents.get(item.key)||""}}
+ try{localStorage.setItem(META_KEY,JSON.stringify(next))}catch(e){setStatus("通常棚は保存しましたが、システム棚・機能棚の設定保存に失敗："+e.message);return}
+ shelves=pendingNormal;catalog=next;render();setStatus("保存しました：通常棚 "+shelves.length+"件／システム棚 "+SYSTEMS.length+"件／機能棚 "+FEATURES.length+"件");
 }
-async function init(){
- try{
-  setStatus("正本DBに接続中…");
-  await openDB();
-  setStatus("棚マスターと作品数を取得中…");
-  const result=await Promise.all([readAll(SHELF_STORE),readAll(WORK_STORE)]);
-  shelves=result[0];works=result[1];
-  render();
-  setStatus("読み込み完了："+shelves.length+"棚 / "+works.length+"作品");
- }catch(e){console.error(e);setStatus("読み込み失敗："+e.message)}
-}
-document.getElementById("addBtn").addEventListener("click",addShelf);
-document.getElementById("saveBtn").addEventListener("click",()=>save().catch(e=>setStatus("保存失敗："+e.message)));
-init();
-</script>
-</body>
-</html>
+async function addShelf(){const name=prompt("追加する通常棚の名前を入力してください。");if(name===null)return;const value=name.trim();if(!value){setStatus("棚名を空欄にはできません。");return}if(shelves.some(x=>nameOf(x)===value)){setStatus("同じ名前の通常棚があります："+value);return}
+ const max=shelves.reduce((n,x)=>{const m=idOf(x).match(/^shelf(\d+)$/i);return m?Math.max(n,Number(m[1])):n},0),id="shelf"+String(max+1).padStart(2,"0"),row={shelf_id:id,shelf_name:value,shelf_type:"normal",parent_shelf_id:""};
+ try{const tx=db.transaction(SHELF_STORE,"readwrite");tx.objectStore(SHELF_STORE).add(row);await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("追加失敗"));tx.onabort=()=>reject(tx.error||new Error("追加中止"))});shelves.push(row);render();setStatus("通常棚を追加しました："+value+"（"+id+"）")}catch(e){setStatus("追加失敗："+e.message)}}
+async function init(){try{catalog=JSON.parse(localStorage.getItem(META_KEY)||"{}");setStatus("正本DBに接続中…");await openDB();setStatus("棚マスター・作品情報を取得中…");const r=await Promise.all([readAll(SHELF_STORE),readAll(WORK_STORE)]);shelves=r[0];works=r[1];render();setStatus("読み込み完了："+shelves.length+"通常棚／"+SYSTEMS.length+"システム棚／"+FEATURES.length+"機能棚")}catch(e){console.error(e);setStatus("読み込み失敗："+e.message)}}
+document.getElementById("addBtn").addEventListener("click",addShelf);document.getElementById("saveBtn").addEventListener("click",()=>save().catch(e=>setStatus("保存失敗："+e.message)));init();
+</script></body></html>
