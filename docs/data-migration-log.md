@@ -2110,3 +2110,76 @@ iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残�
 - iPhone実機でのバックアップ作成・保存：未確認。
 - 隔離DBへの復元・全件照合：未確認。
 - 旧DB削除：未実施。利用者の明示承認が必要。
+
+
+## 2026-12-20：棚ID連番化移行（iPhone実機実行・確認）
+
+### 目的
+
+既存14棚の棚IDを、合意した棚順に `shelf01`〜`shelf14` の連番へ整理する。棚名・作品データは維持し、棚IDと作品所属ID、表示順、INDEX等の棚ID参照を整合させる。
+
+### 移行前の監査結果
+
+- 対象DB：`tomotaYomuWorksDB` version 2
+- 棚レコード：14件
+- works：6,208件
+- 棚所属あり：637件
+- 未分類（棚所属なし）：5,571件
+- ごみばこ・他サイト等の別件数ではなく、今回の移行画面で確認した全作品数を記録。
+- 移行前バックアップ：利用者がiPhone端末へ保存したことを確認。今回保存されたファイル名は命名規則に沿っていなかったため、次回以降は `ty_<type>_YYMMDDhhmm.json`（JST）の規則を必ず適用する。
+
+### 棚ID対応表
+
+| 棚 | 移行前ID | 移行後ID |
+|---|---|---|
+| あ行 | shelf06 | shelf01 |
+| か行 | shelf05 | shelf02 |
+| さ行 | shelf03 | shelf03 |
+| た行 | shelf07 | shelf04 |
+| な行 | shelf14 | shelf05 |
+| は行 | shelf08 | shelf06 |
+| ま行 | shelf02 | shelf07 |
+| や行 | shelf04 | shelf08 |
+| ら行 | shelf18 | shelf09 |
+| わ行 | shelf16 | shelf10 |
+| ほか | shelf19 | shelf11 |
+| ⏰ | shelf10 | shelf12 |
+| 📌 | shelf01 | shelf13 |
+| 🪢整理中 | shelf20 | shelf14 |
+
+### 実行内容
+
+- `shelves` の `shelf_id` を上記対応表に従って更新。
+- `works` の `shelfId` を、所属先の棚名に対応する新IDへ更新。未分類作品の空の所属は維持。
+- `shelves.display_order` を新しい順番に更新。
+- `tomotaYomu_parentShelf_v1` の `readShelfIds` に含まれる棚ID参照を更新。
+- `tomotaYomu_mixed_shelf_order_v1` の `custom:shelfXX` 参照を更新。
+- INDEXの📌棚固定参照を旧 `shelf01` から新 `shelf13` へ更新済み。
+- IndexedDBの `works` / `shelves` は同一readwrite transactionで更新し、移行後の再検証を実施。
+
+### 実行後の確認結果
+
+- 移行ランナー画面：「移行・再検証が完了しました。」
+- 棚レコード：14件
+- 作品総数：6,208件
+- 新IDに所属する作品：637件
+- 未分類：5,571件
+- 別途開いた棚ID一覧画面：全14棚が `shelf01`〜`shelf14` の連番形式、連番以外0件。
+- iPhone実機でINDEXを開き、棚表示・各棚の内容を確認。利用者から「以前と変わらない」「たぶん大丈夫」との報告。現時点では大きな表示・閲覧上の問題は報告されていない。
+- 作品データの削除・再登録は行っていない。
+
+### 実装・公開履歴
+
+- INDEXの📌棚固定参照を `shelf13` に変更。
+- 棚ID移行ランナー：`tools/shelf-id-migration-runner.html`
+- 最新ランナー反映コミット：`9f555e2b1aa286071a5666cdad5f486946b7eb4d`
+- Pages workflow run ID：`50632012910`（completed / success）。
+- 移行ランナーURL：https://tomotaday.github.io/tomotayomu/tools/shelf-id-migration-runner.html
+- 棚ID一覧の確認画面で14件すべて連番であることを実機確認。
+
+### 完了判定と注意
+
+- 棚IDの連番化、作品所属IDの更新、表示順・関連localStorage参照の更新、および移行後の件数・ID検証は完了。
+- INDEXでの基本的な棚表示と棚内容の実機確認も実施済み。
+- 利用者の確認表現は「たぶん大丈夫」であるため、すべての画面・機能の網羅的な回帰試験まで完了したとは扱わない。
+- バックアップファイル名は今回の保存分について命名規則違反があった。次回以降のバックアップ生成では `ty_<type>_YYMMDDhhmm.json`（JST）を使用する。
