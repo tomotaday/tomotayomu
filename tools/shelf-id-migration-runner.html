@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f3ee">
+<title>棚ID移行実行 | ともたよむ</title>
+<style>
+:root{color-scheme:light;--ink:#292820;--muted:#777568;--line:#e5e1d8;--paper:#fbfaf7;--accent:#526b5b;--soft:#edf1eb;--warn:#a33}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif}
+main{max-width:760px;margin:auto;padding:22px 14px 52px}.eyebrow{font-size:12px;letter-spacing:.12em;color:var(--muted)}h1{font-size:24px;margin:8px 0}.lead,.note{font-size:13px;line-height:1.8;color:var(--muted)}
+.panel{background:white;border:1px solid var(--line);border-radius:16px;padding:15px;margin:14px 0}.panel h2{font-size:16px;margin:0 0 10px}.status{font-size:13px;line-height:1.8;color:var(--muted);white-space:pre-wrap}.error{color:var(--warn)}.ok{color:var(--accent)}
+table{width:100%;border-collapse:collapse;font-size:12px}td,th{padding:8px 5px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--muted)}
+button{border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;padding:11px 13px;font:inherit;font-size:13px}button:disabled{opacity:.4}.primary{background:var(--accent);color:white;border-color:var(--accent)}.danger{background:#9b3f35;color:white;border-color:#9b3f35}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.check{display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.6;margin-top:12px}.check input{width:20px;height:20px;flex:none}.metric{display:flex;gap:8px;flex-wrap:wrap}.pill{background:var(--soft);padding:7px 10px;border-radius:9px;font-size:12px}
+</style>
+</head>
+<body><main>
+<div class="eyebrow">TOMOTA YOMU / DATA MIGRATION</div>
+<h1>棚ID移行・実行ページ</h1>
+<p class="lead">ともたが確定した14棚の順序に従い、棚IDと作品の shelfId を一括変換します。実行前に必ずバックアップを書き出し、件数と対応表を照合します。</p>
+<section class="panel">
+<h2>移行内容</h2>
+<div id="status" class="status">IndexedDBを読み取り専用で確認しています…</div>
+<div id="metrics" class="metric"></div>
+<div style="overflow:auto;margin-top:10px"><table><thead><tr><th>順</th><th>棚名</th><th>旧ID</th><th>新ID</th></tr></thead><tbody id="mapping"></tbody></table></div>
+</section>
+<section class="panel">
+<h2>実行前バックアップ</h2>
+<p class="note">works と shelves の全レコードをJSONファイルに書き出します。バックアップを端末に保存してから、確認チェックを入れてください。バックアップを書き出しただけではDBは変更されません。</p>
+<div class="actions"><button id="backup" class="primary" disabled>全件バックアップを書き出す</button></div>
+<div id="backupStatus" class="status"></div>
+<label class="check"><input type="checkbox" id="backupCheck" disabled><span>バックアップJSONを端末に保存したことを確認しました。</span></label>
+</section>
+<section class="panel">
+<h2>棚ID移行の実行</h2>
+<p class="note">実行時は IndexedDB の works / shelves を同一トランザクションで更新します。作品の棚所属は旧棚と同じ棚名に対応する新IDへ置き換えます。作品レコードのその他の項目は変更しません。全件検証に失敗した場合は書き込みを開始しません。</p>
+<label class="check"><input type="checkbox" id="finalCheck" disabled><span>対応表・件数・バックアップを確認しました。棚ID移行を実行します。</span></label>
+<div class="actions"><button id="run" class="danger" disabled>棚ID移行を実行する</button></div>
+<div id="result" class="status" aria-live="polite"></div>
+</section>
+<section class="panel">
+<h2>安全上の注意</h2>
+<p class="note">このページは tomotaYomuWorksDB v2 のみを対象にします。14個の棚IDが想定どおり存在すること、重複・孤立IDがないこと、棚ストアのキー構造が想定どおりであることを確認します。移行後は再読込して新IDと作品件数を再検証します。移行中にページを閉じないでください。</p>
+</section>
+</main>
+<script>
+(function(){
+"use strict";
+const DB="tomotaYomuWorksDB",VERSION=2;
+const $=id=>document.getElementById(id);
+const pairs=[
+["あ行","shelf06","shelf01"],["か行","shelf05","shelf02"],["さ行","shelf03","shelf03"],["た行","shelf07","shelf04"],
+["な行","shelf14","shelf05"],["は行","shelf08","shelf06"],["ま行","shelf02","shelf07"],["や行","shelf04","shelf08"],
+["ら行","shelf18","shelf09"],["わ行","shelf16","shelf10"],["ほか","shelf19","shelf11"],["⏰","shelf10","shelf12"],
+["📌","shelf01","shelf13"],["🪢整理中","shelf20","shelf14"]
+];
+let snapshot=null,validation=null,backupDone=false;
+const say=(id,msg,err=false)=>{$(id).textContent=msg;$(id).className="status"+(err?" error":"");};
+function openDb(){return new Promise((resolve,reject)=>{const req=indexedDB.open(DB);req.onupgradeneeded=()=>{req.transaction.abort();reject(Error("DB更新が必要な状態のため中断しました。"));};req.onsuccess=()=>{const db=req.result;if(db.version!==VERSION||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(Error("DB v2 / works / shelves を確認できません。"));return;}resolve(db);};req.onerror=()=>reject(req.error||Error("DBを開けません。"));});}
+function readAll(db,store){return new Promise((resolve,reject)=>{const tx=db.transaction([store],"readonly"),req=tx.objectStore(store).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error);tx.onabort=()=>reject(tx.error||Error("読み取りが中断されました"));});}
+function render(rows){const body=$("mapping");body.replaceChildren();rows.forEach((p,i)=>{const tr=document.createElement("tr");p.forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.append(td);});body.append(tr);});}
+function validate(shelves,works,db){
+ const ids=pairs.map(p=>p[1]),newIds=pairs.map(p=>p[2]),shelfById=new Map(shelves.map(s=>[s.shelf_id,s]));
+ if(shelves.length!==14)throw Error("棚レコード数が14件ではありません（"+shelves.length+"件）。安全のため中止しました。");
+ if(new Set(shelves.map(s=>s.shelf_id)).size!==shelves.length)throw Error("棚IDが重複しています。");
+ if(ids.some(id=>!shelfById.has(id)))throw Error("移行対象の旧棚IDが不足しています。");
+ if(shelves.some(s=>!ids.includes(s.shelf_id)))throw Error("想定外の棚IDがあります。");
+ if(new Set(newIds).size!==newIds.length)throw Error("新棚IDが重複しています。");
+ const store=db.transaction(["shelves"],"readonly").objectStore("shelves");
+ if(store.keyPath!=="shelf_id")throw Error("shelves の keyPath が shelf_id ではありません。実際: "+String(store.keyPath));
+ let count=0,blank=0,unknown=[];
+ for(const w of works){const id=w.shelfId;if(id===undefined||id===null||id==="")blank++;else if(ids.includes(id))count++;else unknown.push(String(id));}
+ if(unknown.length)throw Error("対応表にない作品 shelfId が "+unknown.length+" 件あります（"+[...new Set(unknown)].slice(0,5).join(", ")+ "）。");
+ return {shelfCount:shelves.length,workCount:works.length,assigned:count,unassigned:blank,dbKeyPath:store.keyPath};
+}
+async function load(){try{const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);snapshot={shelves,works};validation=validate(shelves,works,db);$("metrics").innerHTML="";[["棚",validation.shelfCount],["作品",validation.workCount],["棚所属あり",validation.assigned],["未分類",validation.unassigned]].forEach(([k,v])=>{const x=document.createElement("span");x.className="pill";x.textContent=k+"："+v.toLocaleString("ja-JP");$("metrics").append(x);});render(pairs);say("status","事前検証OK。棚14件・作品"+validation.workCount+"件を読み取りました。\n棚所属あり："+validation.assigned+"件／未分類："+validation.unassigned+"件。\nDBへの書き込みはまだありません。");$("backup").disabled=false;}finally{db.close();}}catch(e){say("status","事前検証に失敗しました： "+e.message,true);$("backup").disabled=true;}}
+function downloadBackup(){if(!snapshot)return;const payload={schema:"tomotayomu_shelf_id_migration_backup_v1",createdAt:new Date().toISOString(),database:DB,version:VERSION,stores:{shelves:snapshot.shelves,works:snapshot.works}};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="tomotayomu-before-shelf-id-migration-"+new Date().toISOString().replace(/[:.]/g,"-")+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);backupDone=true;$("backupCheck").disabled=false;say("backupStatus","バックアップファイルの書き出しを開始しました。端末への保存を確認してチェックしてください。");}
+function migrate(){if(!snapshot||!backupDone||!$("backupCheck").checked||!$("finalCheck").checked)return;
+ $("run").disabled=true;say("result","移行処理中…ページを閉じずにお待ちください。");
+ openDb().then(db=>new Promise((resolve,reject)=>{
+  let tx;try{tx=db.transaction(["shelves","works"],"readwrite");}catch(e){db.close();reject(e);return;}
+  const ss=tx.objectStore("shelves"),ws=tx.objectStore("works");
+  if(ss.keyPath!=="shelf_id"){tx.abort();db.close();reject(Error("shelves keyPath が変わっています。"));return;}
+  const map=new Map(pairs.map(p=>[p[1],p[2]]));
+  const sr=ss.getAll(),wr=ws.getAll();let shelfRows,workRows,done=false;
+  const fail=e=>{if(done)return;done=true;try{tx.abort();}catch(_){}db.close();reject(e);};
+  sr.onerror=()=>fail(sr.error||Error("棚の再確認に失敗"));
+  wr.onerror=()=>fail(wr.error||Error("作品の再確認に失敗"));
+  function apply(){if(!shelfRows||!workRows||done)return;
+   try{
+    if(shelfRows.length!==14||workRows.length!==snapshot.works.length)throw Error("事前確認後にデータ件数が変わりました。");
+    if(shelfRows.some(s=>!map.has(s.shelf_id))||new Set(shelfRows.map(s=>s.shelf_id)).size!==14)throw Error("棚ID構成が事前確認から変わりました。");
+    const targets=workRows.filter(w=>w.shelfId!==undefined&&w.shelfId!==null&&w.shelfId!=="");
+    if(targets.some(w=>!map.has(w.shelfId)))throw Error("対応表にない shelfId が見つかりました。");
+    ss.clear();
+    for(const old of shelfRows){const next={...old,shelf_id:map.get(old.shelf_id)};ss.put(next);}
+    let changed=0;
+    for(const old of targets){const next={...old,shelfId:map.get(old.shelfId)};ws.put(next);changed++;}
+    tx.oncomplete=()=>{if(done)return;done=true;db.close();resolve({changed,works:workRows.length});};
+    tx.onerror=()=>{if(done)return;done=true;db.close();reject(tx.error||Error("トランザクション失敗"));};
+    tx.onabort=()=>{if(done)return;done=true;db.close();reject(tx.error||Error("トランザクション中断"));};
+   }catch(e){fail(e);}
+  }
+  sr.onsuccess=()=>{shelfRows=sr.result||[];apply();};
+  wr.onsuccess=()=>{workRows=wr.result||[];apply();};
+ })).then(async result=>{
+  say("result","移行トランザクション完了。棚14件・作品 shelfId "+result.changed+"件を更新しました。\n続けてDBを再読込して検証しています…");
+  await load();
+  const db=await openDb();try{const [shelves,works]=await Promise.all([readAll(db,"shelves"),readAll(db,"works")]);const by=new Map(shelves.map(s=>[s.shelf_id,s]));const counts=new Map(shelves.map(s=>[s.shelf_id,0]));for(const w of works)if(counts.has(w.shelfId))counts.set(w.shelfId,counts.get(w.shelfId)+1);
+   const problems=pairs.filter(p=>!by.has(p[2])||by.get(p[2]).shelf_name!==p[0]);
+   if(problems.length)throw Error("移行後の棚名・ID照合で不一致があります。");
+   const total=[...counts.values()].reduce((a,b)=>a+b,0);
+   say("result","移行・再検証が完了しました。\n棚レコード："+shelves.length+"件\n作品総数："+works.length+"件\n新IDに所属する作品："+total+"件\n未分類："+(works.length-total)+"件\nバックアップは端末に保存したファイルを保管してください。");
+  }finally{db.close();}
+ }).catch(e=>{say("result","移行を完了できませんでした： "+e.message+"\nDBの状態を再確認してください。",true);$("run").disabled=false;});
+}
+$("backup").addEventListener("click",downloadBackup);
+$("backupCheck").addEventListener("change",()=>{$("finalCheck").disabled=!$("backupCheck").checked;$("run").disabled=!$("backupCheck").checked||!$("finalCheck").checked;});
+$("finalCheck").addEventListener("change",()=>{$("run").disabled=!$("backupCheck").checked||!$("finalCheck").checked;});
+$("run").addEventListener("click",migrate);
+load();
+})();
+</script></body></html>
