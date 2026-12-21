@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>ともたよむ｜本棚表示管理</title>
+<style>
+:root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#c8c0b5;--accent:#286b9b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;line-height:1.5}
+main{width:min(100%,720px);margin:auto;padding:18px 14px 50px}.back{display:inline-block;margin:0 0 16px;padding:9px 12px;border-radius:9px;background:#eee;color:#111;text-decoration:none}
+h1{font-size:25px;margin:0 0 4px}.lead{font-size:13px;color:var(--muted);margin:0 0 14px}
+.notice{padding:11px 12px;background:var(--card);border:1px solid var(--line);border-radius:11px;font-size:13px;margin-bottom:13px}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:0 0 12px}.tabs button{min-height:43px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;font-weight:700;color:var(--ink)}.tabs button[aria-selected=true]{background:#292929;color:white;border-color:#292929}
+.panel{display:none}.panel.active{display:block}.panelHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 1px 8px}.panelHead h2{font-size:17px;margin:0}.count{font-size:12px;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:8px}.item{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:10px 11px}.item.parent{border-left:4px solid #8b9ba8}.item.child{margin-left:17px;background:#fdfbf6}.itemTop{display:flex;align-items:center;gap:8px}.grip{font-size:19px;color:#888;touch-action:none}.itemName{font-weight:700;min-width:0;flex:1;overflow-wrap:anywhere}.kind{font-size:10px;color:var(--muted);white-space:nowrap}.actions{display:flex;gap:5px;align-items:center}.actions button,.actions select{min-height:34px;border:1px solid var(--line);border-radius:8px;background:white;color:var(--ink);font:inherit;font-size:12px;padding:5px 7px}.actions button{min-width:34px}.actions button:disabled{opacity:.35}.sub{font-size:11px;color:var(--muted);margin:5px 0 0 28px}.empty{padding:18px;text-align:center;color:var(--muted);background:var(--card);border:1px dashed var(--line);border-radius:10px;font-size:13px}
+#status{font-size:12px;color:var(--muted);min-height:22px;margin:12px 2px}.bottom{display:flex;gap:8px;margin-top:14px}.bottom button{flex:1;padding:11px;border-radius:9px;border:1px solid var(--line);font:inherit;font-weight:700;background:var(--card);color:var(--ink)}.bottom .save{background:#292929;color:white;border-color:#292929}
+.unplaced{margin-top:22px;padding-top:15px;border-top:1px solid var(--line)}.unplaced h2{font-size:17px;margin:0 0 4px}.unplaced p{font-size:12px;color:var(--muted);margin:0 0 9px}
+@media(max-width:390px){.item{padding:9px}.item.child{margin-left:11px}.kind{display:none}.actions select{max-width:102px}}
+</style>
+</head>
+<body><main>
+<a class="back" href="../../index.html">← ともたよむ本棚へ戻る</a>
+<h1>📚 本棚表示管理</h1>
+<p class="lead">3つのタブは固定。棚の配置と表示順を管理します。</p>
+<div class="notice">親棚と子棚はひとまとまりで移動します。ここで変更するのは表示設定だけで、棚ID・親子関係・作品データは変更しません。</div>
+<nav class="tabs" role="tablist" aria-label="配置先タブ">
+<button type="button" data-tab="today" aria-selected="true">今日読む</button>
+<button type="button" data-tab="bookshelf" aria-selected="false">本棚</button>
+<button type="button" data-tab="management" aria-selected="false">管理</button>
+</nav>
+<section id="today" class="panel active"><div class="panelHead"><h2>今日読む</h2><span class="count"></span></div><div class="list"></div></section>
+<section id="bookshelf" class="panel"><div class="panelHead"><h2>本棚</h2><span class="count"></span></div><div class="list"></div></section>
+<section id="management" class="panel"><div class="panelHead"><h2>管理</h2><span class="count"></span></div><div class="list"></div></section>
+<section class="unplaced"><h2>📦 未配置</h2><p>最初から未配置の棚も、あとから配置を外した棚も、同じ一覧に表示します。</p><div id="unplaced" class="list"></div></section>
+<div id="status">棚情報を読み込み中…</div>
+<div class="bottom"><button id="reset" type="button">初期配置に戻す</button><button id="save" class="save" type="button">配置を保存</button></div>
+</main>
+<script>
+"use strict";
+const DB="tomotaYomuWorksDB",VER=2,STORE="shelves",KEY="tomotaYomu_display_layout_v1",CATALOG="tomotaYomu_shelf_catalog_v1";
+const systems=[
+["system:site-entrance","🌐 サイト入口"],["system:works","✨ 新着作品"],["system:history","🗄️ 履歴"],["system:all","🏠 全作品"],["system:unclassified","未分類"],["system:authors","👤 作者"],["system:read-parent","✔️ 読了作品"],["system:trash","🗑️ ごみばこ"],["system:study-room","📚 書斎"],["system:search-excluded","🚫 検索除外"],["system:kakuyomu","📘 カクヨム"],["system:note","📝 note"],["system:tomota-memo","🗂️ ともためも"],["system:bookshelf-management","📚 本棚管理"],["system:materials-room","🗂️ 資料室"],["system:management","⚙️ 管理設定"],["system:color-studio","🎨 カラー工房"]];
+const todayDefaults=["system:site-entrance","system:works","system:history","custom:shelf13","custom:shelf14"];
+const managementDefaults=["system:color-studio","system:bookshelf-management","system:materials-room","system:management","system:trash"];
+let db,items=[],parents={},layout=null,initial=null,active="today";
+const $=id=>document.getElementById(id),say=t=>$("status").textContent=t;
+function openDB(){return new Promise((ok,no)=>{let r=indexedDB.open(DB);r.onsuccess=()=>{db=r.result;if(db.version!==VER||!db.objectStoreNames.contains(STORE)){db.close();no(Error("正本DBの構造を確認できません。"));return}ok()};r.onerror=()=>no(r.error)})}
+function readShelves(){return new Promise((ok,no)=>{let r=db.transaction(STORE,"readonly").objectStore(STORE).getAll();r.onsuccess=()=>ok(r.result||[]);r.onerror=()=>no(r.error)})}
+function defaultLayout(){let keys=items.map(x=>x.key),today=todayDefaults.filter(k=>keys.includes(k)),management=managementDefaults.filter(k=>keys.includes(k));let bookshelf=keys.filter(k=>!today.includes(k)&&!management.includes(k));return {today,bookshelf,management,unplaced:[]}}
+function parentKey(item){return parents[item.key]||""}
+function groupsFor(tab){let keys=layout[tab]||[],set=new Set(keys),out=[];for(const key of keys){let item=items.find(x=>x.key===key);if(!item)continue;if(parentKey(item)&&set.has(parentKey(item)))continue;out.push(item)}return out}
+function descendants(key,tab){let keys=layout[tab]||[],out=[];function walk(k){for(const x of items.filter(v=>parentKey(v)===k&&keys.includes(v.key))){out.push(x);walk(x.key)}}walk(key);return out}
+function renderItem(item,tab,depth=0){let wrap=document.createElement("div");wrap.className="item "+(depth?"child":(descendants(item.key,tab).length?"parent":""));let row=document.createElement("div");row.className="itemTop";let grip=document.createElement("span");grip.className="grip";grip.textContent="☷";let name=document.createElement("span");name.className="itemName";name.textContent=item.name;let kind=document.createElement("span");kind.className="kind";kind.textContent=item.type==="custom"?"通常棚":item.type==="feature"?"機能棚":"システム棚";let actions=document.createElement("div");actions.className="actions";let up=btn("↑",()=>move(tab,item.key,-1)),down=btn("↓",()=>move(tab,item.key,1));let select=document.createElement("select");select.setAttribute("aria-label",item.name+"の配置先");[["today","今日読む"],["bookshelf","本棚"],["management","管理"],["unplaced","未配置"]].forEach(([v,l])=>{let o=document.createElement("option");o.value=v;o.textContent=l;select.append(o)});select.value=tab;select.addEventListener("change",()=>relocate(item.key,select.value));actions.append(up,down,select);row.append(grip,name,kind,actions);wrap.append(row);let kids=descendants(item.key,tab);if(kids.length){let sub=document.createElement("div");sub.className="sub";sub.textContent="子棚 "+kids.length+"件（親棚と一緒に移動）";wrap.append(sub)}return wrap}
+function btn(t,fn){let b=document.createElement("button");b.type="button";b.textContent=t;b.addEventListener("click",fn);return b}
+function groupKeys(key,from){return [key,...descendants(key,from).map(x=>x.key)]}
+function move(tab,key,delta){let list=layout[tab],group=groupKeys(key,tab);if(!list.includes(key)||parentKey(items.find(x=>x.key===key)||{}) )return;let roots=groupsFor(tab).map(x=>x.key),i=roots.indexOf(key),j=i+delta;if(j<0||j>=roots.length)return;roots.splice(i,1);roots.splice(j,0,key);let next=[];for(let root of roots)next.push(...groupKeys(root,tab));layout[tab]=next;render();say("並び順を変更しました。保存すると反映されます。")}
+function relocate(key,to){let from=["today","bookshelf","management"].find(t=>layout[t].includes(key));if(!from){render();return}if(parentKey(items.find(x=>x.key===key)||{})){say("子棚は単独で移動できません。親棚から移動してください。");render();return}let group=groupKeys(key,from);layout[from]=layout[from].filter(k=>!group.includes(k));if(to==="unplaced")layout.unplaced.push(...group);else layout[to].push(...group);render();say("親棚グループを移動先の最後尾へ移しました。")}
+function render(){for(let tab of ["today","bookshelf","management"]){let panel=$(tab),list=panel.querySelector(".list");list.replaceChildren();let roots=groupsFor(tab);panel.querySelector(".count").textContent=roots.length+"グループ";for(let item of roots){list.append(renderItem(item,tab));for(let child of descendants(item.key,tab))list.append(renderItem(child,tab,1))}if(!roots.length)list.innerHTML='<div class="empty">このタブに棚はありません。</div>'}
+let u=$("unplaced");u.replaceChildren();let roots=groupsFor("unplaced");for(let item of roots){u.append(renderItem(item,"unplaced"));for(let child of descendants(item.key,"unplaced"))u.append(renderItem(child,"unplaced",1))}if(!roots.length)u.innerHTML='<div class="empty">未配置の棚はありません。</div>';
+document.querySelectorAll(".tabs button").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.tab===active)));document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===active))}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(layout));say("表示配置を保存しました。INDEXへの反映は、実機確認後の次段階で行います。")}catch(e){say("保存できませんでした："+e.message)}}
+async function init(){try{await openDB();let shelves=await readShelves();let catalog={};try{catalog=JSON.parse(localStorage.getItem(CATALOG)||"{}")}catch(e){}items=shelves.map(s=>({key:"custom:"+String(s.shelf_id),name:String(s.shelf_name||s.name||s.shelf_id),type:"custom"}));for(let [key,name] of systems){let c=catalog[key]||{};items.push({key,name:c.name||name,type:key==="system:bookshelf-management"||key==="system:materials-room"||key==="system:management"||key==="system:color-studio"||key==="system:site-entrance"?"feature":"system"})}
+for(let s of shelves){let p=String(s.parent_shelf_id||"");parents["custom:"+s.shelf_id]=p?(p.startsWith("system:")?p:"custom:"+p):""}for(let [key] of systems)parents[key]=String((catalog[key]||{}).parent_key||"");
+initial=defaultLayout();try{let saved=JSON.parse(localStorage.getItem(KEY)||"null");if(saved&&["today","bookshelf","management","unplaced"].every(k=>Array.isArray(saved[k]))){let valid=new Set(items.map(x=>x.key)),seen=new Set(),clean={today:[],bookshelf:[],management:[],unplaced:[]};for(let k of ["today","bookshelf","management","unplaced"])for(let id of saved[k])if(valid.has(id)&&!seen.has(id)){clean[k].push(id);seen.add(id)}for(let x of items)if(!seen.has(x.key))clean.bookshelf.push(x.key);layout=clean}else layout=structuredClone(initial)}catch(e){layout=structuredClone(initial)}
+render();say("読み込み完了。現在のINDEX配置を初期値にした試作画面です。")}catch(e){say("読み込み失敗："+e.message)}}
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.tab;render()}));
+$("save").addEventListener("click",save);$("reset").addEventListener("click",()=>{if(confirm("初期配置に戻しますか？保存前の変更は失われます。")){layout=structuredClone(initial);render();say("初期配置に戻しました。保存するまで確定しません。")}});
+init();
+</script></body></html>
