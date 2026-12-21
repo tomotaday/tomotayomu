@@ -5,7 +5,7 @@
 | 分野 | 機能 | 現行版の主な関連先 | 新版の状態 |
 |---|---|---|---|
 | 本棚 | 作品一覧・カード表示 | ルート `index.html` | 未着手 |
-| 本棚 | 棚・親棚子棚・並び順 | `index.html`、`app/shelf/shelf_manager.html` | 未着手 |
+| 本棚 | 棚・親棚子棚・並び順 | `index.html`、`app/shelf/shelf_manager.html`、[本棚設計正本](shelf-design.md) | 設計確定・未実装 |
 | 読書 | 読書状態・しおり | `index.html`、各サイト連携 | 未着手 |
 | 更新 | 更新確認・更新候補・最終更新日 | `index.html`、関連Workflow | 未着手 |
 | なろう | API登録・作品情報更新 | `register.html`、`app/register/` | 未着手 |
@@ -18,6 +18,10 @@
 | 保全 | 通常バックアップ・復元 | `tools/backup/` | 未着手 |
 | 診断 | DB・作品データ診断 | `tools/diagnostic/` | 未着手 |
 | 連携 | iOS Shortcut・GitHub Actions | `.github/workflows/`、各登録ページ | 未着手 |
+
+## 本棚機能の移植基準
+
+本棚機能は [本棚・棚階層・表示設計（正本）](shelf-design.md) を確定仕様とする。親棚・子棚の定義、作品所属、未配置、列数、子棚カード表示、展開動作、保存責務、実装上の禁止事項、受け入れテストは同文書を参照する。新版で同じ設計判断を再検討せず、変更が必要な場合のみ理由・データ影響・移行方法を明記して設計正本を改訂する。
 
 ## 各機能の移植前チェック
 
