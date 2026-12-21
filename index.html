@@ -564,7 +564,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 </div>
 </details>
 <details class="updateDetails" id="authorFeedDetails">
-  <summary id="authorFeedTitle"><span class="catalogTitleName">👤作者</span><span class="catalogUpStamp">UP!</span><span class="catalogTitleCount">0</span></summary>
+  <summary id="authorFeedTitle"><span class="catalogTitleName">👤 作者</span><span class="catalogUpStamp">UP!</span><span class="catalogTitleCount">0</span></summary>
   <div style="padding:8px">
     <div id="authorAtomStatus" style="font-size:13px;margin:8px 0">作者情報の取得状態を確認しています。</div>
     <div id="authorAtomList"></div>
@@ -572,7 +572,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 </details>
 
 <details class="updateDetails">
-<summary id="updateTitle"><span class="catalogTitleName">✨新着作品</span><span class="catalogTitleCount">0</span></summary>
+<summary id="updateTitle"><span class="catalogTitleName">✨ 新着作品</span><span class="catalogTitleCount">0</span></summary>
 <div class="update-empty" id="updateEmpty">作品はありません。</div>
 <section class="update-list" id="updateList"></section>
 </details>
@@ -1586,20 +1586,20 @@ function buildShelfFolders(){
  }
  const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
  const readParentSummary=document.createElement("summary");
- const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️読了作品";
+ const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️ 読了作品";
  readParentSummary.append(readParentLabel);
  const readParentGrid=document.createElement("div");readParentGrid.className="readParentGrid";
  function renderReadParentChildren(){
   readParentGrid.replaceChildren();
   const selected=shelves.filter(x=>readParentIds.has(x.id));
-  readParentLabel.textContent="✔️読了作品";
+  readParentLabel.textContent="✔️ 読了作品";
   if(!selected.length){const empty=document.createElement("div");empty.className="readParentEmpty";empty.textContent="まとめる小棚が選択されていません。「管理」タブの「本棚管理」から設定できます。";readParentGrid.appendChild(empty);return;}
   selected.forEach(x=>{const child=childNodes.get(x.id);if(child)readParentGrid.appendChild(child);});
  }
  function openReadParentSettings(){
   const overlay=document.createElement("div");overlay.className="readParentOverlay";
   const dialog=document.createElement("section");dialog.className="readParentDialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","読了作品の設定");
-  const heading=document.createElement("h2");heading.textContent="✔️読了作品の設定";
+  const heading=document.createElement("h2");heading.textContent="✔️ 読了作品の設定";
   const help=document.createElement("p");help.className="readParentHelp";help.textContent="「読了作品」にまとめて表示する小棚を選んでください。ここでの設定は表示だけに反映され、作品データ・棚ID・判定・集計には影響しません。";
   const list=document.createElement("div");list.className="readParentCheckList";
   const checks=[];
@@ -1630,7 +1630,7 @@ function buildShelfFolders(){
  unclassified.sort(compareWorkDate);
  const ud=document.createElement("details");ud.className="folderDetails";ud.dataset.shelfKey="system:unclassified";const us=document.createElement("summary");us.textContent="未分類 "+unclassified.length;const uw=document.createElement("div");uw.className="folderCards";ud.addEventListener("toggle",()=>{if(!ud.open||uw.dataset.loaded==="1")return;uw.dataset.loaded="1";if(!unclassified.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";uw.appendChild(empty);return}unclassified.forEach(card=>uw.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});ud.append(us,uw);
  const all=document.createElement("details");all.className="folderDetails";all.dataset.shelfKey="system:all";
- const als=document.createElement("summary");als.textContent="🏠全作品 "+cards.length;
+ const als=document.createElement("summary");als.textContent="🏠 全作品 "+cards.length;
  const sortBar=document.createElement("div");sortBar.className="allWorksSortBar";
  const sortLabel=document.createElement("label");sortLabel.className="allWorksSortLabel";sortLabel.textContent="並び替え";
  const sortSelect=document.createElement("select");sortSelect.className="allWorksSortSelect";sortSelect.setAttribute("aria-label","全作品棚の並び替え");
@@ -1753,7 +1753,7 @@ function buildShelfFolders(){
  excluded.addEventListener("toggle",()=>{if(!excluded.open||exw.dataset.loaded==="1")return;exw.dataset.loaded="1";if(!excludedCards.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="検索除外に設定された作品はありません。";exw.appendChild(empty);return}excludedCards.forEach(card=>{/* 検索除外カードは独自データを再構成せず、通常作品カード（新works正本のlastPublishedAt/status/episodeCountで描画済み）をそのまま複製して表示する。 */const clone=card.cloneNode(true);const editButton=document.createElement("button");editButton.type="button";editButton.className="searchExcludedEditButton";editButton.textContent="✏️ 内容を編集";editButton.style.cssText="display:inline-block;margin:8px 0 0;padding:0;border:0;border-radius:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#aaa";editButton.addEventListener("click",()=>{const code=String(card.dataset.ncode||"").toUpperCase();if(!code){alert("Nコードを取得できませんでした。");return;}location.href="https://tomotaday.github.io/tomotayomu/app/register/search_excluded_edit.html?ncode="+encodeURIComponent(code);});const actions=clone.querySelector(".actions");if(actions)actions.insertAdjacentElement("afterend",editButton);else clone.appendChild(editButton);exw.appendChild(clone)});syncSearchExcludedButtons()});excluded.append(exs,exw);
  const history=renderReadingHistoryShelf(root,historyCards);
   const trash=document.createElement("details");trash.className="folderDetails";trash.dataset.shelfKey="system:trash";
-  const trashSummary=document.createElement("summary");trashSummary.textContent="🗑️ごみばこ "+trashWorksCache.length;
+  const trashSummary=document.createElement("summary");trashSummary.textContent="🗑️ ごみばこ "+trashWorksCache.length;
   const trashBody=document.createElement("div");trashBody.className="folderCards";
   if(!trashWorksCache.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="ごみばこは空です。";trashBody.appendChild(empty)}
   else trashWorksCache.slice().sort((a,b)=>String(b.deletedAt||"").localeCompare(String(a.deletedAt||""))).forEach(w=>{
@@ -2445,7 +2445,7 @@ function refreshShelfMoveSummary(key){
   if(key==="system:unclassified")count=cards.filter(x=>!String(x.dataset.shelfId||"").trim()).length;
   else if(key==="system:all")count=cards.length;
   else if(key.startsWith("custom:"))count=cards.filter(x=>String(x.dataset.shelfId||"").trim()===key.slice(7)).length;
-  const label=key==="system:unclassified"?"未分類":key==="system:all"?"🏠全作品":String(v3ShelfText?.(v3Shelves.find(x=>String(x.shelf_id||"").trim()===key.slice(7)))||"");
+  const label=key==="system:unclassified"?"未分類":key==="system:all"?"🏠 全作品":String(v3ShelfText?.(v3Shelves.find(x=>String(x.shelf_id||"").trim()===key.slice(7)))||"");
   summary.textContent=label+" "+count;
 }
 function updateShelfCardPresentation(card,shelfId){
