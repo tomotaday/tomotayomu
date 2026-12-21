@@ -25,6 +25,7 @@
 ## 設計・開発資料
 
 - [アーキテクチャ方針](docs/architecture.md)
+- [本棚・棚階層・表示設計（正本）](docs/shelf-design.md)
 - [データフロー設計](docs/data-flow.md)
 - [なろうAPI取得フロー](docs/narou-api-flow.md)
 - [bookmark・総話数の保存と更新フロー](docs/bookmark-episode-flow.md)
