@@ -1563,26 +1563,17 @@ function buildShelfFolders(){
   else if(shelfMembers.has(sid))shelfMembers.get(sid).push(card);
   else unknownShelfCards.push(card);
  });
- const parentConfigKey="tomotaYomu_parentShelf_v1";
- let readParentIds=new Set();
- let parentConfigLoaded=false;
- try{
-  const savedConfig=JSON.parse(localStorage.getItem(parentConfigKey)||"null");
-  if(savedConfig&&Array.isArray(savedConfig.readShelfIds)){
-   readParentIds=new Set(savedConfig.readShelfIds.map(String).filter(id=>known.has(id)));
-   parentConfigLoaded=true;
-  }
- }catch(e){}
- if(!parentConfigLoaded){
-  const initialPattern=/(あ行|か行|さ行|た行|な行|は行|ま行|や行|ら行|わ行|ほか|⏰|⏱|時計)/;
-  readParentIds=new Set(shelves.filter(x=>initialPattern.test(x.name)).map(x=>x.id));
- }
- // 📌（移行後 shelf13）は「気になる作品」棚として独立表示し、読了親棚へ吸収しない。
- readParentIds.delete("shelf13");
+ const shelfCatalog=(()=>{try{return JSON.parse(localStorage.getItem("tomotaYomu_shelf_catalog_v1")||"{}")}catch(e){return {}}})();
+ const parentOf=new Map();
+ shelves.forEach(x=>{const p=String(x.parent_shelf_id||"").trim();if(p)parentOf.set("custom:"+x.id,p.startsWith("system:")?p:"custom:"+p)});
+ Object.entries(shelfCatalog).forEach(([key,value])=>{if(value?.parent_key)parentOf.set(key,String(value.parent_key))});
+ const childrenOf=new Map();
+ parentOf.forEach((parent,child)=>{if(!childrenOf.has(parent))childrenOf.set(parent,[]);childrenOf.get(parent).push(child)});
+ const readParentIds=new Set();
  const customNodes=[];
  const childNodes=new Map();
  for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
-  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=members.length.toLocaleString("ja-JP");sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);if(!readParentIds.has(x.id))customNodes.push(d);
+  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=members.length.toLocaleString("ja-JP");sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);customNodes.push(d);
  }
  const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
  const readParentSummary=document.createElement("summary");
@@ -1790,25 +1781,30 @@ function buildShelfFolders(){
  [excluded,noteShelf,kakuyomuShelf,memoShelf].forEach(node=>studyRoomGrid.appendChild(node));
  studyRoom.append(studyRoomSummary,studyRoomGrid);
  const siteEntrance=document.createElement("details");siteEntrance.className="folderDetails";siteEntrance.dataset.shelfKey="system:site-entrance";const siteEntranceSummary=document.createElement("summary");siteEntranceSummary.textContent="🌐 サイト入口";const siteEntranceBody=document.createElement("div");siteEntranceBody.className="managementSettingsBody";siteEntranceBody.innerHTML='<div class="managementGroup"><strong class="managementGroupTitle">🌐 小説投稿サイト</strong><a href="https://syosetu.com/" target="_blank" rel="noopener noreferrer">小説家になろう</a><a href="https://www.alphapolis.co.jp/" target="_blank" rel="noopener noreferrer">アルファポリス</a><a href="https://kakuyomu.jp/" target="_blank" rel="noopener noreferrer">カクヨム</a><a href="https://note.com/" target="_blank" rel="noopener noreferrer">note</a></div>';siteEntrance.append(siteEntranceSummary,siteEntranceBody);
- const nodes=new Map([["system:site-entrance",siteEntrance],["system:search",search],["system:authors",author],["system:works",works],["system:study-room",studyRoom],["system:read-parent",readParent],["system:all",all],["system:history",history],["system:trash",trash],["system:unclassified",ud],["system:bookshelf-management",bookshelfManagement],["system:materials-room",materialsRoom],["system:management",management],["system:color-studio",colorStudio]]);customNodes.forEach(n=>nodes.set(n.dataset.shelfKey,n));
+ const nodes=new Map([["system:site-entrance",siteEntrance],["system:search",search],["system:authors",author],["system:works",works],["system:study-room",studyRoom],["system:all",all],["system:history",history],["system:trash",trash],["system:unclassified",ud],["system:bookshelf-management",bookshelfManagement],["system:materials-room",materialsRoom],["system:management",management],["system:color-studio",colorStudio]]);customNodes.forEach(n=>nodes.set(n.dataset.shelfKey,n));
   if(unknownShelfCards.length)nodes.set("system:unknown-shelf",unknownShelf);
- const parentKey="system:read-parent";
- const knotShelf=shelves.find(x=>x.id==="shelf20"||x.id==="20"||x.name.includes("🪢"));
- const knotShelfKey=knotShelf?"custom:"+knotShelf.id:null;
- const defaults=["system:site-entrance","system:search","system:authors","system:works","system:study-room",...shelves.map(x=>readParentIds.has(x.id)?parentKey:"custom:"+x.id),"system:all","system:history","system:trash","system:unknown-shelf","system:unclassified","system:bookshelf-management","system:materials-room","system:management","system:color-studio"];
- let saved=[];try{saved=JSON.parse(localStorage.getItem("tomotaYomu_mixed_shelf_order_v1")||"[]");if(!Array.isArray(saved))saved=[]}catch(e){saved=[]}
- const normalizedSaved=[];saved.forEach(k=>{const key=String(k||"");if(key.startsWith("custom:")&&readParentIds.has(key.slice(7)))return;if(nodes.has(key)&&!normalizedSaved.includes(key))normalizedSaved.push(key);});
- const order=[...normalizedSaved,...defaults.filter(k=>nodes.has(k)&&!normalizedSaved.includes(k))];
- const siteEntranceIndex=order.indexOf("system:site-entrance");if(siteEntranceIndex>=0){order.splice(siteEntranceIndex,1);const nextHistoryIndex=order.indexOf("system:history");order.splice(nextHistoryIndex>=0?nextHistoryIndex+1:order.length,0,"system:site-entrance");}
- if(knotShelfKey&&order.includes(knotShelfKey)&&order.includes("system:history")){order.splice(order.indexOf(knotShelfKey),1);order.splice(order.indexOf("system:history"),0,knotShelfKey);}
+ // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
+ const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
+ childrenOf.forEach((childKeys,parent)=>{const parentNode=nodes.get(parent);if(!parentNode)return;const group=document.createElement("details");group.className="folderDetails readParentShelf";group.dataset.shelfKey=parent;const summary=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";const parentItem=shelves.find(x=>"custom:"+x.id===parent);label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector("summary")?.textContent||parent);summary.append(label);const grid=document.createElement("div");grid.className="readParentGrid";grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";childKeys.forEach(child=>{const node=nodes.get(child);if(node)grid.appendChild(node)});group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));});
+ const defaults=[...nodes.keys()];
+ let order=[];
+ const displayLayout=(()=>{try{return JSON.parse(localStorage.getItem("tomotaYomu_display_layout_v1")||"null")}catch(e){return null}})();
+ if(displayLayout&&["today","bookshelf","management","unplaced"].every(k=>Array.isArray(displayLayout[k]))){
+  order=[...displayLayout.today,...displayLayout.bookshelf,...displayLayout.management];
+ }else{
+  order=defaults.filter(k=>k!=="system:search");
+ }
+ const normalizedOrder=[];order.forEach(k=>{const key=String(k||"");if(nodes.has(key)&&!normalizedOrder.includes(key))normalizedOrder.push(key)});
+ defaults.forEach(k=>{if(k!=="system:search"&&!normalizedOrder.includes(k))normalizedOrder.push(k)});
+ order=normalizedOrder;
  const seen=new Set();
  const tabShell=document.createElement("section");tabShell.className="tomotaTabShell";
  const tabNav=document.createElement("div");tabNav.className="tomotaTabNav";tabNav.setAttribute("role","tablist");tabNav.setAttribute("aria-label","本棚の表示切替");
  const tabPanels=document.createElement("div");tabPanels.className="tomotaTabPanels";
  const tabDefinitions=[
-  {id:"today",label:"今日読む",keys:new Set(["system:site-entrance","system:works","system:history","custom:shelf13",...(knotShelfKey?[knotShelfKey]:[])])},
-  {id:"bookshelf",label:"本棚",keys:null},
-  {id:"management",label:"管理",keys:new Set(["system:color-studio","system:bookshelf-management","system:materials-room","system:management","system:trash"])}
+  {id:"today",label:"今日読む",keys:new Set(displayLayout?.today||[])},
+  {id:"bookshelf",label:"本棚",keys:new Set(displayLayout?.bookshelf||[])},
+  {id:"management",label:"管理",keys:new Set(displayLayout?.management||[])}
  ];
  const panelMap=new Map();
  tabDefinitions.forEach((tab,index)=>{
@@ -1827,10 +1823,9 @@ function buildShelfFolders(){
   tabNav.appendChild(button);tabPanels.appendChild(panel);panelMap.set(tab.id,panel);
  });
  const getTabForKey=key=>{
-  if(key==="system:site-entrance"||key==="system:works"||key==="system:history"||key==="custom:shelf13"||key===knotShelfKey)return "today";
-  if(["system:color-studio","system:bookshelf-management","system:management","system:materials-room","system:trash"].includes(key))return "management";
   if(key==="system:search")return null;
-  return "bookshelf";
+  for(const tab of tabDefinitions)if(tab.keys.has(key))return tab.id;
+  return null;
  };
  const appendShelfNode=(key,node)=>{
   if(!node||seen.has(key))return;
