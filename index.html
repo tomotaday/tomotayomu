@@ -485,8 +485,8 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 }
 .readParentGrid>.folderDetails>summary::after{display:none!important}
 .readParentGrid>.folderDetails>summary .folderCatalogCount{display:none!important}
-/* v4.3.5 読了子棚：棚名と作品数を上下2段に配置。4列3行を固定 */
-.readParentGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:6px!important}
+/* v4.3.5 読了子棚：棚名と作品数を上下2段に配置。列数は棚リストの親棚設定を反映 */
+.readParentGrid{gap:6px!important}
 .readParentGrid>.folderDetails>summary{
  display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;
  gap:2px!important;box-sizing:border-box!important;width:100%!important;min-width:0!important;
