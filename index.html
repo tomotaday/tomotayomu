@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.6.5【2026/12/22】子棚を登録数上・棚名下のカード表示に調整</title>
+<title>ともたよむ v4.6.6【2026/12/22】親棚の列数に合わせて子棚文字サイズを自動調整</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -512,6 +512,51 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 .readParentGrid>.folderDetails>summary::after{display:none!important}
 </style>
 
+<style id="v4-6-6-child-grid-type">
+/* v4.6.6 親棚の列数に応じて子棚カードの文字サイズを自動調整 */
+.readParentGrid,.studyRoomGrid{--child-columns:4}
+.readParentGrid>.folderDetails>summary,
+.studyRoomGrid>.folderDetails>summary{
+  gap:2px!important;
+}
+.readParentGrid>.folderDetails>summary .parentChildCount,
+.studyRoomGrid>.folderDetails>summary .parentChildCount,
+.readParentGrid>.folderDetails>summary .folderCatalogCount,
+.studyRoomGrid>.folderDetails>summary .folderCatalogCount{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  text-align:center!important;
+  font-size:clamp(11px,calc(22px - var(--child-columns)*2px),18px)!important;
+  line-height:1.05!important;
+  font-weight:700!important;
+}
+.readParentGrid>.folderDetails>summary .parentChildLabel,
+.studyRoomGrid>.folderDetails>summary .parentChildLabel,
+.readParentGrid>.folderDetails>summary .folderCatalogLabel,
+.studyRoomGrid>.folderDetails>summary .folderCatalogLabel{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  text-align:center!important;
+  font-size:clamp(9px,calc(18px - var(--child-columns)*1.8px),14px)!important;
+  line-height:1.1!important;
+  letter-spacing:-.04em!important;
+  font-weight:650!important;
+}
+.readParentGrid>.folderDetails>summary{
+  flex-direction:column!important;
+  justify-content:center!important;
+  align-items:center!important;
+}
+</style>
+
 <style id="v4-3-9-button-font-fix">
 /* v4.4.0: 更新ボタンも本棚と同じ本文フォントを継承し、文字の太さを控えめにする */
 .top-update-actions button{font-family:inherit;font-weight:600}
@@ -522,7 +567,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.6.5</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.6.6</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1757,7 +1802,7 @@ function buildShelfFolders(){
  // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
  const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
   // 書斎は専用描画のため、汎用親棚処理とは別に棚リストの列数設定を適用する。
-  studyRoomGrid.style.display="grid";studyRoomGrid.style.gridTemplateColumns="repeat("+parentColumns("system:study-room")+",minmax(0,1fr))";
+  studyRoomGrid.style.display="grid";studyRoomGrid.style.setProperty("--child-columns",parentColumns("system:study-room"));studyRoomGrid.style.gridTemplateColumns="repeat("+parentColumns("system:study-room")+",minmax(0,1fr))";
   childrenOf.forEach((childKeys,parent)=>{
     // 書斎は専用描画で4つの機能棚を既に内包しているため、汎用親棚処理で再生成しない。
     if(parent==="system:study-room")return;
@@ -1773,7 +1818,7 @@ function buildShelfFolders(){
    const parentItem=shelves.find(x=>"custom:"+x.id===parent);
    label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector(":scope > summary")?.textContent||parent);
    summary.append(label);
-   const grid=document.createElement("div");grid.className="readParentGrid";grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";
+   const grid=document.createElement("div");grid.className="readParentGrid";grid.style.setProperty("--child-columns",parentColumns(parent));grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";
    childKeys.forEach(child=>{const node=nodes.get(child);if(!node)return;const childSummary=node.querySelector(":scope > summary");if(childSummary){const oldLabel=childSummary.querySelector(".folderCatalogLabel");const oldCount=childSummary.querySelector(".folderCatalogCount");if(!oldLabel){const raw=String(childSummary.textContent||"").trim();const match=raw.match(/^(.*?)(?:\\s+([\\d,]+))$/);const label=document.createElement("span");label.className="parentChildLabel";label.textContent=match?match[1].trim():raw;childSummary.replaceChildren();if(match){const count=document.createElement("span");count.className="parentChildCount";count.textContent=match[2];childSummary.append(count,label)}else childSummary.append(label)}else{oldLabel.classList.add("parentChildLabel");if(oldCount)oldCount.classList.add("parentChildCount")}}node.classList.add("parentChildTile");grid.appendChild(node)});
    group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));
   });
