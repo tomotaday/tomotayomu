@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.6.6【2026/12/22】親棚の列数に合わせて子棚文字サイズを自動調整</title>
+<title>ともたよむ v4.6.7【2026/12/22】書斎の子棚表示と展開レイアウトを読了棚に統一</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -557,6 +557,107 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 }
 </style>
 
+<style id="v4-6-7-study-room-grid">
+/* v4.6.7 書斎の子棚を読了作品と同じカード表示・展開動作に統一 */
+.studyRoomGrid{
+  display:grid;
+  align-items:stretch;
+  gap:6px;
+  padding:7px 5px;
+}
+.studyRoomGrid>.folderDetails{
+  min-width:0;
+  margin:0;
+  border:0;
+  border-bottom:1px solid color-mix(in srgb,var(--shelf-line) 35%,transparent);
+  border-radius:0;
+  background:transparent;
+  overflow:visible;
+}
+.studyRoomGrid>.folderDetails>summary{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:2px!important;
+  box-sizing:border-box!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:48px!important;
+  height:48px!important;
+  padding:3px 1px!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-align:center!important;
+  line-height:1.1!important;
+}
+.studyRoomGrid>.folderDetails>summary .parentChildCount{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  margin:0!important;
+  text-align:center!important;
+  font-size:var(--child-count-size,14px)!important;
+  line-height:1.05!important;
+  font-weight:700!important;
+  color:var(--muted)!important;
+}
+.studyRoomGrid>.folderDetails>summary .parentChildLabel{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin:0!important;
+  overflow:hidden!important;
+  white-space:nowrap!important;
+  text-overflow:ellipsis!important;
+  text-align:center!important;
+  font-size:var(--child-label-size,11px)!important;
+  line-height:1.1!important;
+  letter-spacing:-.04em!important;
+  font-weight:650!important;
+}
+.studyRoomGrid>.folderDetails>summary::before,
+.studyRoomGrid>.folderDetails>summary::after{
+  content:none!important;
+  display:none!important;
+}
+.studyRoomGrid>.folderDetails[open]{
+  grid-column:1/-1;
+  border-bottom:1px solid var(--shelf-line);
+}
+.studyRoomGrid>.folderDetails[open]>summary{
+  display:flex!important;
+  flex-direction:row!important;
+  justify-content:flex-start!important;
+  align-items:center!important;
+  min-height:44px!important;
+  height:auto!important;
+  padding:8px 12px!important;
+  text-align:left!important;
+  font-size:15px!important;
+  border-bottom:1px solid var(--shelf-line)!important;
+}
+.studyRoomGrid>.folderDetails[open]>summary .parentChildCount{
+  display:none!important;
+}
+.studyRoomGrid>.folderDetails[open]>summary .parentChildLabel{
+  width:auto!important;
+  max-width:100%!important;
+  overflow:visible!important;
+  white-space:normal!important;
+  text-overflow:clip!important;
+  text-align:left!important;
+  font-size:15px!important;
+  letter-spacing:normal!important;
+}
+.studyRoomGrid>.folderDetails>.folderCards{
+  width:100%;
+  min-width:0;
+  padding:8px 3px 12px;
+}
+</style>
+
 <style id="v4-3-9-button-font-fix">
 /* v4.4.0: 更新ボタンも本棚と同じ本文フォントを継承し、文字の太さを控えめにする */
 .top-update-actions button{font-family:inherit;font-weight:600}
@@ -567,7 +668,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.6.6</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.6.7</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1783,7 +1884,19 @@ function buildShelfFolders(){
   const studyRoom=document.createElement("details");studyRoom.className="folderDetails readParentShelf";studyRoom.dataset.shelfKey="system:study-room";
  const studyRoomSummary=document.createElement("summary");studyRoomSummary.textContent="📚 書斎";
  const studyRoomGrid=document.createElement("div");studyRoomGrid.className="studyRoomGrid";
- [excluded,noteShelf,kakuyomuShelf,memoShelf].forEach(node=>studyRoomGrid.appendChild(node));
+ // 書斎の4機能棚も読了作品と同じ「件数上・棚名下」の子棚見出しに統一する。
+ [excluded,noteShelf,kakuyomuShelf,memoShelf].forEach(node=>{
+  const childSummary=node.querySelector(":scope > summary");
+  if(childSummary){
+   const raw=String(childSummary.textContent||"").trim();
+   const match=raw.match(/^(.*?)(?:\\s+([\\d,]+))$/);
+   const label=document.createElement("span");label.className="parentChildLabel";label.textContent=match?match[1].trim():raw;
+   childSummary.replaceChildren();
+   if(match){const count=document.createElement("span");count.className="parentChildCount";count.textContent=match[2];childSummary.append(count,label)}
+   else childSummary.append(label);
+  }
+  studyRoomGrid.appendChild(node);
+ });
  studyRoom.append(studyRoomSummary,studyRoomGrid);
  const siteEntrance=document.createElement("details");siteEntrance.className="folderDetails";siteEntrance.dataset.shelfKey="system:site-entrance";const siteEntranceSummary=document.createElement("summary");siteEntranceSummary.textContent="🌐 サイト入口";const siteEntranceBody=document.createElement("div");siteEntranceBody.className="managementSettingsBody";siteEntranceBody.innerHTML='<div class="managementGroup"><strong class="managementGroupTitle">🌐 小説投稿サイト</strong><a href="https://syosetu.com/" target="_blank" rel="noopener noreferrer">小説家になろう</a><a href="https://www.alphapolis.co.jp/" target="_blank" rel="noopener noreferrer">アルファポリス</a><a href="https://kakuyomu.jp/" target="_blank" rel="noopener noreferrer">カクヨム</a><a href="https://note.com/" target="_blank" rel="noopener noreferrer">note</a></div>';siteEntrance.append(siteEntranceSummary,siteEntranceBody);
  const customNodes=[];
