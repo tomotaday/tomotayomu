@@ -5,7 +5,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
 <meta content="#f6f3ed" name="theme-color"/>
-<title>ともたよむ v4.5.9【2026/12/22】INDEX描画エラー修正・棚設定連動</title>
+<title>ともたよむ v4.6.0【2026/12/22】棚親子設定・新着表示の修正</title>
 <style>
 :root{--bg:#f6f3ed;--card:#fffdf9;--ink:#252525;--muted:#777;--line:#aaa195;--shelf-card:#fff;--shelf-ink:#252525;--shelf-line:#ddd;--topbtn-bg:#fffdf9;--topbtn-ink:#252525;--topbtn-line:#c9c0b4;--work-card-line:#aaa195;--count-ink:#777;--tab-active-bg:#fff;--tab-active-ink:#252525;--tab-active-line:#ddd;--tab-inactive-bg:#fff;--tab-inactive-ink:#252525;--tab-inactive-line:#ddd}
 *{box-sizing:border-box}
@@ -515,7 +515,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
 
 
 <main>
-<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.5.9</span></h1></header>
+<header class="appHeader"><h1>ともたよむ <span class="appVersion">v4.6.0</span></h1></header>
 
 <div class="top-update-actions">
 <button id="updateBtn" type="button"><span class="toolLabel">本棚更新</span></button>
@@ -1555,7 +1555,7 @@ function buildShelfFolders(){
  const search=document.querySelector(".searchDetails"),author=document.getElementById("authorFeedDetails"),works=[...document.querySelectorAll(".updateDetails")].find(x=>x.id!=="authorFeedDetails");
  root.innerHTML="";
  const cards=[...source.querySelectorAll(":scope > .card")],historyCards=new Map(cards.map(card=>[historyIdentityKey(historyIdentityFromCard(card)),card]).filter(([key])=>key));
- const shelves=v3Shelves.map(v=>({id:String(v.shelf_id||"").trim(),name:String(v3ShelfText(v)||"").trim(),sort:Number.isFinite(Number(v.display_order))?Number(v.display_order):999999})).filter(v=>v.id&&v.name).sort((a,b)=>a.sort-b.sort),known=new Set(shelves.map(x=>x.id));
+ const shelves=v3Shelves.map(v=>({...v,id:String(v.shelf_id||"").trim(),name:String(v3ShelfText(v)||"").trim(),sort:Number.isFinite(Number(v.display_order))?Number(v.display_order):999999})).filter(v=>v.id&&v.name).sort((a,b)=>a.sort-b.sort),known=new Set(shelves.map(x=>x.id));
  const shelfMembers=new Map(shelves.map(x=>[x.id,[]])),unknownShelfCards=[],unclassified=[];
  cards.forEach(card=>{
   const sid=String(card.dataset.shelfId||"").trim();
@@ -1746,7 +1746,7 @@ function buildShelfFolders(){
  const nodes=new Map([["system:site-entrance",siteEntrance],["system:search",search],["system:authors",author],["system:works",works],["system:study-room",studyRoom],["system:all",all],["system:history",history],["system:trash",trash],["system:unclassified",ud],["system:bookshelf-management",bookshelfManagement],["system:materials-room",materialsRoom],["system:management",management],["system:color-studio",colorStudio]]);customNodes.forEach(n=>nodes.set(n.dataset.shelfKey,n));
   if(unknownShelfCards.length)nodes.set("system:unknown-shelf",unknownShelf);
  // 棚リストで保存したシステム棚・機能棚の表示名をINDEXへ反映（作品数表示は保持）。
- nodes.forEach((node,key)=>{if(key==="system:all"||key==="system:unclassified")return;const savedName=String(shelfCatalog[key]?.name||"").trim();if(!savedName)return;const summary=node.querySelector(":scope > summary");if(summary)summary.textContent=savedName});
+ nodes.forEach((node,key)=>{if(["system:all","system:unclassified","system:works","system:authors"].includes(key))return;const savedName=String(shelfCatalog[key]?.name||"").trim();if(!savedName)return;const summary=node.querySelector(":scope > summary");if(summary)summary.textContent=savedName});
  // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
  const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
  childrenOf.forEach((childKeys,parent)=>{const parentNode=nodes.get(parent);if(!parentNode)return;const group=document.createElement("details");group.className="folderDetails readParentShelf";group.dataset.shelfKey=parent;const summary=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";const parentItem=shelves.find(x=>"custom:"+x.id===parent);label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector("summary")?.textContent||parent);summary.append(label);const grid=document.createElement("div");grid.className="readParentGrid";grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";childKeys.forEach(child=>{const node=nodes.get(child);if(node)grid.appendChild(node)});group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));});
