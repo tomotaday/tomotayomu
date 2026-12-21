@@ -1569,53 +1569,6 @@ function buildShelfFolders(){
  Object.entries(shelfCatalog).forEach(([key,value])=>{if(value?.parent_key)parentOf.set(key,String(value.parent_key))});
  const childrenOf=new Map();
  parentOf.forEach((parent,child)=>{if(!childrenOf.has(parent))childrenOf.set(parent,[]);childrenOf.get(parent).push(child)});
- const readParentIds=new Set();
- const customNodes=[];
- const childNodes=new Map();
- for(const x of shelves){const members=shelfMembers.get(x.id).sort(compareWorkDate);
-  const d=document.createElement("details");d.className="folderDetails";d.dataset.shelfKey="custom:"+x.id;const sm=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";label.textContent=x.name;const count=document.createElement("span");count.className="folderCatalogCount";count.textContent=members.length.toLocaleString("ja-JP");sm.append(label,count);const wrap=document.createElement("div");wrap.className="folderCards";d.addEventListener("toggle",()=>{if(!d.open||wrap.dataset.loaded==="1")return;wrap.dataset.loaded="1";if(!members.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="0";wrap.appendChild(empty);return}members.forEach(card=>wrap.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});d.append(sm,wrap);childNodes.set(x.id,d);customNodes.push(d);
- }
- const readParent=document.createElement("details");readParent.className="folderDetails readParentShelf";readParent.dataset.shelfKey="system:read-parent";
- const readParentSummary=document.createElement("summary");
- const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️ 読了作品";
- readParentSummary.append(readParentLabel);
- const readParentGrid=document.createElement("div");readParentGrid.className="readParentGrid";try{const shelfCatalog=JSON.parse(localStorage.getItem("tomotaYomu_shelf_catalog_v1")||"{}");const childColumns=Number(shelfCatalog["system:read-parent"]?.child_columns||4);readParentGrid.style.gridTemplateColumns="repeat("+([2,3,4,5].includes(childColumns)?childColumns:4)+",minmax(0,1fr))"}catch(e){readParentGrid.style.gridTemplateColumns="repeat(4,minmax(0,1fr))"}
- function renderReadParentChildren(){
-  readParentGrid.replaceChildren();
-  const selected=shelves.filter(x=>readParentIds.has(x.id));
-  readParentLabel.textContent="✔️ 読了作品";
-  if(!selected.length){const empty=document.createElement("div");empty.className="readParentEmpty";empty.textContent="まとめる小棚が選択されていません。「管理」タブの「本棚管理」から設定できます。";readParentGrid.appendChild(empty);return;}
-  selected.forEach(x=>{const child=childNodes.get(x.id);if(child)readParentGrid.appendChild(child);});
- }
- function openReadParentSettings(){
-  const overlay=document.createElement("div");overlay.className="readParentOverlay";
-  const dialog=document.createElement("section");dialog.className="readParentDialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","読了作品の設定");
-  const heading=document.createElement("h2");heading.textContent="✔️ 読了作品の設定";
-  const help=document.createElement("p");help.className="readParentHelp";help.textContent="「読了作品」にまとめて表示する小棚を選んでください。ここでの設定は表示だけに反映され、作品データ・棚ID・判定・集計には影響しません。";
-  const list=document.createElement("div");list.className="readParentCheckList";
-  const checks=[];
-  shelves.forEach(x=>{const label=document.createElement("label");label.className="readParentCheckRow";const input=document.createElement("input");input.type="checkbox";input.value=x.id;input.checked=readParentIds.has(x.id);const name=document.createElement("span");name.textContent=x.name+"（"+shelfMembers.get(x.id).length+"）";label.append(input,name);list.appendChild(label);checks.push(input);});
-  const tools=document.createElement("div");tools.className="readParentDialogTools";
-  const selectAll=document.createElement("button");selectAll.type="button";selectAll.textContent="すべて選択";
-  const clearAll=document.createElement("button");clearAll.type="button";clearAll.textContent="すべて解除";
-  selectAll.addEventListener("click",()=>checks.forEach(input=>input.checked=true));
-  clearAll.addEventListener("click",()=>checks.forEach(input=>input.checked=false));
-  tools.append(selectAll,clearAll);
-  const actions=document.createElement("div");actions.className="readParentDialogActions";
-  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="キャンセル";
-  const save=document.createElement("button");save.type="button";save.className="readParentSave";save.textContent="✓ 保存";
-  cancel.addEventListener("click",()=>overlay.remove());
-  save.addEventListener("click",()=>{
-   const nextIds=checks.filter(input=>input.checked).map(input=>input.value);
-   try{localStorage.setItem(parentConfigKey,JSON.stringify({version:1,readShelfIds:nextIds}));readParentIds=new Set(nextIds);overlay.remove();buildShelfFolders();}
-   catch(e){alert("設定を保存できませんでした。端末の保存領域を確認してください。");}
-  });
-  actions.append(cancel,save);dialog.append(heading,help,list,tools,actions);overlay.appendChild(dialog);document.body.appendChild(overlay);
-  overlay.addEventListener("click",event=>{if(event.target===overlay)overlay.remove();});
- }
- /* 設定ボタンのイベントは、本棚管理棚を生成した後に接続する */
- readParent.append(readParentSummary,readParentGrid);
- renderReadParentChildren();
  unknownShelfCards.sort(compareWorkDate);
  const unknownShelf=document.createElement("details");unknownShelf.className="folderDetails";unknownShelf.dataset.shelfKey="system:unknown-shelf";const uns=document.createElement("summary");uns.textContent="⚠️ 本棚不明 "+unknownShelfCards.length;const unw=document.createElement("div");unw.className="folderCards";unknownShelf.addEventListener("toggle",()=>{if(!unknownShelf.open||unw.dataset.loaded==="1")return;unw.dataset.loaded="1";unknownShelfCards.forEach(card=>unw.appendChild(card.cloneNode(true)));syncSearchExcludedButtons()});unknownShelf.append(uns,unw);
  unclassified.sort(compareWorkDate);
