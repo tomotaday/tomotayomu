@@ -1749,19 +1749,39 @@ function buildShelfFolders(){
  nodes.forEach((node,key)=>{if(["system:all","system:unclassified","system:works","system:authors"].includes(key))return;const savedName=String(shelfCatalog[key]?.name||"").trim();if(!savedName)return;const summary=node.querySelector(":scope > summary");if(summary)summary.textContent=savedName});
  // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
  const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
- childrenOf.forEach((childKeys,parent)=>{const parentNode=nodes.get(parent);if(!parentNode)return;const group=document.createElement("details");group.className="folderDetails readParentShelf";group.dataset.shelfKey=parent;const summary=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";const parentItem=shelves.find(x=>"custom:"+x.id===parent);label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector("summary")?.textContent||parent);summary.append(label);const grid=document.createElement("div");grid.className="readParentGrid";grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";childKeys.forEach(child=>{const node=nodes.get(child);if(node)grid.appendChild(node)});group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));});
- const defaults=[...nodes.keys()];
- let order=[];
- const displayLayout=(()=>{try{return JSON.parse(localStorage.getItem("tomotaYomu_display_layout_v1")||"null")}catch(e){return null}})();
- if(displayLayout&&["today","bookshelf","management","unplaced"].every(k=>Array.isArray(displayLayout[k]))){
-  order=[...displayLayout.today,...displayLayout.bookshelf,...displayLayout.management];
- }else{
-  order=defaults.filter(k=>k!=="system:search");
- }
- const normalizedOrder=[];order.forEach(k=>{const key=String(k||"");if(nodes.has(key)&&!normalizedOrder.includes(key))normalizedOrder.push(key)});
- defaults.forEach(k=>{if(k!=="system:search"&&!normalizedOrder.includes(k))normalizedOrder.push(k)});
- order=normalizedOrder;
- const seen=new Set();
+  childrenOf.forEach((childKeys,parent)=>{
+   if(!nodes.has(parent)){
+    const parentShelf=parent.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===parent):null;
+    const title=String(parentShelf?.shelf_name||parentShelf?.name||shelfCatalog[parent]?.name||(parent==="system:read-parent"?"✔️ 読了作品":parent));
+    const placeholder=document.createElement("details");placeholder.className="folderDetails";placeholder.dataset.shelfKey=parent;
+    const summary=document.createElement("summary");summary.textContent=title;const body=document.createElement("div");body.className="folderCards";placeholder.append(summary,body);nodes.set(parent,placeholder);
+   }
+   const parentNode=nodes.get(parent);if(!parentNode)return;
+   const group=document.createElement("details");group.className="folderDetails readParentShelf";group.dataset.shelfKey=parent;
+   const summary=document.createElement("summary");const label=document.createElement("span");label.className="folderCatalogLabel";
+   const parentItem=shelves.find(x=>"custom:"+x.id===parent);
+   label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector(":scope > summary")?.textContent||parent);
+   summary.append(label);
+   const grid=document.createElement("div");grid.className="readParentGrid";grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";
+   childKeys.forEach(child=>{const node=nodes.get(child);if(node)grid.appendChild(node)});
+   group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));
+  });
+  const rawLayout=(()=>{try{return JSON.parse(localStorage.getItem("tomotaYomu_display_layout_v1")||"null")}catch(e){return null}})();
+  const displayLayout=rawLayout&&["today","bookshelf","management","unplaced"].every(k=>Array.isArray(rawLayout[k]))?{...rawLayout}:null;
+  if(displayLayout){
+   const remap=arr=>{const out=[];arr.forEach(k=>{let key=String(k||"");for(const [parent,children] of childrenOf){if(children.includes(key)){key=parent;break}}if(nodes.has(key)&&!out.includes(key))out.push(key)});return out};
+   displayLayout.today=remap(displayLayout.today);displayLayout.bookshelf=remap(displayLayout.bookshelf);displayLayout.management=remap(displayLayout.management);displayLayout.unplaced=remap(displayLayout.unplaced);
+   const placed=new Map();["today","bookshelf","management","unplaced"].forEach(tab=>displayLayout[tab].forEach(key=>{if(!placed.has(key))placed.set(key,tab)}));
+   childrenOf.forEach((children,parent)=>{const tab=placed.get(parent);if(!tab)return;["today","bookshelf","management","unplaced"].forEach(other=>{if(other!==tab)displayLayout[other]=displayLayout[other].filter(key=>key!==parent)})});
+  }
+  const defaults=[...nodes.keys()];
+  let order=[];
+  if(displayLayout){order=[...displayLayout.today,...displayLayout.bookshelf,...displayLayout.management]}
+  else{order=defaults.filter(k=>k!=="system:search")}
+  const normalizedOrder=[];order.forEach(k=>{const key=String(k||"");if(nodes.has(key)&&!normalizedOrder.includes(key))normalizedOrder.push(key)});
+  defaults.forEach(k=>{if(k!=="system:search"&&!normalizedOrder.includes(k))normalizedOrder.push(k)});
+  order=normalizedOrder;
+  const seen=new Set();
  const tabShell=document.createElement("section");tabShell.className="tomotaTabShell";
  const tabNav=document.createElement("div");tabNav.className="tomotaTabNav";tabNav.setAttribute("role","tablist");tabNav.setAttribute("aria-label","本棚の表示切替");
  const tabPanels=document.createElement("div");tabPanels.className="tomotaTabPanels";
@@ -1825,7 +1845,7 @@ function decorateFolderCatalogRows(root){
 function setCatalogUpTitle(element,icon,label,count,suffix=""){
  if(!element)return;
  element.replaceChildren();
- const name=document.createElement("span");name.className="catalogTitleName";name.textContent=icon+label;
+ const name=document.createElement("span");name.className="catalogTitleName";let configured="";try{const catalog=JSON.parse(localStorage.getItem("tomotaYomu_shelf_catalog_v1")||"{}");configured=String(catalog[element.id==="authorFeedTitle"?"system:authors":"system:works"]?.name||"").trim()}catch(e){}name.textContent=configured||icon+" "+label;
  const stamp=document.createElement("span");stamp.className="catalogUpStamp";stamp.textContent="UP!";
  const number=document.createElement("span");number.className="catalogTitleCount";number.textContent=Number(count||0).toLocaleString("ja-JP")+suffix;
  element.append(name,stamp,number);
