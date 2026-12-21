@@ -729,7 +729,7 @@ async function buildV3CardsFromIndexedDB(){
   // 作品数は固定しない。新DBの読込成功とDB構造の検証を安全条件とする。
   await loadSiteItemsFromWorksDB();
   siteItemsCache.kakuyomu=canonicalWorks.filter(w=>w.site==="kakuyomu"&&!w.deletedAt);
-  const shelfRows=canonicalShelves.map(v=>({shelf_id:String(v.shelf_id||""),shelf_name:String(v.shelf_name||""),display_order:Number(v.display_order)||0}));
+  const shelfRows=canonicalShelves.map(v=>({...v,shelf_id:String(v.shelf_id||""),shelf_name:String(v.shelf_name||""),display_order:Number(v.display_order)||0}));
   trashWorksCache=canonicalWorks.filter(v=>["narou","kakuyomu","note"].includes(v.site)&&!!v.deletedAt);
   const works=canonicalWorks.filter(v=>v.site==="narou"&&!v.deletedAt);
   v3Shelves=shelfRows;
