@@ -528,7 +528,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
   min-width:0!important;
   margin:0!important;
   text-align:center!important;
-  font-size:clamp(11px,calc(22px - var(--child-columns)*2px),18px)!important;
+  font-size:var(--child-count-size,14px)!important;
   line-height:1.05!important;
   font-weight:700!important;
 }
@@ -545,7 +545,7 @@ body[data-font-size="large"] .appHeader h1{font-size:22px!important}
   white-space:nowrap!important;
   text-overflow:ellipsis!important;
   text-align:center!important;
-  font-size:clamp(9px,calc(18px - var(--child-columns)*1.8px),14px)!important;
+  font-size:var(--child-label-size,11px)!important;
   line-height:1.1!important;
   letter-spacing:-.04em!important;
   font-weight:650!important;
@@ -1802,7 +1802,7 @@ function buildShelfFolders(){
  // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
  const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
   // 書斎は専用描画のため、汎用親棚処理とは別に棚リストの列数設定を適用する。
-  studyRoomGrid.style.display="grid";studyRoomGrid.style.setProperty("--child-columns",parentColumns("system:study-room"));studyRoomGrid.style.gridTemplateColumns="repeat("+parentColumns("system:study-room")+",minmax(0,1fr))";
+  studyRoomGrid.style.display="grid";const studyColumns=parentColumns("system:study-room");studyRoomGrid.style.setProperty("--child-columns",studyColumns);studyRoomGrid.style.setProperty("--child-count-size",({2:"18px",3:"16px",4:"14px",5:"12px"})[studyColumns]);studyRoomGrid.style.setProperty("--child-label-size",({2:"14px",3:"12px",4:"11px",5:"10px"})[studyColumns]);studyRoomGrid.style.gridTemplateColumns="repeat("+studyColumns+",minmax(0,1fr))";
   childrenOf.forEach((childKeys,parent)=>{
     // 書斎は専用描画で4つの機能棚を既に内包しているため、汎用親棚処理で再生成しない。
     if(parent==="system:study-room")return;
@@ -1818,7 +1818,7 @@ function buildShelfFolders(){
    const parentItem=shelves.find(x=>"custom:"+x.id===parent);
    label.textContent=parentItem?String(parentItem.shelf_name||parentItem.name||parentItem.shelf_id):String(shelfCatalog[parent]?.name||parentNode.querySelector(":scope > summary")?.textContent||parent);
    summary.append(label);
-   const grid=document.createElement("div");grid.className="readParentGrid";grid.style.setProperty("--child-columns",parentColumns(parent));grid.style.gridTemplateColumns="repeat("+parentColumns(parent)+",minmax(0,1fr))";
+   const grid=document.createElement("div");grid.className="readParentGrid";const childColumns=parentColumns(parent);grid.style.setProperty("--child-columns",childColumns);grid.style.setProperty("--child-count-size",({2:"18px",3:"16px",4:"14px",5:"12px"})[childColumns]);grid.style.setProperty("--child-label-size",({2:"14px",3:"12px",4:"11px",5:"10px"})[childColumns]);grid.style.gridTemplateColumns="repeat("+childColumns+",minmax(0,1fr))";
    childKeys.forEach(child=>{const node=nodes.get(child);if(!node)return;const childSummary=node.querySelector(":scope > summary");if(childSummary){const oldLabel=childSummary.querySelector(".folderCatalogLabel");const oldCount=childSummary.querySelector(".folderCatalogCount");if(!oldLabel){const raw=String(childSummary.textContent||"").trim();const match=raw.match(/^(.*?)(?:\\s+([\\d,]+))$/);const label=document.createElement("span");label.className="parentChildLabel";label.textContent=match?match[1].trim():raw;childSummary.replaceChildren();if(match){const count=document.createElement("span");count.className="parentChildCount";count.textContent=match[2];childSummary.append(count,label)}else childSummary.append(label)}else{oldLabel.classList.add("parentChildLabel");if(oldCount)oldCount.classList.add("parentChildCount")}}node.classList.add("parentChildTile");grid.appendChild(node)});
    group.append(summary,grid);nodes.set(parent,group);childKeys.forEach(child=>nodes.delete(child));
   });
