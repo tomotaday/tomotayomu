@@ -1588,7 +1588,7 @@ function buildShelfFolders(){
  const readParentSummary=document.createElement("summary");
  const readParentLabel=document.createElement("span");readParentLabel.textContent="✔️ 読了作品";
  readParentSummary.append(readParentLabel);
- const readParentGrid=document.createElement("div");readParentGrid.className="readParentGrid";
+ const readParentGrid=document.createElement("div");readParentGrid.className="readParentGrid";try{const shelfCatalog=JSON.parse(localStorage.getItem("tomotaYomu_shelf_catalog_v1")||"{}");const childColumns=Number(shelfCatalog["system:read-parent"]?.child_columns||4);readParentGrid.style.gridTemplateColumns="repeat("+([2,3,4,5].includes(childColumns)?childColumns:4)+",minmax(0,1fr))"}catch(e){readParentGrid.style.gridTemplateColumns="repeat(4,minmax(0,1fr))"}
  function renderReadParentChildren(){
   readParentGrid.replaceChildren();
   const selected=shelves.filter(x=>readParentIds.has(x.id));
