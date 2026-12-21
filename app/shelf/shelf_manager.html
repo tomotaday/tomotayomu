@@ -83,7 +83,7 @@ function validate(){const cards=[...document.querySelectorAll(".card")],all=allI
 }
 async function save(){const {pendingNormal,parents}=validate();const tx=db.transaction(SHELF_STORE,"readwrite"),store=tx.objectStore(SHELF_STORE);pendingNormal.forEach(v=>store.put(v));
  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("通常棚の保存に失敗しました。"));tx.onabort=()=>reject(tx.error||new Error("保存を中止しました。"))});
- const next={...catalog};for(const item of [...SYSTEMS,...FEATURES]){const card=document.querySelector('.card[data-key="'+item.key+'"]');next[item.key]={name:card.querySelector(".nameInput").value.trim(),parent_key:parents.get(item.key)||""}}
+ const next={...catalog};for(const item of [...SYSTEMS,...FEATURES]){const card=document.querySelector('.card[data-key="'+item.key+'"]');next[item.key]={name:card.querySelector(".nameInput").value.trim(),parent_key:parents.get(item.key)||"",child_columns:Number(card.querySelector(".columnSelect").value)||4}}
  try{localStorage.setItem(META_KEY,JSON.stringify(next))}catch(e){setStatus("通常棚は保存しましたが、システム棚・機能棚の設定保存に失敗："+e.message);return}
  shelves=pendingNormal;catalog=next;render();setStatus("保存しました：通常棚 "+shelves.length+"件／システム棚 "+SYSTEMS.length+"件／機能棚 "+FEATURES.length+"件");
 }
