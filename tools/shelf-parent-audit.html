@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f3ed"><title>親子棚 接続診断</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f3ed;color:#252525;font-family:-apple-system,BlinkMacSystemFont,sans-serif;line-height:1.55}main{max-width:760px;margin:auto;padding:20px 14px 48px}h1{font-size:23px;margin:0 0 8px}.note{font-size:13px;color:#666}.card{background:#fffdf9;border:1px solid #c8c0b5;border-radius:12px;padding:13px;margin:12px 0}button{border:1px solid #999;border-radius:9px;padding:10px 14px;background:#252525;color:white;font-weight:700}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.55 ui-monospace,monospace;background:#f2eee7;padding:12px;border-radius:8px} .ok{color:#087443}.bad{color:#b3261e}.muted{color:#777;font-size:12px}
+</style></head><body><main>
+<a href="../index.html">← INDEXへ戻る</a><h1>🔎 親棚・子棚 接続診断</h1>
+<p class="note">読み取り専用です。IndexedDBの棚マスターとシステム棚カタログを確認し、親子関係がどのIDで保存されているかを表示します。作品データ・棚設定は変更しません。</p>
+<div class="card" id="status">診断中…</div><div class="card"><button id="copy" type="button">診断結果をコピー</button><p class="muted">コピーした結果を、このチャットに貼ってね。作品名や作者名は含みません。</p></div><pre id="out">読み込み中…</pre>
+</main><script>
+"use strict";
+const DB="tomotaYomuWorksDB",VERSION=2;
+const status=document.getElementById("status"),out=document.getElementById("out");let report="";
+function readAll(db,name){return new Promise((resolve,reject)=>{const tx=db.transaction(name,"readonly"),r=tx.objectStore(name).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)})}
+async function run(){try{const req=indexedDB.open(DB);const db=await new Promise((resolve,reject)=>{req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});if(db.version!==VERSION||!db.objectStoreNames.contains("shelves"))throw new Error("正本DBの構造が想定外です。DB version="+db.version);const shelves=await readAll(db,"shelves");db.close();let catalog={};try{catalog=JSON.parse(localStorage.getItem("tomotaYomu_shelf_catalog_v1")||"{}")}catch(e){}
+const rows=shelves.map(x=>({key:"custom:"+String(x.shelf_id||""),id:String(x.shelf_id||""),name:String(x.shelf_name||x.name||""),rawParent:String(x.parent_shelf_id||""),normalizedParent:String(x.parent_shelf_id||"").startsWith("system:")?String(x.parent_shelf_id):String(x.parent_shelf_id||"")?"custom:"+String(x.parent_shelf_id):"",childColumns:x.child_columns??null}));
+const childMap={};rows.forEach(x=>{if(x.normalizedParent)(childMap[x.normalizedParent]??=[]).push({key:x.key,name:x.name,id:x.id,rawParent:x.rawParent})});
+const special=Object.entries(catalog).map(([key,v])=>({key,name:v?.name||"",parent_key:v?.parent_key||"",child_columns:v?.child_columns??null}));
+const known=new Set([...rows.map(x=>x.key),...special.map(x=>x.key)]);
+const missing=rows.filter(x=>x.normalizedParent&&!known.has(x.normalizedParent)).map(x=>({child:x.key,name:x.name,parent:x.normalizedParent}));
+const payload={database:DB,version:2,shelfCount:rows.length,normalShelves:rows,specialShelves:special,childrenByParent:childMap,missingParentReferences:missing,notes:["作品データは読み込んでいません","読み取り専用診断です"]};
+report=JSON.stringify(payload,null,2);out.textContent=report;status.innerHTML='<strong class="ok">診断完了</strong>：通常棚 '+rows.length+'件／親子関係 '+Object.keys(childMap).length+'組／参照先不明 '+missing.length+'件';}catch(e){status.innerHTML='<strong class="bad">診断失敗：</strong>'+String(e.message||e);out.textContent=String(e.stack||e)}}
+document.getElementById("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(report);status.textContent="診断結果をコピーしました。チャットに貼り付けてください。"}catch(e){status.textContent="コピーできませんでした。下の結果を選択してコピーしてください。"}});run();
+</script></body></html>
