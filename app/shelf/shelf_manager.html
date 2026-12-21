@@ -55,7 +55,7 @@ function openDB(){return new Promise((resolve,reject)=>{const req=indexedDB.open
 function readAll(n){return new Promise((resolve,reject)=>{const tx=db.transaction(n,"readonly"),r=tx.objectStore(n).getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error||new Error(n+"を読み込めません。"))})}
 function allItems(){return [...shelves.map(x=>({key:"custom:"+idOf(x),name:nameOf(x),type:"normal",source:x})),...SYSTEMS.map(x=>({...x,name:catalog[x.key]?.name||x.name,type:"system"})),...FEATURES.map(x=>({...x,name:catalog[x.key]?.name||x.name,type:"feature"}))]}
 function parentOf(item){if(item.type==="normal"){const p=String(item.source.parent_shelf_id||"");return p?(p.startsWith("system:")?p:"custom:"+p):""}return String(catalog[item.key]?.parent_key||"")}
-function childrenCount(key){return allItems().filter(x=>parentOf(x)===key).length}
+function childrenCount(key){if(key==="system:read-parent"){try{const cfg=JSON.parse(localStorage.getItem("tomotaYomu_parentShelf_v1")||"{}");if(Array.isArray(cfg.readShelfIds))return cfg.readShelfIds.length}catch(e){}}return allItems().filter(x=>parentOf(x)===key).length}
 function workCount(id){return works.filter(w=>String(w&&w.shelfId||"").trim()===id).length}
 function renderCard(item){
  const card=document.createElement("article");card.className="card";card.dataset.key=item.key;
