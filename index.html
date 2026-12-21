@@ -1889,7 +1889,7 @@ function buildShelfFolders(){
   const childSummary=node.querySelector(":scope > summary");
   if(childSummary){
    const raw=String(childSummary.textContent||"").trim();
-   const match=raw.match(/^(.*?)(?:\\s+([\\d,]+))$/);
+   const match=raw.match(/^(.*?)(?:\s+([\d,]+))$/);
    const label=document.createElement("span");label.className="parentChildLabel";label.textContent=match?match[1].trim():raw;
    childSummary.replaceChildren();
    if(match){const count=document.createElement("span");count.className="parentChildCount";count.textContent=match[2];childSummary.append(count,label)}
