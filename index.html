@@ -1911,7 +1911,7 @@ function buildShelfFolders(){
  const nodes=new Map([["system:site-entrance",siteEntrance],["system:search",search],["system:authors",author],["system:works",works],["system:study-room",studyRoom],["system:all",all],["system:history",history],["system:trash",trash],["system:unclassified",ud],["system:bookshelf-management",bookshelfManagement],["system:materials-room",materialsRoom],["system:management",management],["system:color-studio",colorStudio]]);customNodes.forEach(n=>nodes.set(n.dataset.shelfKey,n));
   if(unknownShelfCards.length)nodes.set("system:unknown-shelf",unknownShelf);
  // 棚リストで保存したシステム棚・機能棚の表示名をINDEXへ反映（作品数表示は保持）。
- nodes.forEach((node,key)=>{if(["system:all","system:unclassified","system:works","system:authors"].includes(key))return;const savedName=String(shelfCatalog[key]?.name||"").trim();if(!savedName)return;const summary=node.querySelector(":scope > summary");if(summary)summary.textContent=savedName});
+ nodes.forEach((node,key)=>{if(["system:all","system:unclassified","system:works","system:authors"].includes(key))return;const savedName=String(shelfCatalog[key]?.name||"").trim();if(!savedName)return;const summary=node.querySelector(":scope > summary");if(summary){summary.textContent=key==="system:trash"?savedName+" "+trashWorksCache.length:savedName;}});
  // 親棚は棚リストの親子関係を使って子棚をまとめる。旧読了専用設定は参照しない。
  const parentColumns=key=>{const custom=key.startsWith("custom:")?shelves.find(x=>"custom:"+x.id===key):null;const raw=custom?.child_columns??shelfCatalog[key]?.child_columns??4;const v=Number(raw);return [2,3,4,5].includes(v)?v:4};
   // 書斎は専用描画のため、汎用親棚処理とは別に棚リストの列数設定を適用する。
