@@ -2678,10 +2678,13 @@ function showShelfMoveDialog(card){
   if(!n&&!noteId&&!kakuyomuId)return;
   if(card.querySelector(".shelfMovePanel"))return;
 
-  const usable=(v3Shelves||[])
-    .map(v=>({id:String(v?.shelf_id||"").trim(),name:String(v?.shelf_name??v?.name??v?.title??v?.label??v?.display_name??v?.shelf_id??"").trim(),order:Number(v?.display_order)||999999}))
-    .filter(v=>v.id&&v.name)
-    .sort((a,b)=>a.order-b.order);
+  const shelfRows=(v3Shelves||[]).map(v=>({raw:v,id:String(v?.shelf_id||"").trim(),name:String(v?.shelf_name??v?.name??v?.title??v?.label??v?.display_name??v?.shelf_id??"").trim(),order:Number(v?.display_order)}));
+  // 親棚は作品の直接の移動先にしない。子棚・通常棚だけを表示する。
+  const parentIds=new Set(shelfRows.map(v=>String(v.raw?.parent_shelf_id||"").trim()).filter(Boolean));
+  const usable=shelfRows
+    .filter(v=>v.id&&v.name&&!parentIds.has(v.id))
+    .map(v=>({id:v.id,name:v.name,order:Number.isFinite(v.order)?v.order:999999}))
+    .sort((a,b)=>a.order-b.order||a.id.localeCompare(b.id,"ja",{numeric:true}));
 
   if(!usable.length){alert("本棚マスターが読み込まれていません。");return;}
   const currentId=String(card.dataset.shelfId||"").trim();
