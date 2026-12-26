@@ -1774,9 +1774,27 @@ function buildShelfFolders(){
   authorKanaLoading=openExistingWorksDB().then(db=>new Promise((resolve,reject)=>{const tx=db.transaction("works","readonly"),req=tx.objectStore("works").getAll();req.onsuccess=()=>{const map=new Map();(req.result||[]).forEach(w=>{if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim()||!String(w.authorKana||"").trim())return;const type=w.siteData?.isR18===true?"r18":"normal",key=type+":"+String(w.authorId).trim();if(!map.has(key))map.set(key,String(w.authorKana).trim());});db.close();resolve(map);};req.onerror=()=>{db.close();reject(req.error||new Error("作者かなを読み込めません"));};tx.onerror=()=>{db.close();reject(tx.error||new Error("作者かなの読み込みに失敗しました"));};})).then(map=>{authorKanaMap=map;return map;}).catch(error=>{console.warn("作者かな順の読み込みをスキップしました",error);authorKanaMap=new Map();return authorKanaMap;});
   return authorKanaLoading;
  };
+ let authorParentData=null,authorParentLoading=null;
+ const loadAuthorParentData=()=>{
+  if(authorParentData)return Promise.resolve(authorParentData);
+  if(authorParentLoading)return authorParentLoading;
+  authorParentLoading=(async()=>{
+   const db=await openExistingWorksDB();
+   try{
+    const [parents,members]=await Promise.all([
+     new Promise((ok,no)=>{const tx=db.transaction("authorGroups","readonly"),req=tx.objectStore("authorGroups").getAll();req.onsuccess=()=>ok(req.result||[]);req.onerror=()=>no(req.error)}),
+     new Promise((ok,no)=>{const tx=db.transaction("authorGroupMembers","readonly"),req=tx.objectStore("authorGroupMembers").getAll();req.onsuccess=()=>ok(req.result||[]);req.onerror=()=>no(req.error)})
+    ]);
+    authorParentData={parents,members};
+    return authorParentData;
+   }finally{db.close()}
+  })().catch(error=>{authorParentLoading=null;console.warn("親作者情報を読み込めません",error);return {parents:[],members:[]}});
+  return authorParentLoading;
+ };
  const renderAllWorks=()=>{
   aw.replaceChildren();
   if(authorMode){
+   if(!authorParentData&&!authorParentLoading){loadAuthorParentData().then(()=>{if(all.open&&authorMode)renderAllWorks();});}
    const groups=new Map();
    cards.forEach((card,index)=>{
     const site=card.dataset.ncode?"narou":card.dataset.noteId?"note":card.dataset.kakuyomuId?"kakuyomu":"unknown";
@@ -1791,13 +1809,36 @@ function buildShelfFolders(){
    const unregisteredCount=ordered.filter(group=>!authorKanaMap?.get(group.authorKey)).length;
    authorCount.textContent=ordered.length+"人の作者（かな未登録 "+unregisteredCount+"人）";
    if(!ordered.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="該当する作者はいません。";aw.appendChild(empty);}
-   let missingHeadingAdded=false;
-   ordered.forEach(group=>{const hasKana=!!authorKanaMap?.get(group.authorKey);if(!hasKana&&!missingHeadingAdded){const marker=document.createElement("div");marker.className="allWorksAuthorUnregistered";marker.textContent="かな未登録（"+unregisteredCount+"人）";aw.appendChild(marker);missingHeadingAdded=true;}
+   const parentByMember=new Map((authorParentData?.members||[]).map(member=>[member.memberKey,member.groupId]));
+   const parentById=new Map((authorParentData?.parents||[]).map(parent=>[parent.groupId,parent]));
+   const childGroups=new Map(),singleGroups=[];
+   ordered.forEach(group=>{
+    const parts=group.authorKey.split(":");
+    const memberKey=JSON.stringify(["narou",group.authorType,parts.slice(1).join(":")]);
+    const parentId=parentByMember.get(memberKey);
+    if(parentId&&parentById.has(parentId)){if(!childGroups.has(parentId))childGroups.set(parentId,[]);childGroups.get(parentId).push(group);}
+    else singleGroups.push(group);
+   });
+   const renderAuthorGroup=(group)=>{
     const details=document.createElement("details");details.className="allWorksAuthorGroup";
     const heading=document.createElement("summary");heading.className="allWorksAuthorHeading";heading.textContent=(group.authorType==="r18"?"®️ ":"")+group.name+"（"+group.items.length+"作品）";
     const body=document.createElement("div");body.className="allWorksAuthorWorks";details.addEventListener("toggle",()=>{if(!details.open||body.dataset.loaded==="1")return;body.dataset.loaded="1";sortCards(group.items,sortSelect.value,directionSelect.value==="asc"?"asc":"desc").forEach(card=>body.appendChild(card.cloneNode(true)));syncSearchExcludedButtons();});
-    details.append(heading,body);aw.appendChild(details);
-   });
+    details.append(heading,body);return details;
+   };
+   const parentEntries=[...(authorParentData?.parents||[])].filter(parent=>(childGroups.get(parent.groupId)||[]).length).map(parent=>({parent,children:childGroups.get(parent.groupId)}));
+   parentEntries.sort((a,b)=>compareText(a.parent.kana||"",b.parent.kana||"")||compareText(a.parent.displayName||"",b.parent.displayName||""));
+   const renderParent=(entry)=>{
+    const details=document.createElement("details");details.className="allWorksAuthorGroup allWorksParentGroup";
+    const count=entry.children.reduce((sum,g)=>sum+g.items.length,0);
+    const heading=document.createElement("summary");heading.className="allWorksAuthorHeading";heading.textContent="👥 "+entry.parent.displayName+"（"+entry.children.length+"名義・"+count+"作品）";
+    const body=document.createElement("div");body.className="allWorksAuthorWorks";
+    entry.children.sort((a,b)=>compareText(authorKanaMap?.get(a.authorKey)||"",authorKanaMap?.get(b.authorKey)||"")||compareText(a.name,b.name));
+    entry.children.forEach(child=>body.appendChild(renderAuthorGroup(child)));
+    details.append(heading,body);return details;
+   };
+   parentEntries.forEach(entry=>aw.appendChild(renderParent(entry)));
+   let missingHeadingAdded=false;
+   singleGroups.forEach(group=>{const hasKana=!!authorKanaMap?.get(group.authorKey);if(!hasKana&&!missingHeadingAdded){const marker=document.createElement("div");marker.className="allWorksAuthorUnregistered";marker.textContent="かな未登録（"+unregisteredCount+"人）";aw.appendChild(marker);missingHeadingAdded=true;}aw.appendChild(renderAuthorGroup(group));});
   }else if(sortSelect.value==="workStatus"){
    ["短編","完結","連載中"].forEach(status=>{
     const items=cards.filter(card=>getWorkStatus(card)===status);
