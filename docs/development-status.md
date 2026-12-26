@@ -1091,3 +1091,31 @@
 - 現行mainのINDEXは v4.4.7。今回のまとまった機能・配置変更は次期 v4.5.0 として扱う。
 - バージョン表記の文字サイズは、本棚基準日と同程度を目安にする。
 - 本記録は設計・作業計画であり、上記機能の実装完了を意味しない。PR作成・マージ・Pages公開・iPhone実機確認は、それぞれ別に記録する。
+
+
+## 2026-12-26追記：作者の親子管理・DB v3対応（PR #113）
+
+### 現在地
+- 作者の親子管理は、親作者マスターと子作者の所属関係を分離するシンプルな1階層構造で実装中。
+- 正本DB `tomotaYomuWorksDB` に `authorGroups` と `authorGroupMembers` を追加するversion 3更新ページを用意。
+- INDEX作者一覧に親作者見出し・子作者名義のグループ表示、親作者名検索、親作者と単体作者の五十音順表示を追加。
+- 管理ページでは親作者の作成・表示名／ふりがな編集、なろう作者の所属・解除を実装。親作者の削除・解消操作は未実装。
+- 親作者作成ボタンの連続操作によるID重複を避けるため、作成処理中はボタンを無効化するガードを追加。
+- INDEX表示バージョンは公開時に v4.6.8 とする。
+
+### PR・検証状態
+- PR #113：`feature/author-parent-child-v3` → `main`。この記録時点では未マージ。
+- JavaScript構文チェックは通過。構文チェックはブラウザ動作やDB移行の実証ではない。
+- IndexedDB v2→v3の実ブラウザ更新、更新前後の `works` / `shelves` 全件保持確認、作者管理画面とINDEXのiPhone実機確認は未実施。
+- 本番DBは未更新。公開・移行完了と記載しない。
+
+### 公開時の注意
+INDEXと作者関連ページはDB v3を要求する。DB更新ページを公開・案内し、他のともたよむタブを閉じてから明示操作で更新する手順が必要。更新ページの公開URL・Pagesデプロイ状態を確認するまでは利用者へ実行を依頼しない。
+
+詳細：`author-management-design.md`、`database-structure.md`、`data-migration-log.md`。
+
+### DB v2→v3移行コードの自動ブラウザ検証（2026-12-26）
+- Playwright Chromiumを用いた隔離IndexedDBテストを追加し、GitHub Actions run `51942359228` がsuccess。
+- v2→v3更新、works/shelvesテストレコードの完全保持、追加ストア・index、v3再実行、DB未存在時の新規作成防止を確認。
+- 本番iPhoneのIndexedDBには触れていない。iPhone Braveでの更新・実データ保持確認は別工程として残す。
+- テスト：`tests/author-db-upgrade.spec.cjs`／Workflow：`.github/workflows/author-db-upgrade-browser-test.yml`。
