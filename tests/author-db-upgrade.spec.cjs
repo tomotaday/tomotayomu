@@ -99,6 +99,7 @@ async function readSnapshot(page) {
     }), DB);
     assert.ok(indexCheck.includes("groupId"), "groupId index missing");
 
+    page.removeAllListeners("dialog");
     await page.reload();
     page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button", { name: "確認してDBをv3へ更新" }).click();
