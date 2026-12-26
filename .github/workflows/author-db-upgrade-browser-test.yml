@@ -1,0 +1,33 @@
+name: Author DB v2 to v3 browser test
+
+on:
+  push:
+    branches:
+      - feature/author-parent-child-v3
+  pull_request:
+    paths:
+      - "tools/author/author-db-upgrade-v3.html"
+      - "tests/author-db-upgrade.spec.cjs"
+      - ".github/workflows/author-db-upgrade-browser-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  indexeddb-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run isolated IndexedDB migration test
+        run: node tests/author-db-upgrade.spec.cjs
