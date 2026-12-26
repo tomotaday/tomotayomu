@@ -2183,3 +2183,35 @@ iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残�
 - INDEXでの基本的な棚表示と棚内容の実機確認も実施済み。
 - 利用者の確認表現は「たぶん大丈夫」であるため、すべての画面・機能の網羅的な回帰試験まで完了したとは扱わない。
 - バックアップファイル名は今回の保存分について命名規則違反があった。次回以降のバックアップ生成では `ty_<type>_YYMMDDhhmm.json`（JST）を使用する。
+
+
+## 2026-12-26：作者親子管理用DB v3移行ページを先行公開
+
+### 目的
+
+作者親子管理本体（INDEX v3必須化）を公開する前に、既存の正本DBをv3へ更新する専用ページだけを先行公開し、既存v2環境がINDEXを開けなくなる順序事故を防ぐ。
+
+### 先行公開内容
+
+- PR #114「DB v3移行ページを先行公開」をmainへsquash merge。
+- merge commit：`12184907c43f44afd66aa8c351cdd7617aa93258`。
+- `tools/author/author-db-upgrade-v3.html` を先行追加。
+- INDEX本体、作者親子管理画面、既存works/shelvesの処理はこのPRでは変更しない。
+- DB更新は利用者が専用ページで明示確認した場合のみ実行する。
+
+### 検証結果
+
+- GitHub Actions run #51945083002：completed / success。
+- Playwright Chromiumの隔離IndexedDBで、v2→v3移行、works/shelvesレコード保持、追加2ストアとgroupId index、v3再実行、DB未存在時に新規作成しないことを確認。
+- 本番iPhoneのIndexedDBには触れていない。
+- mainに移行ページが存在することをGitHub Contents APIで確認。
+- GitHub Pagesの公開URLからの直接取得は未確認。Pages反映済みとはまだ記録しない。
+
+### 次の工程・安全境界
+
+1. GitHub Pagesで移行ページの公開反映を確認する。
+2. ともたがBrave PWAの他タブを閉じ、専用ページで明示操作してDB v2→v3へ更新する。
+3. 更新完了表示を確認してから、作者親子管理本体PR #113を公開する。
+4. 本番DB更新・INDEX本体公開・iPhone実機確認は別工程として記録する。
+
+現時点で本番DB更新は未実施。PR #113は未マージ。
