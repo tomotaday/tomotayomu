@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/author-parent-child-v3
+      - release/author-db-v3-migration-only
   pull_request:
     paths:
       - "tools/author/author-db-upgrade-v3.html"
