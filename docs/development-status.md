@@ -1113,3 +1113,9 @@
 INDEXと作者関連ページはDB v3を要求する。DB更新ページを公開・案内し、他のともたよむタブを閉じてから明示操作で更新する手順が必要。更新ページの公開URL・Pagesデプロイ状態を確認するまでは利用者へ実行を依頼しない。
 
 詳細：`author-management-design.md`、`database-structure.md`、`data-migration-log.md`。
+
+### DB v2→v3移行コードの自動ブラウザ検証（2026-12-26）
+- Playwright Chromiumを用いた隔離IndexedDBテストを追加し、GitHub Actions run `51942359228` がsuccess。
+- v2→v3更新、works/shelvesテストレコードの完全保持、追加ストア・index、v3再実行、DB未存在時の新規作成防止を確認。
+- 本番iPhoneのIndexedDBには触れていない。iPhone Braveでの更新・実データ保持確認は別工程として残す。
+- テスト：`tests/author-db-upgrade.spec.cjs`／Workflow：`.github/workflows/author-db-upgrade-browser-test.yml`。
