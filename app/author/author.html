@@ -39,6 +39,14 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <div class="badge">登録作者：<span id="authorCount">--</span></div>
 </div>
 <div class="card">
+<a href="../../tools/author/author-group-manager.html">👥 作者の親子管理ページを開く</a>
+<p class="small">親作者の作成・表示名とふりがなの編集、子作者の所属・解除を行います。</p>
+<a href="../../tools/author/author-db-upgrade-v3.html">🧩 作者管理DBの更新ページ</a>
+<p class="small">親子管理を初めて使う前にDBをv3へ更新します。まだ実行しないでください。</p>
+</div>
+<p class="small">作者の親子管理を利用する前に、正本DBをv3へ更新します。まだ実行しないでください。</p>
+</div>
+<div class="card">
 <a href="./author-repair.html">🛠️ 作者・作品情報の修正ページを開く</a>
 <p class="small">作者の年齢区分・作者ID・作者WEBと、各作品URLを確認・修正します。</p>
 </div>
@@ -120,7 +128,7 @@ function showAuthorDiagnostic(title,lines){
   box.textContent=title+"\n"+lines.join("\n");
 }
 function openDB(){
- return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("新DBを開けません"))});
+ return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version<3||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")||!db.objectStoreNames.contains("authorGroups")||!db.objectStoreNames.contains("authorGroupMembers")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("新DBを開けません"))});
 }
 function readAll(db,name){return new Promise((resolve,reject)=>{const st=db.transaction(name,"readonly").objectStore(name),out=[],r=st.openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error(name+"読込失敗"))})}
 function workCode(w){return ncode(w?.workId||w?.ncode||"").replace(/^NAROU:/,"")}

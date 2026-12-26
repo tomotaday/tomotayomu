@@ -24,7 +24,7 @@ const DB_NAME="tomotaYomuWorksDB";
 let db=null,allWorks=[],groups=new Map(),selectedKey="";
 const $=id=>document.getElementById(id);
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
-function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onsuccess=()=>{const d=r.result;if(d.version!==2||!d.objectStoreNames.contains("works")){d.close();reject(new Error("作品DB v2を確認できません"));return}resolve(d)};r.onerror=()=>reject(r.error||new Error("DBを開けません"));});}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{try{r.transaction.abort()}catch(e){}reject(new Error("正本DBが見つからないか、更新が必要です。DB更新ページを確認してください。"))};r.onsuccess=()=>{const d=r.result;if(d.version<3||!d.objectStoreNames.contains("works")){d.close();reject(new Error("作品DB v3を確認できません"));return}resolve(d)};r.onerror=()=>reject(r.error||new Error("DBを開けません"));r.onblocked=()=>reject(new Error("DBを別タブが使用中です。"))});}
 function readAll(){return new Promise((resolve,reject)=>{const out=[],r=db.transaction("works","readonly").objectStore("works").openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error("作品読込失敗"));});}
 function keyOf(w){return (w.siteData?.isR18===true?"r18":"normal")+":"+String(w.authorId||"").trim();}
 function ncodeOf(w){return String(w.workId||w.ncode||"").replace(/^NAROU:/i,"").trim().toUpperCase();}

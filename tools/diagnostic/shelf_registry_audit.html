@@ -71,7 +71,7 @@ async function openExistingDB(){
  return await new Promise((resolve,reject)=>{
   const req=indexedDB.open(DB_NAME);
   req.onupgradeneeded=()=>{try{req.transaction.abort()}catch(e){};reject(new Error("DBのバージョン変更が必要なため停止しました。データ変更はありません。"))};
-  req.onsuccess=()=>{const db=req.result;if(db.version!==2||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("DB v2 または works / shelves ストアが想定外です。"));return}resolve(db)};
+  req.onsuccess=()=>{const db=req.result;if(db.version<3||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("shelves")){db.close();reject(new Error("DB v2 または works / shelves ストアが想定外です。"));return}resolve(db)};
   req.onerror=()=>reject(req.error||new Error("DBを開けません"));
   req.onblocked=()=>reject(new Error("別タブがDBを使用中です。"));
  });

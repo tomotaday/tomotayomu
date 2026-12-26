@@ -22,7 +22,7 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f1f3f5;padding:14px;
 </main>
 <script>
 const DB_NAME="tomotaYomuWorksDB";
-function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("DB version mismatch; aborted"))};r.onsuccess=()=>{const db=r.result;if(db.version!==2||!db.objectStoreNames.contains("works")){db.close();reject(new Error("DB version/store mismatch"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("DB open failed"))})}
+function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("DB version mismatch; aborted"))};r.onsuccess=()=>{const db=r.result;if(db.version<3||!db.objectStoreNames.contains("works")){db.close();reject(new Error("DB version/store mismatch"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("DB open failed"))})}
 function readAll(db){return new Promise((resolve,reject)=>{const st=db.transaction("works","readonly").objectStore("works"),out=[],r=st.openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error("cursor failed"))})}
 const raw=v=>v===undefined?"(undefined)":v===null?"(null)":v===""?"(empty)":String(v);
 const inc=(map,key)=>map.set(key,(map.get(key)||0)+1);

@@ -76,7 +76,7 @@ async function openReadonly(){
   req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("DBのバージョン変更が必要なため停止しました。"));};
   req.onsuccess=()=>{
    const db=req.result;
-   if(db.version!==2||!db.objectStoreNames.contains(STORE)){
+   if(db.version<3||!db.objectStoreNames.contains(STORE)){
     db.close();
     reject(new Error("本番作品DBのバージョンまたはストア構造が想定外です。"));
     return;
