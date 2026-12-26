@@ -1887,8 +1887,8 @@ function buildShelfFolders(){
   if(authorMode&&!authorKanaMap&&!authorKanaLoading){loadAuthorKanaMap().then(()=>{if(all.open&&authorMode)renderAllWorks();});}
  };
  const viewTabs=document.createElement("div");viewTabs.className="allWorksViewTabs";viewTabs.setAttribute("role","tablist");viewTabs.setAttribute("aria-label","全作品の表示方法");
- const workModeButton=document.createElement("button");workModeButton.type="button";workModeButton.textContent="作品一覧";workModeButton.setAttribute("aria-selected","true");
- const authorModeButton=document.createElement("button");authorModeButton.type="button";authorModeButton.textContent="作者一覧";authorModeButton.setAttribute("aria-selected","false");
+ const workModeButton=document.createElement("button");workModeButton.type="button";workModeButton.className="tomotaTabButton";workModeButton.textContent="作品一覧";workModeButton.setAttribute("aria-selected","true");
+ const authorModeButton=document.createElement("button");authorModeButton.type="button";authorModeButton.className="tomotaTabButton";authorModeButton.textContent="作者一覧";authorModeButton.setAttribute("aria-selected","false");
  viewTabs.append(workModeButton,authorModeButton);
  let authorMode=false;
  const authorSearchWrap=document.createElement("label");authorSearchWrap.className="allWorksAuthorSearch";authorSearchWrap.textContent="作者名で検索";
