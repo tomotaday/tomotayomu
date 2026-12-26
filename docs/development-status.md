@@ -1161,3 +1161,16 @@ INDEXと作者関連ページはDB v3を要求する。DB更新ページを公�
 - [PR #115 子作者検索](https://github.com/tomotaday/tomotayomu/pull/115)
 - [PR #116 親作者カード折りたたみ](https://github.com/tomotaday/tomotayomu/pull/116)
 - [PR #117〜120 INDEX切替タブ調整](https://github.com/tomotaday/tomotayomu/pull/120)
+
+
+## 2026-12-26追記：作者ふりがな付与ギミックの再調査と次スレ引継ぎ
+
+作者ふりがな付与の過去記録は `docs/author-management-design.md` にあるが、2026-12-18時点の古い状態説明を含むため、GitHub mainの現行コードを再確認し、専用引継ぎ書 `docs/author-kana-handover.md` を追加した。
+
+- 現行R18ラボ：DB v3 readonly。R18作者の未登録抽出、作者URL・JSONのコピーまで。結果JSON取込・保存・Shortcut連携は未実装。
+- 現行作者管理画面：手動ふりがな保存、全年齢User API自動取得、かなだけの作者名の補完がある。
+- R18作者ページの読み仮名自動取得は未完成。
+- 過去の20人テストは先頭1人のみ取得との記録があるが、詳細な成功条件や残りの結果は不明。再現済み扱いにしない。
+- 次の作業はShortcutによるR18作者1人のページ取得テストの現状確認。大量取込・本番DB一括保存は、1人分の取得経路が成立してから行う。
+
+新スレでは `docs/author-kana-handover.md` を貼り付け用引継ぎ書として使用する。
