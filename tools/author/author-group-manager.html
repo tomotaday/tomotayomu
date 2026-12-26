@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ともたよむ｜作者の親子管理</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans",sans-serif;color:#222;background:#fafafa}*{box-sizing:border-box}body{margin:0;padding:16px;line-height:1.5}main{max-width:760px;margin:auto}h1{font-size:21px;margin:12px 0 4px}h2{font-size:17px;margin:18px 0 8px}.muted{font-size:12px;color:#777}.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:13px;margin:10px 0}.field{display:block;margin:9px 0}.field span{display:block;font-size:12px;color:#666;margin-bottom:4px}input,select,button{font:inherit;border-radius:8px;padding:9px;border:1px solid #ccc}input,select{width:100%;background:#fff}button{background:#eee;border:0;margin:5px 4px 0 0}button.primary{background:#176b2c;color:#fff;font-weight:600}.member{border-top:1px solid #eee;padding:9px 0}.member strong{display:block}.pill{display:inline-block;background:#f0f0f0;border-radius:7px;padding:2px 6px;font-size:11px}.status{font-size:13px;white-space:pre-wrap;margin-top:8px;color:#176b2c}.danger{color:#a33}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}@media(max-width:480px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main>
+<a href="../../app/author/author.html">← 作者管理へ戻る</a>
+<h1>作者の親子管理</h1>
+<p class="muted">親作者は表示用のまとめ役、子作者はサイトに登録されている作者名義です。ここでは、なろうの登録済み作者を管理します。</p>
+<div class="card">
+<h2 style="margin-top:0">親作者を作成</h2>
+<label class="field"><span>親作者の表示名</span><input id="newName" maxlength="100" placeholder="例：ともた作家グループ"></label>
+<label class="field"><span>親作者のふりがな</span><input id="newKana" maxlength="100" placeholder="例：ともたさっかぐるーぷ"></label>
+<button class="primary" id="create">親作者を作成</button>
+<div class="status" id="createStatus"></div>
+</div>
+<h2>親作者一覧</h2>
+<div id="groups" class="muted">読み込み中…</div>
+</main>
+<script>
+"use strict";
+const DB="tomotaYomuWorksDB";
+const $=id=>document.getElementById(id);
+let authors=[];
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function openDB(){return new Promise((ok,no)=>{const r=indexedDB.open(DB);r.onupgradeneeded=()=>{r.transaction.abort();no(new Error("DB更新が必要です。先にDB更新ページを実行してください。"))};r.onsuccess=()=>{const d=r.result;if(d.version<3||!d.objectStoreNames.contains("authorGroups")||!d.objectStoreNames.contains("authorGroupMembers")||!d.objectStoreNames.contains("works")){d.close();no(new Error("DB v3の作者管理ストアがありません。"));return}ok(d)};r.onerror=()=>no(r.error||new Error("DBを開けません"))})}
+function all(db,store){return new Promise((ok,no)=>{const out=[],r=db.transaction(store).objectStore(store).openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else ok(out)};r.onerror=()=>no(r.error)})}
+function memberKey(a){return JSON.stringify(["narou",a.type,a.id]);}
+function readAuthors(rows){const map=new Map();for(const w of rows){if(w.site!=="narou"||w.deletedAt||!String(w.authorId||"").trim())continue;const id=String(w.authorId).trim(),type=w.siteData?.isR18===true?"r18":"normal",key=memberKey({id,type});if(!map.has(key))map.set(key,{key,id,type,name:w.authorManageName||w.authorName||"作者名不明",original:w.authorName||"作者名不明",kana:w.authorKana||"",count:0});map.get(key).count++}return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name,"ja"))}
+async function load(){const db=await openDB();try{const [works,groups,members]=await Promise.all([all(db,"works"),all(db,"authorGroups"),all(db,"authorGroupMembers")]);authors=readAuthors(works);render(groups,members)}finally{db.close()}}
+function nextGroupId(groups){let max=0;for(const g of groups){const m=String(g.groupId||"").match(/^AG(\d+)$/);if(m)max=Math.max(max,Number(m[1]))}return "AG"+String(max+1).padStart(4,"0")}
+async function createGroup(){const name=$("newName").value.trim(),kana=$("newKana").value.trim();if(!name){$("createStatus").textContent="表示名を入力してください。";return}const db=await openDB();try{const groups=await all(db,"authorGroups"),groupId=nextGroupId(groups),now=new Date().toISOString();await new Promise((ok,no)=>{const tx=db.transaction("authorGroups","readwrite");tx.objectStore("authorGroups").add({groupId,displayName:name,kana,createdAt:now,updatedAt:now});tx.oncomplete=ok;tx.onerror=()=>no(tx.error)});$("newName").value="";$("newKana").value="";$("createStatus").textContent=groupId+" を作成しました。子作者はまだ所属していません。"}finally{db.close()}await load()}
+async function saveGroup(id){const card=document.querySelector('[data-group="'+CSS.escape(id)+'"]'),name=card.querySelector(".groupName").value.trim(),kana=card.querySelector(".groupKana").value.trim();if(!name){alert("表示名を入力してください");return}const db=await openDB();try{const tx=db.transaction("authorGroups","readwrite"),st=tx.objectStore("authorGroups"),g=await new Promise((ok,no)=>{const r=st.get(id);r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});if(!g)throw new Error("親作者が見つかりません");g.displayName=name;g.kana=kana;g.updatedAt=new Date().toISOString();await new Promise((ok,no)=>{const tx2=db.transaction("authorGroups","readwrite");tx2.objectStore("authorGroups").put(g);tx2.oncomplete=ok;tx2.onerror=()=>no(tx2.error)})}finally{db.close()}await load()}
+async function addMember(groupId,member){const db=await openDB();try{const current=await all(db,"authorGroupMembers");if(current.some(x=>x.memberKey===member.key)){alert("この子作者はすでに親作者に所属しています。");return}const tx=db.transaction("authorGroupMembers","readwrite");tx.objectStore("authorGroupMembers").add({memberKey:member.key,groupId,site:"narou",authorType:member.type,authorId:member.id,createdAt:new Date().toISOString()});await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=()=>no(tx.error);tx.onabort=()=>no(tx.error)})}finally{db.close()}await load()}
+async function removeMember(key){if(!confirm("この子作者を親作者から解除しますか？作者情報・作品情報は変更しません。"))return;const db=await openDB();try{const tx=db.transaction("authorGroupMembers","readwrite");tx.objectStore("authorGroupMembers").delete(key);await new Promise((ok,no)=>{tx.oncomplete=ok;tx.onerror=()=>no(tx.error)})}finally{db.close()}await load()}
+function render(groups,members){const box=$("groups");if(!groups.length){box.textContent="親作者はまだありません。上で作成できます。";return}const owner=new Map(members.map(m=>[m.memberKey,m.groupId]));box.innerHTML=groups.sort((a,b)=>String(a.kana||"").localeCompare(String(b.kana||""),"ja")).map(g=>{const mine=members.filter(m=>m.groupId===g.groupId),free=authors.filter(a=>!owner.has(a.key));const options=free.map(a=>'<option value="'+esc(a.key)+'">'+esc(a.name)+'｜'+(a.type==="r18"?"R18":"全年齢")+'｜'+a.count+'作品</option>').join("");const child=mine.map(m=>{const a=authors.find(x=>x.key===m.memberKey),label=a?a.name+"｜"+(a.type==="r18"?"R18":"全年齢")+"｜"+a.count+"作品":m.authorId;return '<div class="member"><strong>'+esc(label)+'</strong><span class="muted">'+esc(m.authorId)+'</span><button data-remove="'+esc(m.memberKey)+'">所属解除</button></div>'}).join("")||'<p class="muted">子作者はまだ所属していません。</p>';return '<section class="card" data-group="'+esc(g.groupId)+'"><div><span class="pill">'+esc(g.groupId)+'</span>　<strong>'+mine.length+'人の子作者</strong></div><label class="field"><span>親作者の表示名</span><input class="groupName" value="'+esc(g.displayName)+'"></label><label class="field"><span>親作者のふりがな</span><input class="groupKana" value="'+esc(g.kana||"")+'"></label><button data-save="'+esc(g.groupId)+'">親作者情報を保存</button><h3>子作者を追加</h3><div class="grid"><select class="memberSelect"><option value="">子作者を選択</option>'+options+'</select><button data-add="'+esc(g.groupId)+'">この親作者に所属</button></div><h3>所属中の子作者</h3>'+child+'</section>'}).join("");box.querySelectorAll("[data-save]").forEach(b=>b.onclick=()=>saveGroup(b.dataset.save).catch(e=>alert(e.message)));box.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const card=b.closest("[data-group]"),key=card.querySelector(".memberSelect").value,a=authors.find(x=>x.key===key);if(!a){alert("子作者を選択してください");return}addMember(b.dataset.add,a).catch(e=>alert(e.message))});box.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>removeMember(b.dataset.remove).catch(e=>alert(e.message)))}
+$("create").addEventListener("click",()=>createGroup().catch(e=>$("createStatus").textContent="エラー："+e.message));
+load().catch(e=>{$("groups").textContent="読み込み失敗："+e.message});
+</script>
+</body></html>
