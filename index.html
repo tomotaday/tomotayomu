@@ -1354,7 +1354,7 @@ async function openExistingWorksDB(){
   return await new Promise((resolve,reject)=>{
     const req=indexedDB.open("tomotaYomuWorksDB");
     req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("新DBの更新が必要なため停止しました"))};
-    req.onsuccess=()=>{const db=req.result;if(db.version!==2||!db.objectStoreNames.contains("works")){db.close();reject(new Error("新DBの構造が想定外です"));return}resolve(db)};
+    req.onsuccess=()=>{const db=req.result;if(db.version<3||!db.objectStoreNames.contains("works")||!db.objectStoreNames.contains("authorGroups")||!db.objectStoreNames.contains("authorGroupMembers")){db.close();reject(new Error("新DBの構造が想定外です"));return}resolve(db)};
     req.onerror=()=>reject(req.error||new Error("新DBを開けません"));
     req.onblocked=()=>reject(new Error("新DBを別タブが使用中です"));
   });
