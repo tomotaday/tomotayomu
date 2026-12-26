@@ -45,9 +45,9 @@ summary{cursor:pointer}
 .allWorksSortBar select{max-width:100%;min-width:0;padding:8px 9px;border:1px solid var(--shelf-line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit;font-size:14px}
 .allWorksSortLabel select{flex:1}
 .allWorksDirectionSelect{flex:0 1 145px}
-.allWorksViewTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px 10px 0}
-.allWorksViewTabs .tomotaTabButton{min-width:0;min-height:40px;padding:6px 3px;border:1px solid var(--tab-inactive-line,var(--shelf-line));border-bottom:0;border-radius:12px 12px 0 0;background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap}
-.allWorksViewTabs .tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:44px;margin-top:-3px;padding-top:7px;background:var(--tab-active-bg,var(--shelf-card));color:var(--tab-active-ink,var(--shelf-ink));border:2px solid var(--tab-active-ink,var(--shelf-line));border-bottom:3px solid var(--tab-active-ink,var(--shelf-line));box-shadow:0 2px 5px rgba(0,0,0,.12)}
+.allWorksViewTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px 10px 0;border-bottom:1px solid var(--shelf-line);align-items:end}
+.allWorksViewTabs .tomotaTabButton{min-width:0;min-height:40px;padding:6px 3px;border:1px solid var(--tab-inactive-line,var(--shelf-line));border-radius:12px 12px 0 0;background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap}
+.allWorksViewTabs .tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:44px;margin-top:-3px;margin-bottom:-1px;padding-top:7px;background:var(--card);color:var(--tab-active-ink,var(--shelf-ink));border:1px solid var(--shelf-line);border-bottom-color:var(--card);box-shadow:none}
 .allWorksAuthorSearch{display:flex;flex-direction:column;gap:5px;padding:9px 10px 0;font-size:13px;color:var(--muted)}
 .allWorksAuthorSearch input{width:100%;min-height:40px;padding:8px 11px;border:1px solid var(--shelf-line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:15px}
 .allWorksAuthorCount{font-size:12px}
