@@ -2209,3 +2209,12 @@ iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残�
 - JavaScript構文チェックは実施済み。ただし、実ブラウザでのIndexedDB更新テスト、更新前後の全件比較、iPhone Braveでの動作確認は未実施。
 - **本番端末のDB更新は未実施。作品・棚データ保持の実機検証も未実施。**
 - 公開時は、更新ページを公開したうえで利用者に直接URLを案内し、他のアプリタブを閉じてから明示操作で更新してもらう。更新成功を確認するまで、v3必須のINDEX・管理機能の利用完了とは扱わない。
+
+### 2026-12-26 追加検証：Chromiumによる隔離DB移行テスト
+- GitHub Actions run：`51942359228`（completed / success）。
+- テスト環境：GitHub-hosted Ubuntu + Playwright Chromium。端末の本番IndexedDBには接続せず、テスト専用ブラウザコンテキスト内に同名DBを作成。
+- v2 DBにworks 2件・shelves 1件のテストレコードを作成し、更新前後の値をdeep equalityで比較。
+- 確認項目：v2→v3更新、works/shelves全レコード保持、2つの追加ストア、authorGroupMembersのgroupId index、v3状態での再実行、DB未存在時に新規作成せず停止。
+- 結果：すべて成功。ログ出力：`PASS: v2→v3 migration preserves works/shelves, creates required stores/index, is idempotent, and refuses to create a missing DB.`
+- テストコード：`tests/author-db-upgrade.spec.cjs`。Workflow：`.github/workflows/author-db-upgrade-browser-test.yml`。
+- **検証範囲の限界**：隔離した代表テストデータでのブラウザ動作検証であり、とものiPhone内の全作品・全棚レコードを検査したものではない。iPhone Braveでの更新実行と実データ件数・保持確認は、公開後の別工程。
