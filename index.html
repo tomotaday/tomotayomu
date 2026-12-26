@@ -1805,18 +1805,28 @@ function buildShelfFolders(){
     groups.get(key).items.push(card);
    });
    const query=String(authorSearch.value||"").trim().toLocaleLowerCase("ja");
-   const ordered=[...groups.values()].filter(group=>!query||group.name.toLocaleLowerCase("ja").includes(query)).sort((a,b)=>{const ak=authorKanaMap?.get(a.authorKey)||"",bk=authorKanaMap?.get(b.authorKey)||"";if(ak&&bk)return compareText(ak,bk)||compareText(a.name,b.name)||a.firstIndex-b.firstIndex;if(ak)return -1;if(bk)return 1;return compareText(a.name,b.name)||a.firstIndex-b.firstIndex;});
-   const unregisteredCount=ordered.filter(group=>!authorKanaMap?.get(group.authorKey)).length;
-   authorCount.textContent=ordered.length+"人の作者（かな未登録 "+unregisteredCount+"人）";
-   if(!ordered.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="該当する作者はいません。";aw.appendChild(empty);}
    const parentByMember=new Map((authorParentData?.members||[]).map(member=>[member.memberKey,member.groupId]));
    const parentById=new Map((authorParentData?.parents||[]).map(parent=>[parent.groupId,parent]));
-   const childGroups=new Map(),singleGroups=[];
-   ordered.forEach(group=>{
+   const groupParent=new Map();
+   groups.forEach(group=>{
     const parts=group.authorKey.split(":");
     const memberKey=JSON.stringify(["narou",group.authorType,parts.slice(1).join(":")]);
     const parentId=parentByMember.get(memberKey);
-    if(parentId&&parentById.has(parentId)){if(!childGroups.has(parentId))childGroups.set(parentId,[]);childGroups.get(parentId).push(group);}
+    if(parentId&&parentById.has(parentId))groupParent.set(group,parentById.get(parentId));
+   });
+   const parentMatches=new Set();
+   if(query)groupParent.forEach((parent)=>{if(String(parent.displayName||"").toLocaleLowerCase("ja").includes(query))parentMatches.add(parent.groupId);});
+   const ordered=[...groups.values()].filter(group=>{
+    if(!query)return true;
+    const parent=groupParent.get(group);
+    return group.name.toLocaleLowerCase("ja").includes(query)||(parent&&parentMatches.has(parent.groupId));
+   }).sort((a,b)=>{const ak=authorKanaMap?.get(a.authorKey)||"",bk=authorKanaMap?.get(b.authorKey)||"";if(ak&&bk)return compareText(ak,bk)||compareText(a.name,b.name)||a.firstIndex-b.firstIndex;if(ak)return -1;if(bk)return 1;return compareText(a.name,b.name)||a.firstIndex-b.firstIndex;});
+   authorCount.textContent=ordered.length+"人の作者（かな未登録 "+ordered.filter(group=>!authorKanaMap?.get(group.authorKey)).length+"人）";
+   if(!ordered.length){const empty=document.createElement("div");empty.className="searchHint";empty.textContent="該当する作者はいません。";aw.appendChild(empty);}
+   const childGroups=new Map(),singleGroups=[];
+   ordered.forEach(group=>{
+    const parent=groupParent.get(group);
+    if(parent){if(!childGroups.has(parent.groupId))childGroups.set(parent.groupId,[]);childGroups.get(parent.groupId).push(group);}
     else singleGroups.push(group);
    });
    const renderAuthorGroup=(group)=>{
@@ -1826,7 +1836,6 @@ function buildShelfFolders(){
     details.append(heading,body);return details;
    };
    const parentEntries=[...(authorParentData?.parents||[])].filter(parent=>(childGroups.get(parent.groupId)||[]).length).map(parent=>({parent,children:childGroups.get(parent.groupId)}));
-   parentEntries.sort((a,b)=>compareText(a.parent.kana||"",b.parent.kana||"")||compareText(a.parent.displayName||"",b.parent.displayName||""));
    const renderParent=(entry)=>{
     const details=document.createElement("details");details.className="allWorksAuthorGroup allWorksParentGroup";
     const count=entry.children.reduce((sum,g)=>sum+g.items.length,0);
@@ -1836,9 +1845,22 @@ function buildShelfFolders(){
     entry.children.forEach(child=>body.appendChild(renderAuthorGroup(child)));
     details.append(heading,body);return details;
    };
-   parentEntries.forEach(entry=>aw.appendChild(renderParent(entry)));
+   const displayEntries=[
+    ...parentEntries.map(entry=>({kind:"parent",entry,kana:String(entry.parent.kana||""),name:String(entry.parent.displayName||"")})),
+    ...singleGroups.map(group=>({kind:"single",entry:group,kana:String(authorKanaMap?.get(group.authorKey)||""),name:group.name}))
+   ];
+   displayEntries.sort((a,b)=>{
+    if(a.kana&&b.kana)return compareText(a.kana,b.kana)||compareText(a.name,b.name);
+    if(a.kana)return -1;if(b.kana)return 1;
+    return compareText(a.name,b.name);
+   });
    let missingHeadingAdded=false;
-   singleGroups.forEach(group=>{const hasKana=!!authorKanaMap?.get(group.authorKey);if(!hasKana&&!missingHeadingAdded){const marker=document.createElement("div");marker.className="allWorksAuthorUnregistered";marker.textContent="かな未登録（"+unregisteredCount+"人）";aw.appendChild(marker);missingHeadingAdded=true;}aw.appendChild(renderAuthorGroup(group));});
+   displayEntries.forEach(item=>{
+    if(!item.kana&&!missingHeadingAdded){
+     const marker=document.createElement("div");marker.className="allWorksAuthorUnregistered";marker.textContent="かな未登録";aw.appendChild(marker);missingHeadingAdded=true;
+    }
+    aw.appendChild(item.kind==="parent"?renderParent(item.entry):renderAuthorGroup(item.entry));
+   });
   }else if(sortSelect.value==="workStatus"){
    ["短編","完結","連載中"].forEach(status=>{
     const items=cards.filter(card=>getWorkStatus(card)===status);
