@@ -57,7 +57,7 @@ $("run").addEventListener("click",async()=>{
    };
    r.onsuccess=()=>{const db=r.result;const ok=db.version===3&&db.objectStoreNames.contains("works")&&db.objectStoreNames.contains("shelves")&&db.objectStoreNames.contains("authorGroups")&&db.objectStoreNames.contains("authorGroupMembers");db.close();if(ok)resolve();else reject(new Error("更新後のDB構造確認に失敗しました。"))};
    r.onerror=()=>reject(r.error||new Error("DB更新に失敗しました"));
-   r.onblocked=()=>reject(new Error("別タブがDBを使用中です。他のともたよむ画面を閉じてから再実行してください。"));
+   r.onblocked=()=>{$("status").textContent="別タブがDBを使用中です。ほかのともたよむ画面を閉じると、更新処理が続行されます。ページは閉じずにお待ちください。";};
   });
   $("status").textContent="更新完了：tomotaYomuWorksDB v3\nauthorGroups / authorGroupMembers を確認しました。";
  }catch(e){$("status").textContent="更新できませんでした：\n"+String(e.message||e);button.disabled=false;}
