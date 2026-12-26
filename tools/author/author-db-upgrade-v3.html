@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>ともたよむ｜作者管理DB更新</title>
+<style>
+:root{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;color:#252525;background:#f6f3ed}*{box-sizing:border-box}body{margin:0;padding:20px 14px}main{max-width:620px;margin:auto;background:#fffdf9;border:1px solid #d8d0c5;border-radius:14px;padding:18px}h1{font-size:21px;margin:0 0 12px}p,li{line-height:1.65;font-size:14px}.warning{padding:12px;background:#fff4d8;border-radius:10px}.btn{display:block;width:100%;padding:13px;margin-top:14px;border:0;border-radius:9px;background:#252525;color:white;font-size:15px;font-weight:700}.btn:disabled{opacity:.5}#status{margin-top:14px;font-size:13px;white-space:pre-wrap}
+</style>
+</head>
+<body><main>
+<a href="../../index.html">← ともたよむへ戻る</a>
+<h1>作者管理データベース更新（v2 → v3）</h1>
+<p>作者の親子管理で使う保存領域を、現在の正本DBに追加します。</p>
+<div class="warning"><strong>実行前に確認</strong><br>本棚・作者管理など、ともたよむを開いている他のタブをすべて閉じてください。更新中はページを閉じずに待ってください。作品データや棚データは変更しませんが、IndexedDBの構造バージョンを3へ上げます。</div>
+<ul>
+<li><code>authorGroups</code>：親作者マスター（groupIdを主キー）</li>
+<li><code>authorGroupMembers</code>：子作者の所属関係（memberKeyを主キー、groupIdで検索）</li>
+<li>既存のworks / shelvesの内容は読み書きしません。</li>
+</ul>
+<button class="btn" id="run" type="button">確認してDBをv3へ更新</button>
+<div id="status" role="status">まだ更新していません。</div>
+</main>
+<script>
+"use strict";
+const DB_NAME="tomotaYomuWorksDB";
+const $=id=>document.getElementById(id);
+$("run").addEventListener("click",async()=>{
+ if(!confirm("作者管理用の2ストアを追加し、正本DBをv3へ更新します。作品・棚データは変更しません。続けますか？"))return;
+ const button=$("run");button.disabled=true;$("status").textContent="DBを確認しています…";
+ try{
+  if(!indexedDB.databases)throw new Error("このブラウザでは既存DBの確認に対応していません。");
+  const list=await indexedDB.databases();
+  if(!list.some(x=>x.name===DB_NAME))throw new Error("正本DBが見つかりません。新規DBは作成しません。");
+  const current=await new Promise((resolve,reject)=>{
+   const r=indexedDB.open(DB_NAME);
+   r.onupgradeneeded=()=>{try{r.transaction.abort()}catch(e){};reject(new Error("既存DBの状態を確認できません。"))};
+   r.onsuccess=()=>{const db=r.result;const info={version:db.version,stores:Array.from(db.objectStoreNames)};db.close();resolve(info)};
+   r.onerror=()=>reject(r.error||new Error("DBを開けません"));
+   r.onblocked=()=>reject(new Error("別タブがDBを使用中です。他のともたよむ画面を閉じてください。"));
+  });
+  if(current.version===3&&current.stores.includes("authorGroups")&&current.stores.includes("authorGroupMembers")){
+   $("status").textContent="すでにv3です。追加ストアも確認できました。";return;
+  }
+  if(current.version!==2)throw new Error("想定外のDBバージョンです（現在："+current.version+"）。安全のため停止しました。");
+  if(!current.stores.includes("works")||!current.stores.includes("shelves"))throw new Error("works / shelves が見つかりません。安全のため停止しました。");
+  await new Promise((resolve,reject)=>{
+   const r=indexedDB.open(DB_NAME,3);
+   r.onupgradeneeded=()=>{
+    const db=r.result;
+    if(!db.objectStoreNames.contains("authorGroups"))db.createObjectStore("authorGroups",{keyPath:"groupId"});
+    if(!db.objectStoreNames.contains("authorGroupMembers")){
+     const st=db.createObjectStore("authorGroupMembers",{keyPath:"memberKey"});
+     st.createIndex("groupId","groupId",{unique:false});
+    }
+   };
+   r.onsuccess=()=>{const db=r.result;const ok=db.version===3&&db.objectStoreNames.contains("works")&&db.objectStoreNames.contains("shelves")&&db.objectStoreNames.contains("authorGroups")&&db.objectStoreNames.contains("authorGroupMembers");db.close();if(ok)resolve();else reject(new Error("更新後のDB構造確認に失敗しました。"))};
+   r.onerror=()=>reject(r.error||new Error("DB更新に失敗しました"));
+   r.onblocked=()=>{$("status").textContent="別タブがDBを使用中です。ほかのともたよむ画面を閉じると、更新処理が続行されます。ページは閉じずにお待ちください。";};
+  });
+  $("status").textContent="更新完了：tomotaYomuWorksDB v3\nauthorGroups / authorGroupMembers を確認しました。";
+ }catch(e){$("status").textContent="更新できませんでした：\n"+String(e.message||e);button.disabled=false;}
+});
+</script></body></html>
