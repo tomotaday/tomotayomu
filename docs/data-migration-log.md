@@ -2250,3 +2250,34 @@ iPhoneの読み取り専用ストレージ調査で旧DB `tomotaYomuDB` の残�
 4. 本番DB更新・INDEX本体公開・iPhone実機確認は別工程として記録する。
 
 現時点で本番DB更新は未実施。PR #113は未マージ。
+
+
+## 2026-12-26：作者親子管理用DB v3のiPhone実機移行完了
+
+### 移行前提
+
+- 対象DB：tomotaYomuWorksDB。
+- 移行前：version 2。
+- 移行後：version 3。
+- 追加Object Store：
+  - authorGroups：親作者マスター、keyPath groupId。
+  - authorGroupMembers：子作者の所属関係、keyPath memberKey、非unique index groupId。
+- 移行ページ：tools/author/author-db-upgrade-v3.html。
+- PR #114で移行ページを先行公開し、その後PR #113の作者親子管理本体を公開する段階的手順を採用した。
+
+### iPhone実機での実行結果
+
+- ともたがiPhone Braveで移行ページを開き、実行前の説明・追加ストア・既存 works / shelves を読み書きしない旨を確認。
+- ともたが「確認してDBをv3へ更新」を明示実行。
+- 完了画面に次の内容が表示されたことをスクリーンショットで確認：
+  - 「更新完了：tomotaYomuWorksDB v3」
+  - 「authorGroups / authorGroupMembersを確認しました。」
+- よって、本人端末の正本DB v3移行と追加2ストアの存在確認は完了。
+- 作品データ・棚データを変更しない移行コードの設計、およびPlaywright Chromiumの隔離DBで代表works/shelvesレコード保持を確認した自動テストは別途成功済み。
+
+### 安全性・確認範囲
+
+- 移行ページは既存の works / shelves レコードを移行・書換えする処理ではなく、同一DB内に作者管理用ストアを追加する構造更新。
+- Playwrightの隔離テストでは、works 2件・shelves 1件の代表レコードを更新前後で比較し、保持を確認した。これはiPhone内の全レコードを独立に全件比較したものではない。
+- iPhone実機ではDB v3と追加ストアの完了表示を確認した。画面表示から、全作品・全棚レコードの個別内容を全件照合したとまでは主張しない。
+- DB移行後にPR #113をmainへマージし、作者親子管理機能を公開対象にした。

@@ -1119,3 +1119,45 @@ INDEXと作者関連ページはDB v3を要求する。DB更新ページを公�
 - v2→v3更新、works/shelvesテストレコードの完全保持、追加ストア・index、v3再実行、DB未存在時の新規作成防止を確認。
 - 本番iPhoneのIndexedDBには触れていない。iPhone Braveでの更新・実データ保持確認は別工程として残す。
 - テスト：`tests/author-db-upgrade.spec.cjs`／Workflow：`.github/workflows/author-db-upgrade-browser-test.yml`。
+
+
+## 2026-12-26追記：作者親子管理の公開・実機確認とINDEX細部調整
+
+この追記は、同日付の旧「実装中／未マージ／本番DB未更新」記録を更新する最新状況である。過去の記述は当時の履歴として残すが、現在の状態は本節を優先する。
+
+### 作者親子管理・DB v3
+
+- PR #114「DB v3移行ページを先行公開」を先行マージし、既存v2環境向けの移行ページを先に公開した。
+- ともたがiPhoneのBraveで移行ページを開き、「確認してDBをv3へ更新」を実行。完了画面に「更新完了：tomotaYomuWorksDB v3 authorGroups / authorGroupMembersを確認しました」と表示されたことをスクリーンショットで確認。
+- したがって、本人端末の正本DBはv3へ更新済み。移行ページは authorGroups と authorGroupMembers の作成・確認を完了した。
+- 事前のPlaywright Chromium隔離DBテストでは、works/shelvesの代表レコード保持、追加ストア・index、v3再実行、DB未存在時の新規作成防止を確認済み。iPhoneの全レコードを独立に全件比較したという意味ではない。
+- PR #113「作者の親子管理とDB v3対応」を、実機DB v3更新確認後にmainへマージ。merge commit：409d148079dff96a82785837ae54b56478d6804a。
+- 親作者管理ページで、ともたが複数の親作者を実際に作成して動作確認した。画面には親作者ID（例：AG0001）、表示名・ふりがな、子作者追加、所属中の子作者が表示される。
+
+### 作者管理ページの使いやすさ改善
+
+- PR #115：子作者追加欄に検索を追加。作者名・元の作者名・ふりがな・作者IDで未所属作者を絞り込み、該当人数を表示。merge commit：b67f5d1aca36421c994c96bd95f3aa6373b67f4f。
+- PR #116：親作者カードを折りたたみ可能に変更。閉じた状態では親作者ID・表示名・子作者数を表示し、展開すると親作者情報、子作者検索、所属中の子作者を表示。merge commit：308b66d53cf02d59cae05d526e194d3337803887。
+- 子作者の検索・所属関係の操作は既存の作者グループ保存先を使い、worksの作者・作品情報を複製・変更しない。
+
+### INDEX「作品一覧／作者一覧」切替タブの調整
+
+- PR #117：切替ボタンに本棚タブの共通クラスを適用。ただし既存CSSとの競合が残り、見た目が一致しなかった（初回調整）。
+- PR #118：CSS競合を解消し、本棚タブと同じ選択状態の色・形状に修正。merge commit：8bcd8b2676395e64076b33ff7fadef4790e0b626。
+- PR #119：タブ高さを短縮し、選択中の輪郭と影を強調。merge commit：d0d52b093bdcf9d69c0dff42769edf20e4e61ce5。
+- PR #120：強い輪郭線と影を撤去。選択中の背景を並び替え欄などと同じ明るい --card にし、周囲と同じ --shelf-line で2つのタブ直下を横線でつなぐ。選択中タブの下辺だけ線を隠すミニタブ表現へ変更。merge commit：b3667b72a6e8720b17dc5c3e0a6696761a995b55。
+- PR #120の表示をともたがiPhone実機で確認し、「とてもよくなった」と評価。今回のミニタブ表現を現行の採用デザインとする。
+
+### バージョン・公開確認の境界
+
+- INDEXの画面上バージョン表示は引き続き v4.6.8（今回のタブ・管理画面の調整では表示番号を変更していない）。
+- 各PRのmainマージとGitHub Pagesへの公開成功は別の事実として扱う。PR #120のマージは確認済みだが、この記録作成時点でそのコミットに対応するPagesデプロイ完了ログまでは確認していない。
+- ともたが実機で確認したのは、作者管理の親作者作成・検索欄・折りたたみ、および最終ミニタブの見た目。未確認の操作（例：親作者の削除・解消など）を確認済みと記載しない。
+
+### 関連PR
+
+- [PR #113 作者の親子管理とDB v3対応](https://github.com/tomotaday/tomotayomu/pull/113)
+- [PR #114 DB v3移行ページを先行公開](https://github.com/tomotaday/tomotayomu/pull/114)
+- [PR #115 子作者検索](https://github.com/tomotaday/tomotayomu/pull/115)
+- [PR #116 親作者カード折りたたみ](https://github.com/tomotaday/tomotayomu/pull/116)
+- [PR #117〜120 INDEX切替タブ調整](https://github.com/tomotaday/tomotayomu/pull/120)
