@@ -166,3 +166,16 @@
 - 移行の経緯・照合結果：`data-migration-log.md`
 - ファイル配置：`repository-structure.md`
 - 現在の作業状況：`development-status.md`
+
+
+## 2026-12-26追記：作者の親子管理に伴うDB v3（公開・実機移行前）
+
+- 対象DB：`tomotaYomuWorksDB`。既存version 2からversion 3への更新を予定。
+- v3で追加するObject Store：
+  - `authorGroups`：keyPath `groupId`。親作者の表示名・ふりがな等を保存。
+  - `authorGroupMembers`：keyPath `memberKey`。親作者との所属関係を保存。非unique index `groupId` を追加。
+- 既存の `works` / `shelves` のストア定義・レコードは移行処理から読み書きしない。
+- 更新ページ：`tools/author/author-db-upgrade-v3.html`。既存DBの存在、version 2、`works` / `shelves` の存在を確認してからversion 3を開く。既存DBがない場合は新規作成せず停止する。
+- 更新後は4ストアの存在を確認する。すでにv3で必要ストアが存在する場合は再実行可能。
+- **状態：コード確認済み・実ブラウザ未確認・本番DB未更新。** version 3の設計・コードを、iPhone端末の実データ更新済みと混同しない。
+- INDEXと作者管理関連ページはv3を要求するため、公開時は更新ページを先に案内し、他のともたよむタブを閉じてから更新する手順を明示する。
