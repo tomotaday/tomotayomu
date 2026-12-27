@@ -47,7 +47,7 @@ main{max-width:760px;margin:auto;padding:22px 16px 48px}a{color:#245e8c}h1{font-
 <ol class="flow">
 <li><strong>Nコードを受け取る</strong>：URLの <code>ncode</code> パラメータから取得する。</li>
 <li><strong>作品情報を取得する</strong>：まず全年齢向けAPIを確認し、見つからない場合はR18向けAPIも確認する。</li>
-<li><strong>登録先を調べる</strong>：新DB <code>tomotaYomuWorksDB</code> version 2 の <code>shelves</code> から、通常棚の <code>work_add_target === true</code> を探す。</li>
+<li><strong>登録先を調べる</strong>：新DB <code>tomotaYomuWorksDB</code>（version 2以上）の <code>shelves</code> から、通常棚の <code>work_add_target === true</code> を探す。</li>
 <li><strong>重複を確認する</strong>：新DB <code>works</code> の <code>narou:{Nコード}</code> を確認し、既存作品を重複登録しない。</li>
 <li><strong>新規作品を保存する</strong>：共通作品レコードを新DB <code>works</code> へ保存し、<code>shelfId</code> に登録先を記録する。</li>
 <li><strong>結果を伝えて本棚へ戻る</strong>：結果コード付きで <code>index.html</code> に移動する。</li>
@@ -69,7 +69,7 @@ main{max-width:760px;margin:auto;padding:22px 16px 48px}a{color:#245e8c}h1{font-
 <h2>5. 保存先と安全策</h2>
 <section>
 <ul>
-<li>本棚データの正本はブラウザー内のIndexedDB（DB名 <code>tomotaYomuWorksDB</code>、version 2、Object Store <code>works</code> / <code>shelves</code>）。</li>
+<li>本棚データの正本はブラウザー内のIndexedDB（DB名 <code>tomotaYomuWorksDB</code>、version 2以上、Object Store <code>works</code> / <code>shelves</code>）。登録画面はDBの固定バージョンではなく、必要なObject Storeの存在を確認する。</li>
 <li>登録先は新DB <code>shelves</code> の通常棚に設定された「📥登録先」に従う。該当棚がなければ空の <code>shelfId</code> で登録し、未分類として表示する。</li>
 <li>同じNコードが新DBに既にある場合、新規登録せず既存データを保持する。</li>
 <li>ショートカットはNコードを登録ページへ渡す役割。作品情報の取得・保存は <code>register.html</code> が担当する。</li>
