@@ -1178,7 +1178,7 @@ INDEXと作者関連ページはDB v3を要求する。DB更新ページを公�
 ## 2026-12-27追記：R18作者ふりがな取得経路の実機進展
 
 - iPhoneのBraveからShortcutへ作者URLを渡し、GET時に `Cookie: over18=yes` を付けることでR18作者プロフィールHTMLを取得できることを1人（紺乃 藍／X6052BQ）で確認。本文内に「コンノ アイ」を確認した。
-- 作者管理画面へShortcutの結果を1人分受け取るB方式（プレビュー・作者照合・明示保存・既存値上書き確認）を追加する作業をブランチ `feature/author-kana-shortcut-review` で開始。
+- 作者管理画面へShortcutの結果を1人分受け取るB方式（取得元URL・作者ID・作者名照合、プレビュー・明示保存・既存値上書き確認）を追加する作業をブランチ `feature/author-kana-shortcut-review` で開始。
 - 正本DB・既存項目・既存保存関数を使用し、DB versionやObject Storeは変更しない方針。
 - 現在は実装ブランチ段階。PR・公開・受信後の保存は未確認。本番DBへの書き込みは行っていない。
 - 詳細は `docs/author-kana-handover.md` と `docs/author-management-design.md` を参照。
