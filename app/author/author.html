@@ -302,6 +302,10 @@ async function handleKanaImport(){
     document.getElementById("kanaImportWarning").textContent="保存済みです。既存値の上書きを含め、作品レコード "+verifyRows.length+" 件を確認しました。";
     saveButton.textContent="保存済み";
     await render();
+    if(params.get("return_to")==="lab"){
+     setStatus("✓ 保存・再読込照合成功。R18作者読み仮名ラボへ戻ります…","success");
+     setTimeout(()=>{location.href="./author-kana-lab.html?returned=1&author_id="+encodeURIComponent(id);},1200);
+    }
    }catch(e){setStatus("⚠️ 保存失敗："+e.message+"。保存結果を確認してください。","error");saveButton.disabled=false;}
   };
  }catch(e){
@@ -385,9 +389,10 @@ async function autoFillMissingAuthorWeb(){
 function normalizeKanaName(value){
  const normalized=String(value??"").normalize("NFKC").trim();
  if(!normalized)return "";
- // ひらがな・カタカナ・長音・空白・中黒だけを許可。漢字・英数字・装飾記号は対象外。
- if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FF\s・]+$/u.test(normalized))return "";
- if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FF]/u.test(normalized))return "";
+ // 日本語のかな、ローマ字、空白・中黒・一般的な区切り記号を許可する。
+ // 漢字・数字だけ・絵文字など、読み仮名として不明な文字は受け付けない。
+ if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FFA-Za-z\s・.'’-]+$/u.test(normalized))return "";
+ if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FFA-Za-z]/u.test(normalized))return "";
  return normalized.replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
 }
 function collectNameKanaCandidates(raw){
