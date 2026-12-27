@@ -452,17 +452,17 @@ Shortcutから作者管理ページへ、次のクエリを渡す。
 | パラメータ | 内容 |
 |---|---|
 | `kana_import` | 固定値 `1`（ふりがな受信モード） |
-| `author_id` | なろう作者ID。R18は `X` を含む形式 |
+| `author_id` | なろう作者ID。R18は `X` を含む形式 |\n| `author_url` | 読み仮名を取得した作者ページURL。URL内の作者ID・区分も照合 |
 | `author_type` | `r18` |
 | `author_name` | なろう作者名 |
 | `author_kana` | 取得した読み仮名 |
 
 受信URL例（値はURLエンコードする）：
-`https://tomotaday.github.io/tomotayomu/app/author/author.html?kana_import=1&author_id=X6052BQ&author_type=r18&author_name=紺乃%20藍&author_kana=コンノ%20アイ`
+`https://tomotaday.github.io/tomotayomu/app/author/author.html?kana_import=1&author_id=X6052BQ&author_url=https%3A%2F%2Fxmypage.syosetu.com%2Fx6052bq%2F&author_type=r18&author_name=紺乃%20藍&author_kana=コンノ%20アイ`
 
 ### 保存・上書き安全策
 - 正本DB `tomotaYomuWorksDB.works` の有効ななろう作品を作者ID・R18区分で抽出する。
-- 受信作者名がDB内作者名と一致しない場合は保存ボタンを出さない。
+- 取得元URLから解析した作者ID・R18区分が受信値と一致しない場合は保存ボタンを出さない。受信作者名がDB内作者名と一致しない場合も保存ボタンを出さない。
 - 読み仮名はひらがな・カタカナ・空白・中黒等の許可文字だけを受け付け、既存の正規化関数でひらがなへ統一する。
 - 保存直前にDBを再読込し、作者ID・区分・作者名を再照合する。
 - 明示確認後に既存の `saveAuthorKana()` を呼び、`authorKana`、`authorKanaFirst`、`authorKanaChecked` を更新する。
