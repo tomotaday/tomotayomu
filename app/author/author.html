@@ -330,7 +330,7 @@ async function autoFillMissingAuthorWeb(){
    const g=groups.get(key);
    if(!g.name&&String(w.authorName||"").trim())g.name=String(w.authorName).trim();
    if(String(w.authorUrl||"").trim())g.existingUrl=String(w.authorUrl).trim();
-   g.targets.push(w);
+   if(g.type==="r18"||!String(w.authorUrl||"").trim())g.targets.push(w);
   }
   const updates=[],skipped=[];
   for(const g of groups.values()){
