@@ -24,7 +24,7 @@ main{max-width:760px;margin:auto;padding:22px 16px 48px}a{color:#245e8c}h1{font-
 <ul>
 <li>なろう作品ページからNコードを取り出す。</li>
 <li>登録ページでAPIから作品情報を取得する。</li>
-<li>本棚管理で指定した「📥登録先」へ作品情報を保存する。</li>
+<li>棚リスト上部の「📥 新規作品の登録先」で指定した通常棚へ作品情報を保存する。未指定の場合は未分類へ保存する。</li>
 <li>登録処理が終わると本棚へ自動で戻り、結果メッセージを表示する。</li>
 <li>検索除外作品は通常の登録手順とは別の例外項目として、項目7以降に手動登録の流れを記載。</li>
 </ul>
@@ -70,7 +70,7 @@ main{max-width:760px;margin:auto;padding:22px 16px 48px}a{color:#245e8c}h1{font-
 <section>
 <ul>
 <li>本棚データの正本はブラウザー内のIndexedDB（DB名 <code>tomotaYomuWorksDB</code>、version 2以上、Object Store <code>works</code> / <code>shelves</code>）。登録画面はDBの固定バージョンではなく、必要なObject Storeの存在を確認する。</li>
-<li>登録先は新DB <code>shelves</code> の通常棚に設定された「📥登録先」に従う。該当棚がなければ空の <code>shelfId</code> で登録し、未分類として表示する。</li>
+<li>登録先は棚リスト上部の「📥 新規作品の登録先」で指定する。指定がない場合は空の <code>shelfId</code> で登録し、未分類として表示する。登録先の現在値も同画面に表示する。</li>
 <li>同じNコードが新DBに既にある場合、新規登録せず既存データを保持する。</li>
 <li>ショートカットはNコードを登録ページへ渡す役割。作品情報の取得・保存は <code>register.html</code> が担当する。</li>
 </ul>
