@@ -1184,3 +1184,13 @@ INDEXと作者関連ページはDB v3を要求する。DB更新ページを公�
 - 詳細は `docs/author-kana-handover.md` と `docs/author-management-design.md` を参照。
 
 > 2026-12-27追記：作者情報登録の全年齢/R18運用を整理。全年齢作者は作者登録用ShortcutでURL・作者情報を取り込み、作者管理ページ側のUser API取得でふりがなまで取り込む。R18作者は、まず全年齢作者と同じ作者登録用Shortcutで作者情報・作者ID・作品情報を登録し、続けて別のR18ふりがな取得専用Shortcutを実行する。取得本文をR18作者読み仮名取得ラボで解析・正本DB照合し、作者管理画面で確認・保存する。つまりR18は作者情報登録とふりがな取得のためにShortcutを2回実行する二段構え。R18作者プロフィールURLはXIDから自動生成し、作者管理画面の表記を「作者プロフィール」に統一。既存R18 URLの一括統一機能はPR #128でmainマージ済み、公開後のiPhone実機で表示・操作成功を確認。詳細は[作者ふりがな引継ぎ書](author-kana-handover.md)および[作者管理・読み仮名取得の設計記録](author-management-design.md)を参照。
+
+
+## 2026-12-27追記：R18作者登録Shortcutの実行ページ注意
+
+R18作者はShortcutを2回に分けて実行する。実行ページを取り違えやすいため、URL例（XID：x2940cj）を明記する。
+
+1. **作者ID・作品情報の紐付け**：全年齢作者と共通の作者登録用Shortcutを作者ページ https://xmypage.syosetu.com/x2940cj/?ref=ncodeannounce で実行する。R18 APIで作者情報・作品情報を取得し、正本DBの作品と作者IDを紐付ける。ふりがな登録はこの工程では行わない。
+2. **ふりがな登録**：R18専用ふりがな取得Shortcutをプロフィールページ https://xmypage.syosetu.com/mypage/profile/xid/x2940cj/ で実行する。取得本文をラボで照合し、作者管理画面で確認・保存する。
+
+作者ページ（通常の /x2940cj/ 形式）と、プロフィールページ（/mypage/profile/xid/x2940cj/）は用途が異なる。作者IDの紐付けを先に済ませてから、ふりがな取得へ進む。
