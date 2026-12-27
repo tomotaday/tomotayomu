@@ -11,7 +11,21 @@
 "use strict";const DB_NAME="tomotaYomuWorksDB";const $=id=>document.getElementById(id);
 function canonicalName(v){return String(v??"").normalize("NFKC").trim().replace(/\s+/g," ")}
 function linesOf(raw){return String(raw??"").replace(/\r\n?/g,"\n").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g,"").split("\n").map(s=>s.replace(/^[\s•・]+/u,"").trim()).filter(Boolean)}
-function extract(raw){const lines=linesOf(raw);const login=lines.findIndex(s=>/^ログイン(?:\s|$)/.test(s));if(login<0||!lines[login+1]||!lines[login+2])throw new Error("「ログイン」の直後から読み仮名・作者名を読み取れません。");const kana=lines[login+1],name=lines[login+2];const xid=lines.findIndex(s=>/^XID$/i.test(s));if(xid<0||!lines[xid+1])throw new Error("「XID」と作者IDが見つかりません。");const id=lines[xid+1].toUpperCase();if(!/^X[A-Z0-9]+$/.test(id))throw new Error("XIDの形式が正しくありません："+id);if(!kana||!name||kana.length>80||name.length>120)throw new Error("読み仮名または作者名の形式が不正です。");return{id,name,kana,url:"https://xmypage.syosetu.com/mypage/profile/xid/"+id.toLowerCase()+"/"}}
+function extract(raw){
+ const lines=linesOf(raw),login=lines.findIndex(s=>/^ログイン(?:\\s|$)/.test(s));
+ if(login<0||!lines[login+1]||!lines[login+2])throw new Error("「ログイン」の直後から読み仮名・作者名を読み取れません。");
+ const first=lines[login+1],name=lines[login+2];
+ // R18プロフィールの「表示名（読み仮名）」形式に対応。
+ // 例：イオ（イカワイオリ）／ＩＯ（伊川伊織）
+ const parenthesized=first.match(/^.+?[（(]([^（）()]+)[）)]$/u);
+ const kana=parenthesized?parenthesized[1].trim():first;
+ const xid=lines.findIndex(s=>/^XID$/i.test(s));
+ if(xid<0||!lines[xid+1])throw new Error("「XID」と作者IDが見つかりません。");
+ const id=lines[xid+1].toUpperCase();
+ if(!/^X[A-Z0-9]+$/.test(id))throw new Error("XIDの形式が正しくありません："+id);
+ if(!kana||!name||kana.length>80||name.length>120)throw new Error("読み仮名または作者名の形式が不正です。");
+ return{id,name,kana,url:"https://xmypage.syosetu.com/mypage/profile/xid/"+id.toLowerCase()+"/"};
+}
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("正本DBのバージョンが想定外です。更新は行っていません。"))};r.onsuccess=()=>{const db=r.result;if(db.version<3||!db.objectStoreNames.contains("works")){db.close();reject(new Error("tomotaYomuWorksDB v3 / works が見つかりません。"))}else resolve(db)};r.onerror=()=>reject(r.error||new Error("正本DBを開けません。"))})}
 function readAll(db){return new Promise((resolve,reject)=>{const out=[],r=db.transaction("works","readonly").objectStore("works").openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error("作品データを読み込めません。"))})}
 async function verify(p){const db=await openDB();try{const rows=await readAll(db);const targets=rows.filter(w=>w.site==="narou"&&!w.deletedAt&&String(w.authorId||"").trim().toUpperCase()===p.id&&w.siteData?.isR18===true);if(!targets.length)throw new Error("正本DBに一致するR18作者が見つかりません。作者ID："+p.id);const names=[...new Set(targets.flatMap(w=>[w.authorName,w.writer]).map(canonicalName).filter(Boolean))];if(!names.includes(canonicalName(p.name)))throw new Error("作者名が正本DBと一致しません。取得："+p.name+"／DB："+(names.join("・")||"未登録"));return{count:targets.length}}finally{db.close()}}
