@@ -1,6 +1,6 @@
-/* ともたよむ 作者JSON共通処理 v1.0.0
+/* ともたよむ 作者JSON共通処理 v1.0.1
  * index.html と app/author/author.html で同じ圧縮JSONを生成する。
- * 正本は tomotaYomuWorksDB v2 / works のみ。
+ * 正本は tomotaYomuWorksDB / works。作者管理用Object Store追加後のv3にも対応。
  */
 (function(global){
   "use strict";
@@ -13,7 +13,7 @@
       req.onupgradeneeded=()=>{req.transaction.abort();reject(new Error("新DBの更新が必要なため停止しました"));};
       req.onsuccess=()=>{
         const db=req.result;
-        if(db.version!==2||!db.objectStoreNames.contains("works")){
+        if(![2,3].includes(db.version)||!db.objectStoreNames.contains("works")){
           db.close();reject(new Error("新DBの構造が想定外です"));return;
         }
         resolve(db);
