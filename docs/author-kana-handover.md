@@ -171,3 +171,24 @@
 - R18作者読み仮名取得ラボ：`app/author/author-kana-lab.html`
 - プロフィール本文ペースト・解析ページ：`app/author/author-kana-paste.html`
 
+
+
+## 11. 2026-12-27追記：作者ID紐付けとふりがな登録で実行ページを区別する
+
+R18作者はShortcutを2回実行するが、**同じ作者プロフィール画面で両方を実行するわけではない**。実行するページを間違えやすいため、次のURLを使い分ける。
+
+例：作者ID（XID）x2940cj
+
+1. **作者ID・作品情報の紐付け（先に実行）**
+   - 使用Shortcut：全年齢作者と共通の作者登録用Shortcut
+   - 実行ページ：作者ページ
+   - URL例：https://xmypage.syosetu.com/x2940cj/?ref=ncodeannounce
+   - 目的：R18 APIで作者情報・作者IDと作品情報を取得し、正本DBの作品レコードへ作者を紐付ける。ここではふりがな登録を行わない。
+
+2. **ふりがな登録（紐付け完了後に実行）**
+   - 使用Shortcut：R18作者ふりがな取得専用Shortcut
+   - 実行ページ：作者プロフィールページ
+   - URL例：https://xmypage.syosetu.com/mypage/profile/xid/x2940cj/
+   - 目的：プロフィール本文からふりがなを取得し、R18作者読み仮名取得ラボで照合した後、作者管理画面で確認・保存する。
+
+**重要：作者ID紐付けは /x2940cj/ の作者ページ、ふりがな取得は /mypage/profile/xid/x2940cj/ のプロフィールページで実行する。** URLの取り違えに注意する。
