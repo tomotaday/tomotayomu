@@ -40,6 +40,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
  <div class="kanaImportGrid">
   <span>作者名</span><strong id="kanaImportName">—</strong>
   <span>作者ID</span><strong id="kanaImportId">—</strong>
+  <span>取得元URL</span><strong id="kanaImportUrl">—</strong>
   <span>区分</span><strong id="kanaImportType">—</strong>
   <span>現在の登録値</span><strong id="kanaImportCurrent">—</strong>
   <span>今回の取得値</span><strong id="kanaImportIncoming">—</strong>
@@ -241,6 +242,7 @@ async function handleKanaImport(){
  // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。
  const payload={
   authorId:params.get("author_id")||"",
+  authorUrl:params.get("author_url")||"",
   authorType:params.get("author_type")||"",
   authorName:params.get("author_name")||"",
   authorKana:params.get("author_kana")||""
@@ -255,11 +257,14 @@ async function handleKanaImport(){
   const kana=normalizeKanaName(payload.authorKana);
   if(type!=="r18")throw new Error("現在の受信テストはR18作者専用です。");
   if(!/^X[A-Z0-9]+$/.test(id))throw new Error("作者IDの形式が正しくありません。");
+  const sourceInfo=parseAuthor(payload.authorUrl);
+  if(!sourceInfo||sourceInfo.type!=="r18"||sourceInfo.id.toUpperCase()!==id)throw new Error("取得元URLの作者ID・R18区分が受信作者IDと一致しません。");
   if(!canonicalAuthorName(payload.authorName))throw new Error("作者名が空です。");
   if(!kana)throw new Error("読み仮名が空、または使用できない文字を含んでいます。");
   const state=await inspectKanaImportTarget(id,type,payload.authorName);
   document.getElementById("kanaImportName").textContent=payload.authorName;
   document.getElementById("kanaImportId").textContent=id;
+  document.getElementById("kanaImportUrl").textContent=sourceInfo.url;
   document.getElementById("kanaImportType").textContent="R18";
   document.getElementById("kanaImportCurrent").textContent=state.current.length?state.current.join(" ／ "):"未登録";
   document.getElementById("kanaImportIncoming").textContent=kana;
