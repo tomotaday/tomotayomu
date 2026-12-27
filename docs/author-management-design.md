@@ -452,7 +452,8 @@ Shortcutから作者管理ページへ、次のクエリを渡す。
 | パラメータ | 内容 |
 |---|---|
 | `kana_import` | 固定値 `1`（ふりがな受信モード） |
-| `author_id` | なろう作者ID。R18は `X` を含む形式 |\n| `author_url` | 読み仮名を取得した作者ページURL。URL内の作者ID・区分も照合 |
+| `author_id` | なろう作者ID。R18は `X` を含む形式 |
+| `author_url` | 読み仮名を取得した作者ページURL。URL内の作者ID・区分も照合 |
 | `author_type` | `r18` |
 | `author_name` | なろう作者名 |
 | `author_kana` | 取得した読み仮名 |
