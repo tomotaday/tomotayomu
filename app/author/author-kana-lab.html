@@ -24,11 +24,20 @@ a{color:#176b2c}
 <p class="sub">読み取り専用・試験版 v0.1.0</p>
 <div class="note">このページは本番DBを読み取るだけです。作者情報の保存・変更・削除は一切行いません。</div>
 <div class="card">
- <div class="stat"><span class="pill">DB：tomotaYomuWorksDB v2</span><span class="pill" id="status">読込待ち</span></div>
+ <div class="stat"><span class="pill">DB：tomotaYomuWorksDB v<span id="dbVersion">—</span></span><span class="pill" id="status">読込待ち</span></div>
  <div class="stat" style="margin-top:9px"><span class="pill">R18作者：<b id="total">--</b></span><span class="pill">読み仮名未登録：<b id="missing">--</b></span></div>
  <button id="reload">作者一覧を読み込む</button>
  <p class="muted">作者ID単位で集約します。同じ作者の作品が複数あっても1人として数えます。</p>
 </div>
+<section id="receivePanel" class="card" style="display:none;border:2px solid #b8d9c2;background:#f4fbf5" aria-live="polite">
+ <strong>📥 Shortcut取得結果の受信</strong>
+ <p id="receiveStatus" class="muted">受信した作者ページ本文を確認しています。</p>
+ <div class="item"><strong>作者ID</strong><div id="receiveId">—</div></div>
+ <div class="item"><strong>作者名</strong><div id="receiveName">—</div></div>
+ <div class="item"><strong>読み仮名</strong><div id="receiveKana">—</div></div>
+ <p class="muted" id="receiveDetail">この段階ではDBを書き換えません。</p>
+ <button id="receiveContinue" disabled>作者管理の確認・保存画面へ進む</button>
+</section>
 <div class="card">
  <strong>取得対象の出力</strong>
  <p class="muted">読み仮名未登録のR18作者について、Shortcutへ渡すためのURL一覧・JSONを作成します。</p>
@@ -53,11 +62,65 @@ const $=id=>document.getElementById(id);
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("DBのバージョンが想定外です。更新は行っていません。"))};r.onsuccess=()=>{const db=r.result;if(db.version<3||!db.objectStoreNames.contains("works")){db.close();reject(new Error("tomotaYomuWorksDB v3 / works が見つかりません。"))}else resolve(db)};r.onerror=()=>reject(r.error||new Error("DBを開けません。"))})}
 function readAll(db){return new Promise((resolve,reject)=>{const out=[],r=db.transaction("works","readonly").objectStore("works").openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error("作品データを読めません。"))})}
 function render(){const q=$("search").value.trim().toLowerCase();const rows=targets.filter(x=>(x.authorName+" "+x.authorId).toLowerCase().includes(q));$("list").innerHTML=rows.length?rows.map(x=>'<div class="item"><strong>'+escapeHtml(x.authorName||"作者名未登録")+'</strong><div class="muted">ID：'+escapeHtml(x.authorId)+' ｜ '+x.workCount+'作品</div><div><a href="'+escapeHtml(x.authorUrl)+'" target="_blank" rel="noopener">作者ページを開く</a></div></div>').join(""):'<p class="muted">該当する作者はいません。</p>'}
+function parseAuthorPageText(raw){
+ const lines=String(raw??"").replace(/\r\n?/g,"\n").replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g,"").split("\n").map(s=>s.replace(/^[\s•・]+/u,"").trim()).filter(Boolean);
+ const loginIndex=lines.findIndex(s=>/^ログイン(?:\s|$)/.test(s));
+ if(loginIndex<0)throw new Error("本文から「ログイン」の位置を確認できません。取得したテキストを確認してください。");
+ const candidates=lines.slice(loginIndex+1,loginIndex+5);
+ if(candidates.length<2)throw new Error("ログイン表示の後に作者の読み仮名・作者名が見つかりません。");
+ return {authorKana:candidates[0],authorName:candidates[1]};
+}
+function parseR18AuthorUrl(value){
+ const s=String(value??"").trim();
+ const m=s.match(/^https?:\/\/(?:www\.)?xmypage\.syosetu\.com\/(x[a-z0-9]+)\/?(?:[?#].*)?$/i);
+ return m?{authorId:m[1].toUpperCase(),authorUrl:"https://xmypage.syosetu.com/"+m[1].toLowerCase()+"/"}:null;
+}
+async function handleShortcutTextImport(){
+ const params=new URLSearchParams(location.search);
+ if(params.get("kana_text_import")!=="1")return;
+ const panel=$("receivePanel");panel.style.display="block";
+ const status=$("receiveStatus"),button=$("receiveContinue");
+ const sourceUrl=params.get("author_url")||"",rawText=params.get("author_text")||"";
+ history.replaceState({},document.title,location.pathname);
+ try{
+  if(!rawText)throw new Error("作者ページ本文が空です。");
+  if(rawText.length>200000)throw new Error("受信本文が上限（200,000文字）を超えています。");
+  const source=parseR18AuthorUrl(sourceUrl);
+  if(!source)throw new Error("取得元URLがR18作者ページの形式ではありません。");
+  const parsed=parseAuthorPageText(rawText);
+  const db=await openDB();
+  let authorRows;
+  try{
+   const all=await readAll(db);
+   authorRows=all.filter(w=>w.site==="narou"&&!w.deletedAt&&String(w.authorId||"").trim().toUpperCase()===source.authorId&&w.siteData?.isR18===true);
+  }finally{db.close();}
+  if(!authorRows.length)throw new Error("正本DBに一致するR18作者が見つかりません。作者ID："+source.authorId);
+  const dbNames=[...new Set(authorRows.map(w=>String(w.authorName||"").trim()).filter(Boolean))];
+  if(!dbNames.some(n=>n.normalize("NFKC").replace(/\s+/g," ").trim()===parsed.authorName.normalize("NFKC").replace(/\s+/g," ").trim()))throw new Error("取得した作者名が正本DBと一致しません。取得："+parsed.authorName+"／DB："+dbNames.join("・"));
+  $("receiveId").textContent=source.authorId;
+  $("receiveName").textContent=parsed.authorName;
+  $("receiveKana").textContent=parsed.authorKana;
+  $("receiveDetail").textContent="作者ID・作者名を正本DBと照合しました。まだ保存していません。";
+  status.textContent="✓ ページ本文の解析と正本DB照合に成功しました。";
+  button.disabled=false;
+  button.onclick=()=>{
+   const next=new URL("../../app/author/author.html",location.href);
+   next.searchParams.set("kana_import","1");
+   next.searchParams.set("author_id",source.authorId);
+   next.searchParams.set("author_url",source.authorUrl);
+   next.searchParams.set("author_type","r18");
+   next.searchParams.set("author_name",parsed.authorName);
+   next.searchParams.set("author_kana",parsed.authorKana);
+   location.href=next.href;
+  };
+ }catch(e){status.textContent="⚠️ 受信・照合できません："+e.message;$("receiveDetail").textContent="保存画面へは進めません。本文や作者URLを確認してください。";}
+}
 function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-async function load(){ $("reload").disabled=true;$("status").textContent="読込中…";try{const db=await openDB();const rows=await readAll(db);db.close();const groups=new Map();for(const w of rows){if(w.site!=="narou"||w.deletedAt||w.siteData?.isR18!==true)continue;const id=String(w.authorId||"").trim();if(!id)continue;const key=id;if(!groups.has(key))groups.set(key,{authorId:id,authorName:String(w.authorName||"").trim(),authorUrl:String(w.authorUrl||"").trim(),authorKana:String(w.authorKana||"").trim(),workCount:0});const g=groups.get(key);g.workCount++;if(!g.authorName&&w.authorName)g.authorName=String(w.authorName).trim();if(!g.authorUrl&&w.authorUrl)g.authorUrl=String(w.authorUrl).trim();if(!g.authorKana&&w.authorKana)g.authorKana=String(w.authorKana).trim()}
+async function load(){ $("reload").disabled=true;$("status").textContent="読込中…";try{const db=await openDB();$("dbVersion").textContent=db.version;const rows=await readAll(db);db.close();const groups=new Map();for(const w of rows){if(w.site!=="narou"||w.deletedAt||w.siteData?.isR18!==true)continue;const id=String(w.authorId||"").trim();if(!id)continue;const key=id;if(!groups.has(key))groups.set(key,{authorId:id,authorName:String(w.authorName||"").trim(),authorUrl:String(w.authorUrl||"").trim(),authorKana:String(w.authorKana||"").trim(),workCount:0});const g=groups.get(key);g.workCount++;if(!g.authorName&&w.authorName)g.authorName=String(w.authorName).trim();if(!g.authorUrl&&w.authorUrl)g.authorUrl=String(w.authorUrl).trim();if(!g.authorKana&&w.authorKana)g.authorKana=String(w.authorKana).trim()}
 targets=[...groups.values()].filter(x=>!x.authorKana).map(x=>({...x,authorUrl:x.authorUrl||"https://xmypage.syosetu.com/"+x.authorId.toLowerCase()+"/"})).sort((a,b)=>a.authorId.localeCompare(b.authorId));$("total").textContent=groups.size;$("missing").textContent=targets.length;$("status").textContent="読込完了";$("exportStatus").textContent="対象 "+targets.length+"人。作者URLとJSONをコピーできます。";$("copyUrls").disabled=!targets.length;$("copyJson").disabled=!targets.length;const payload={schema_version:1,source:"tomotaYomuWorksDB.works",read_only:true,created_at:new Date().toISOString(),authors:targets.map(x=>({author_id:x.authorId,author_name:x.authorName,author_url:x.authorUrl,work_count:x.workCount}))};$("preview").textContent=JSON.stringify(payload,null,2);render()}catch(e){$("status").textContent="読込失敗";$("list").textContent=e.message;$("exportStatus").textContent=e.message}finally{$("reload").disabled=false}}
 async function copy(text){try{await navigator.clipboard.writeText(text);$("exportStatus").textContent="コピーしました。"}catch(e){$("exportStatus").textContent="コピーできませんでした。ページをBraveで開き直してください。"}}
 $("reload").onclick=load;$("search").oninput=render;$("copyUrls").onclick=()=>copy(targets.map(x=>x.authorUrl).join("\n"));$("copyJson").onclick=()=>copy($("preview").textContent);
+handleShortcutTextImport();
 load();
 </script>
 </body>
