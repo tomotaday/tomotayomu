@@ -109,7 +109,7 @@
 
 ### 受信・保存の新方針
 - Shortcutは作者ページ取得・読み仮名抽出を担当し、ともたよむ作者管理画面へURLクエリで1人分の結果を渡す。
-- 受信パラメータ：`kana_import=1`、`author_id`、`author_type`、`author_name`、`author_kana`。
+- 受信パラメータ：`kana_import=1`、`author_id`、`author_url`、`author_type`、`author_name`、`author_kana`。取得元URLから抽出した作者ID・R18区分も照合する。
 - 初期版はB方式。受信後に作者ID・R18区分・作者名を正本DBの `works` と照合し、現在のふりがなと取得値をプレビューする。保存ボタンと最終確認を経て初めて既存保存関数へ渡す。
 - 既存ふりがながある場合も、現在値を表示して明示確認後に上書き可能。保存先は既存の `authorKana`、`authorKanaFirst`、`authorKanaChecked` のみ。DB version・store追加なし。
 - 保存後は対象作者の有効なR18作品レコードを再読込し、3項目を照合する。
