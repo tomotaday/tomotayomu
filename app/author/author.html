@@ -17,6 +17,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 .authorSync{margin-top:12px}.authorSync h2{font-size:17px}.authorSync .stat{margin:8px 0}.authorSync button{background:#176b2c;color:white;font-weight:600;padding:12px 14px}.authorSync button:disabled{opacity:.55}.authorSync .meta{margin:8px 0;color:#555}
 .authorName{font-weight:600}.authorId{font-family:ui-monospace,monospace;font-size:13px;color:#555}
 .workLine{font-size:13px;padding:4px 0;border-top:1px solid #eee}.small{font-size:12px;color:#777}.authorTools{margin-top:10px;padding:10px;background:#fafafa;border-radius:9px}.authorTools label{display:block;font-size:12px;color:#666;margin:6px 0 3px}.authorManageName{font-weight:600;font-size:15px;margin-bottom:4px}.authorTools input{box-sizing:border-box;width:100%;padding:8px;border:1px solid #ccc;border-radius:7px;font-size:14px}.authorWeb{display:inline-block;margin:3px 0 7px}.kanaSave,.kanaNext{margin-top:7px;padding:7px 10px;font-size:13px}.kanaNext{margin-left:6px}.kanaStatus{font-size:12px;color:#176b2c;margin-left:6px}
+.kanaImport{border:2px solid #b8d9c2;background:#f4fbf5}.kanaImportGrid{display:grid;grid-template-columns:105px 1fr;gap:7px;font-size:14px;margin:10px 0}.kanaImportGrid strong{overflow-wrap:anywhere}.kanaImport button{background:#176b2c;color:#fff;font-weight:600}.kanaImport button:disabled{opacity:.45}.kanaImport .warning{color:#9a5b00}.kanaImport .error{color:#b42318}.kanaImport .success{color:#176b2c}
 </style>
 </head>
 <body>
@@ -33,6 +34,24 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 </div>
 
 <div id="notice" class="notice">作者ページURLを受け取ると、全年齢・R18を自動判定して登録します。</div>
+<section id="kanaImportPanel" class="card kanaImport" style="display:none" aria-live="polite">
+ <h2 style="margin-top:0">📥 作者ふりがな受信・確認</h2>
+ <p id="kanaImportStatus">Shortcutから受信した内容を確認しています。</p>
+ <div class="kanaImportGrid">
+  <span>作者名</span><strong id="kanaImportName">—</strong>
+  <span>作者ID</span><strong id="kanaImportId">—</strong>
+  <span>取得元URL</span><strong id="kanaImportUrl">—</strong>
+  <span>区分</span><strong id="kanaImportType">—</strong>
+  <span>現在の登録値</span><strong id="kanaImportCurrent">—</strong>
+  <span>今回の取得値</span><strong id="kanaImportIncoming">—</strong>
+ </div>
+ <p id="kanaImportWarning" class="small"></p>
+ <div class="stat">
+  <button id="kanaImportSave" type="button" disabled>確認して保存・上書き</button>
+  <button id="kanaImportClose" type="button">閉じる</button>
+ </div>
+ <p class="small">この画面は確認後に手動保存します。作者ID・区分・作者名を照合し、保存直前にも正本DBを再確認します。</p>
+</section>
 <div id="authorDiagnostic" class="card" style="display:none;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.55" aria-live="polite"></div>
 <div class="stat summaryStat">
 <div class="badge">作者ID付き作品：<span id="linkedCount">--</span></div>
@@ -195,6 +214,101 @@ async function saveAuthorKana(authorId,authorType,kana){
  const id=String(authorId||"").trim(),value=kanaToHiragana(kana);
  if(!id)return;
  await writeAuthorFields(id,authorType,{authorKana:value,authorKanaFirst:value.charAt(0),authorKanaChecked:true});
+}
+
+function canonicalAuthorName(value){
+ return String(value??"").normalize("NFKC").trim().replace(/\s+/g," ");
+}
+async function inspectKanaImportTarget(authorId,authorType,authorName){
+ const id=String(authorId||"").trim().toUpperCase(),type=String(authorType||"");
+ if(!/^X[A-Z0-9]+$/.test(id)||type!=="r18")throw new Error("R18作者IDまたは区分が不正です。");
+ const db=await openDB();
+ try{
+  const raw=await readAll(db,"works");
+  const targets=raw.filter(w=>w.site==="narou"&&!w.deletedAt&&String(w.authorId||"").trim().toUpperCase()===id&&w.siteData?.isR18===true);
+  if(!targets.length)throw new Error("正本DBに一致するR18作者の作品がありません。先に作者登録を確認してください。");
+  const expectedName=canonicalAuthorName(authorName);
+  const dbNames=[...new Set(targets.flatMap(w=>[w.authorName,w.writer]).map(canonicalAuthorName).filter(Boolean))];
+  if(!expectedName||!dbNames.includes(expectedName))throw new Error("受信した作者名が正本DBの作者名と一致しません。DB側："+(dbNames.join(" / ")||"作者名なし"));
+  const current=[...new Set(targets.map(w=>String(w.authorKana||"").trim()).filter(Boolean))];
+  return {count:targets.length,dbNames,current,checkedCount:targets.filter(w=>w.authorKanaChecked===true).length};
+ }finally{db.close();}
+}
+async function handleKanaImport(){
+ const params=new URLSearchParams(location.search);
+ if(params.get("kana_import")!=="1")return false;
+ const panel=document.getElementById("kanaImportPanel"),status=document.getElementById("kanaImportStatus");
+ panel.style.display="block";
+ // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。
+ const payload={
+  authorId:params.get("author_id")||"",
+  authorUrl:params.get("author_url")||"",
+  authorType:params.get("author_type")||"",
+  authorName:params.get("author_name")||"",
+  authorKana:params.get("author_kana")||""
+ };
+ history.replaceState({},document.title,location.pathname);
+ const setStatus=(message,kind="")=>{status.textContent=message;status.className=kind;};
+ document.getElementById("kanaImportClose").onclick=()=>{panel.style.display="none";};
+ const saveButton=document.getElementById("kanaImportSave");
+ saveButton.disabled=true;
+ try{
+  const id=payload.authorId.trim().toUpperCase(),type=payload.authorType.trim();
+  const kana=normalizeKanaName(payload.authorKana);
+  if(type!=="r18")throw new Error("現在の受信テストはR18作者専用です。");
+  if(!/^X[A-Z0-9]+$/.test(id))throw new Error("作者IDの形式が正しくありません。");
+  const sourceInfo=parseAuthor(payload.authorUrl);
+  if(!sourceInfo||sourceInfo.type!=="r18"||sourceInfo.id.toUpperCase()!==id)throw new Error("取得元URLの作者ID・R18区分が受信作者IDと一致しません。");
+  if(!canonicalAuthorName(payload.authorName))throw new Error("作者名が空です。");
+  if(!kana)throw new Error("読み仮名が空、または使用できない文字を含んでいます。");
+  const state=await inspectKanaImportTarget(id,type,payload.authorName);
+  document.getElementById("kanaImportName").textContent=payload.authorName;
+  document.getElementById("kanaImportId").textContent=id;
+  document.getElementById("kanaImportUrl").textContent=sourceInfo.url;
+  document.getElementById("kanaImportType").textContent="R18";
+  document.getElementById("kanaImportCurrent").textContent=state.current.length?state.current.join(" ／ "):"未登録";
+  document.getElementById("kanaImportIncoming").textContent=kana;
+  const warning=document.getElementById("kanaImportWarning");
+  if(state.current.length){
+   warning.textContent="既存のふりがなが登録されています。保存すると、対象作者の全作品 "+state.count+" 件を今回の値で上書きします。";
+   warning.className="small warning";
+  }else{
+   warning.textContent="既存のふりがなはありません。対象作者の全作品 "+state.count+" 件に新しく保存します。";
+   warning.className="small";
+  }
+  saveButton.disabled=false;
+  setStatus("✓ 作者ID・区分・作者名の照合に成功しました。内容を確認してください。","success");
+  saveButton.onclick=async()=>{
+   saveButton.disabled=true;
+   try{
+    const latest=await inspectKanaImportTarget(id,type,payload.authorName);
+    const latestCurrent=latest.current.length?latest.current.join(" ／ "):"未登録";
+    const action=latest.current.length?"既存値を上書き":"新規登録";
+    const message="作者："+payload.authorName+"（"+id+" / R18）\n現在："+latestCurrent+"\n今回："+kana+"\n\n"+action+"します。よろしいですか？";
+    if(!window.confirm(message)){setStatus("保存をキャンセルしました。DBに変更はありません。");saveButton.disabled=false;return;}
+    await saveAuthorKana(id,type,kana);
+    await inspectKanaImportTarget(id,type,payload.authorName);
+    const db=await openDB();
+    let verifyRows;
+    try{
+     const all=await readAll(db,"works");
+     verifyRows=all.filter(w=>w.site==="narou"&&!w.deletedAt&&String(w.authorId||"").trim().toUpperCase()===id&&w.siteData?.isR18===true);
+    }finally{db.close();}
+    const expected=kanaToHiragana(kana);
+    const mismatches=verifyRows.filter(w=>String(w.authorKana||"")!==expected||String(w.authorKanaFirst||"")!==expected.charAt(0)||w.authorKanaChecked!==true);
+    if(mismatches.length)throw new Error("保存後照合で不一致が "+mismatches.length+" 件あります。");
+    setStatus("✓ 保存・再読込照合成功："+verifyRows.length+"作品に「"+expected+"」を保存しました。","success");
+    document.getElementById("kanaImportCurrent").textContent=expected;
+    document.getElementById("kanaImportWarning").textContent="保存済みです。既存値の上書きを含め、作品レコード "+verifyRows.length+" 件を確認しました。";
+    saveButton.textContent="保存済み";
+    await render();
+   }catch(e){setStatus("⚠️ 保存失敗："+e.message+"。保存結果を確認してください。","error");saveButton.disabled=false;}
+  };
+ }catch(e){
+  setStatus("⚠️ 受信データを採用できません："+e.message,"error");
+  document.getElementById("kanaImportWarning").textContent="保存ボタンは無効です。作者ID・区分・作者名・読み仮名を確認してください。";
+ }
+ return true;
 }
 async function autoFillMissingAuthorWeb(){
  const status=document.getElementById("autoFillAuthorWebStatus");
@@ -574,9 +688,10 @@ document.getElementById("launchAtomUpdate").addEventListener("click",()=>{
 (async()=>{
   try{
     await render();
+    const kanaImportMode=await handleKanaImport();
     await handleIncoming();
     try{
-      const kanaResult=await fetchNormalKanas();
+      const kanaResult=kanaImportMode?{target:0,updated:0,missing:0}:await fetchNormalKanas();
       await render();
       if(kanaResult.target && kanaResult.missing){
         document.getElementById("notice").textContent="⚠️ 全年齢ふりがな：取得できなかった作者 "+kanaResult.missing+"人が未登録のままです。";
