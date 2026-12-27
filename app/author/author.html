@@ -216,7 +216,7 @@ async function saveAuthorKana(authorId,authorType,kana){
 }
 
 function canonicalAuthorName(value){
- return String(value??"").normalize("NFKC").trim().replace(/\\s+/g," ");
+ return String(value??"").normalize("NFKC").trim().replace(/\s+/g," ");
 }
 async function inspectKanaImportTarget(authorId,authorType,authorName){
  const id=String(authorId||"").trim().toUpperCase(),type=String(authorType||"");
