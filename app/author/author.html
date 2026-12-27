@@ -70,8 +70,8 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <p class="small">作者の年齢区分・作者ID・作者WEBと、各作品URLを確認・修正します。</p>
 </div>
 <div class="card">
-<button id="autoFillAuthorWeb" type="button">🌐 未登録の作者WEBを一括補完</button>
-<p id="autoFillAuthorWebStatus" class="small">作者IDと全年齢・R18区分からURLを生成します。既存URLは上書きしません。</p>
+<button id="autoFillAuthorWeb" type="button">🌐 R18作者プロフィールURLを一括統一</button>
+<p id="autoFillAuthorWebStatus" class="small">なろうR18作者のURLを、XIDから生成した「作者プロフィール」に統一します。既存URLも置き換えます。全年齢作者のURLは変更しません。</p>
 </div>
 <div class="card">
 <button id="autoFillKanaFromName" type="button">🔤 かなだけの作者名から読み仮名を自動補完</button>
@@ -171,7 +171,7 @@ async function render(){
   const groups=new Map();
   linkedRows.forEach(a=>{
     const id=String(a.authorId).trim(),authorType=a.siteData?.isR18===true?"r18":"normal",key=authorType+":"+id;
-    if(!groups.has(key))groups.set(key,{id,authorType,key,domKey:authorType+"_"+id.replace(/[^a-z0-9_-]/gi,"_"),type:authorType==="r18"?"R18":"全年齢",name:a.authorName||a.writer||"作者名不明",manageName:a.authorManageName||a.authorName||a.writer||"作者名不明",url:a.authorUrl||"",kana:a.authorKana||"",ns:[]});
+    if(!groups.has(key))groups.set(key,{id,authorType,key,domKey:authorType+"_"+id.replace(/[^a-z0-9_-]/gi,"_"),type:authorType==="r18"?"R18":"全年齢",name:a.authorName||a.writer||"作者名不明",manageName:a.authorManageName||a.authorName||a.writer||"作者名不明",url:authorType==="r18"?"https://xmypage.syosetu.com/mypage/profile/xid/"+id.toLowerCase()+"/":(a.authorUrl||""),kana:a.authorKana||"",ns:[]});
     const g=groups.get(key);
     if(!g.url&&a.authorUrl)g.url=a.authorUrl;
     if(!g.kana&&a.authorKana)g.kana=a.authorKana;
@@ -193,7 +193,7 @@ async function render(){
           : '<div class="workLine">'+esc(n)+' <span class="small">作品マスター外</span></div>';}).join("");
         const dk=esc(g.domKey),aid=esc(g.id),atype=esc(g.authorType);
         const attrs=' data-author-id="'+aid+'" data-author-type="'+atype+'"';
-        const web=(g.url?'<a class="authorWeb" href="'+esc(g.url)+'" target="_blank" rel="noopener">🌐 作者WEBを開く</a>':'<div class="small">🌐 作者WEB：未登録</div>')+'<label for="authorWeb_'+dk+'">作者WEB URLを登録・変更</label><input id="authorWeb_'+dk+'" class="authorWebInput"'+attrs+' value="'+esc(g.url)+'" placeholder="https://mypage.syosetu.com/作者ID/ または https://xmypage.syosetu.com/x作者ID/"><button type="button" class="authorWebSave"'+attrs+'>URLを保存</button><span id="authorWebStatus_'+dk+'" class="kanaStatus"></span>';
+        const web=g.authorType==="r18"?'<a class="authorWeb" href="'+esc(g.url)+'" target="_blank" rel="noopener">🌐 作者プロフィールを開く</a><div class="small">XIDから自動生成</div>':(g.url?'<a class="authorWeb" href="'+esc(g.url)+'" target="_blank" rel="noopener">🌐 作者WEBを開く</a>':'<div class="small">🌐 作者WEB：未登録</div>')+(g.authorType==="r18"?"":'<label for="authorWeb_'+dk+'">作者WEB URLを登録・変更</label><input id="authorWeb_'+dk+'" class="authorWebInput"'+attrs+' value="'+esc(g.url)+'" placeholder="https://mypage.syosetu.com/作者ID/"><button type="button" class="authorWebSave"'+attrs+'>URLを保存</button><span id="authorWebStatus_'+dk+'" class="kanaStatus"></span>');
         const tools='<div class="authorTools">'+web+'<div class="authorManageName">作者管理名：'+esc(g.manageName)+'</div><label for="manageName_'+dk+'">作者管理名を変更</label><input id="manageName_'+dk+'" class="manageNameInput"'+attrs+' value="'+esc(g.manageName)+'" placeholder="作者IDを管理する名前"><button type="button" class="manageNameSave"'+attrs+'>名前を保存</button><span id="manageNameStatus_'+dk+'" class="kanaStatus"></span><label for="kana_'+dk+'">ふりがな</label><input id="kana_'+dk+'" class="kanaInput"'+attrs+' value="'+esc(g.kana)+'" placeholder="作者名のふりがなを入力"><button type="button" class="kanaSave"'+attrs+'>保存</button><button type="button" class="kanaNext"'+attrs+'>保存して次へ ▶</button><span id="kanaStatus_'+dk+'" class="kanaStatus"></span></div>';
         const kanaText=g.kana?'<span class="small">｜'+esc(g.kana)+'</span>':'';
         return '<details class="authorBlock"><summary><span class="authorName">'+esc(g.manageName)+'</span>'+kanaText+'　<span class="authorId">'+esc(g.id)+'</span>　'+g.type+'　'+g.ns.length+'作品</summary><div style="margin-top:8px">'+tools+items+'</div></details>';
@@ -330,17 +330,16 @@ async function autoFillMissingAuthorWeb(){
    const g=groups.get(key);
    if(!g.name&&String(w.authorName||"").trim())g.name=String(w.authorName).trim();
    if(String(w.authorUrl||"").trim())g.existingUrl=String(w.authorUrl).trim();
-   else g.targets.push(w);
+   g.targets.push(w);
   }
   const updates=[],skipped=[];
   for(const g of groups.values()){
    if(!g.targets.length)continue;
    let url=g.existingUrl,reason="";
-   if(!url){
-    if(g.type==="normal"&&/^\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
-    else if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/x"+g.id.replace(/^x/i,"").toLowerCase()+"/";
-    else reason=g.type==="normal"?"全年齢作者IDが数字のみの形式ではありません":"R18作者IDが英数字のみの形式ではありません";
-   }
+   if(g.type==="r18"&&/^x?[a-z0-9]+$/i.test(g.id))url="https://xmypage.syosetu.com/mypage/profile/xid/"+g.id.toLowerCase()+"/";
+   else if(g.type==="normal"&&!url&&/^\d+$/.test(g.id))url="https://mypage.syosetu.com/"+g.id+"/";
+   else if(g.type==="normal"&&!url)reason="全年齢作者IDが数字のみの形式ではありません";
+   else if(g.type==="r18")reason="R18作者IDが英数字のみの形式ではありません";
    if(reason){skipped.push({...g,reason});continue;}
    g.targets.forEach(w=>updates.push({...w,authorUrl:url}));
   }
@@ -352,7 +351,7 @@ async function autoFillMissingAuthorWeb(){
    });
   }
   db.close();db=null;
-  status.textContent="完了：作者WEBを"+updates.length+"作品に補完しました。形式不明でスキップ："+skipped.length+"作者。既存URLは上書きしていません。";
+  status.textContent="完了：R18作者プロフィールURLを含む作者URLを"+updates.length+"作品に統一・補完しました。形式不明でスキップ："+skipped.length+"作者。R18作者の既存URLはプロフィール形式に置き換えました。";
   let detail=document.getElementById("autoFillAuthorWebSkipped");
   if(!detail){
    detail=document.createElement("details");
