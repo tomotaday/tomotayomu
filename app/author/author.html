@@ -99,7 +99,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 
 <script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.23";
+const VERSION="3.1.0.24";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -236,7 +236,8 @@ async function handleKanaImport(){
  const params=new URLSearchParams(location.search);
  if(params.get("kana_import")!=="1")return false;
  const panel=document.getElementById("kanaImportPanel"),status=document.getElementById("kanaImportStatus"); panel.style.display="block";
- // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。 const payload={
+ // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。
+ const payload={
   authorId:params.get("author_id")||"",
   authorUrl:params.get("author_url")||"",
   authorType:params.get("author_type")||"",
