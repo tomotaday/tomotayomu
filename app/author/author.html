@@ -99,7 +99,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 
 <script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.24";
+const VERSION="3.1.0.25";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -181,7 +181,7 @@ async function render(){
   const box=document.getElementById("authors");
   if(!groups.size)box.innerHTML='<p class="small">まだ作者IDは登録されていません。</p>';
   else{
-    const buckets=new Map([["あ行",[]],["か行",[]],["さ行",[]],["た行",[]],["な行",[]],["は行",[]],["ま行",[]],["や行",[]],["ら行",[]],["わ行",[]],["🔤 A〜Z",[]],["🔤 読み仮名未登録",[]]]);
+    const buckets=new Map([["あ行",[]],["か行",[]],["さ行",[]],["た行",[]],["な行",[]],["は行",[]],["ま行",[]],["や行",[]],["ら行",[]],["わ行",[]],["🔤 A〜Z",[]],["🔢 数字",[]],["🔤 読み仮名未登録",[]]]);
     [...groups.values()].forEach(g=>buckets.get(kanaGroup(g.kana)).push(g));
     box.innerHTML=[...buckets.entries()].filter(([label,list])=>list.length).map(([label,list])=>{
       list.sort((a,b)=>String(a.kana||"").localeCompare(String(b.kana||""),"ja")||a.name.localeCompare(b.name,"ja"));
@@ -513,6 +513,7 @@ function kanaToHiragana(v){
 function kanaGroup(v){
   const s=kanaToHiragana(v),ch=s.charAt(0);
   if(!ch)return "🔤 読み仮名未登録";
+  if(/^[0-9]/.test(String(v||"").normalize("NFKC").trim()))return "🔢 数字";
   if(/^[a-zA-Z]/.test(String(v||"").trim()))return "🔤 A〜Z";
   const sets=[
     ["あいうえおうぁうぃうぇうぉゔ","あ行"],["かきくけこがぎぐげご","か行"],
