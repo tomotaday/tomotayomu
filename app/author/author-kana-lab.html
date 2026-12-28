@@ -122,7 +122,14 @@ targets=[...groups.values()].filter(x=>!x.authorKana).map(x=>({...x,authorUrl:"h
 async function copy(text){try{await navigator.clipboard.writeText(text);$("exportStatus").textContent="コピーしました。"}catch(e){$("exportStatus").textContent="コピーできませんでした。ページをBraveで開き直してください。"}}
 $("reload").onclick=load;$("search").oninput=render;$("copyUrls").onclick=()=>copy(targets.map(x=>x.authorUrl).join("\n"));$("copyJson").onclick=()=>copy($("preview").textContent);
 handleShortcutTextImport();
-load();
+const returnParams=new URLSearchParams(location.search);
+const returnedAuthorId=(returnParams.get("returned")==="1"?(returnParams.get("author_id")||"").toUpperCase():"");
+load().then(()=>{
+ if(returnedAuthorId){
+  const stillListed=targets.some(x=>String(x.authorId||"").toUpperCase()===returnedAuthorId);
+  $("status").textContent=stillListed?"保存後の確認：作者ID "+returnedAuthorId+" は未登録候補に残っています。保存結果を確認してください。":"保存完了：作者ID "+returnedAuthorId+" を未登録候補から除外しました。次の作者へ進めます。";
+ }
+});
 </script>
 </body>
 </html>
