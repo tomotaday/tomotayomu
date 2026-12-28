@@ -99,7 +99,7 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 
 <script src="./author-sync.js"></script>
 <script>
-const VERSION="3.1.0.22";
+const VERSION="3.1.0.23";
 const DB_NAME="tomotaYomuWorksDB";
 function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function ncode(v){return String(v||"").trim().toUpperCase();}
@@ -117,8 +117,7 @@ function parseAuthor(url){
   let m=s.match(/(?:https?:\/\/)?(?:www\.)?xmypage\.syosetu\.com\/(?:mypage\/profile\/xid\/)?(x[a-z0-9]+)\/?(?:[?#].*)?$/i);
   if(m)return {type:"r18",id:m[1].toUpperCase(),url:s};
   m=s.match(/(?:https?:\/\/)?(?:www\.)?mypage\.syosetu\.com\/(\d+)\/?(?:[?#].*)?$/i);
-  if(m)return {type:"normal",id:m[1],url:s};  return null;
-}
+  if(m)return {type:"normal",id:m[1],url:s};  return null;}
 function jsonp(url){
   return new Promise((resolve,reject)=>{
     const cb="tyAuthorCb_"+Date.now()+"_"+Math.random().toString(36).slice(2);
@@ -237,8 +236,7 @@ async function handleKanaImport(){
  const params=new URLSearchParams(location.search);
  if(params.get("kana_import")!=="1")return false;
  const panel=document.getElementById("kanaImportPanel"),status=document.getElementById("kanaImportStatus"); panel.style.display="block";
- // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。
- const payload={
+ // 受信値を保持した後、URL履歴・アドレス欄からクエリを除去する。 const payload={
   authorId:params.get("author_id")||"",
   authorUrl:params.get("author_url")||"",
   authorType:params.get("author_type")||"",
@@ -357,8 +355,7 @@ async function autoFillMissingAuthorWeb(){
    detail.className="small";
    detail.style.marginTop="10px";   status.insertAdjacentElement("afterend",detail);
   }
-  detail.replaceChildren();
-  if(skipped.length){
+  detail.replaceChildren();  if(skipped.length){
    const summary=document.createElement("summary");
    summary.textContent="スキップした作者の詳細（"+skipped.length+"人）";
    detail.append(summary);
@@ -386,9 +383,9 @@ function normalizeKanaName(value){
  const normalized=String(value??"").normalize("NFKC").trim();
  if(!normalized)return "";
  // 日本語のかな、ローマ字、空白・中黒・アンダーバーなど一般的な区切り記号を許可する。
- // 漢字・数字だけ・絵文字など、読み仮名として不明な文字は受け付けない。
- if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FFA-Za-z\s・_.'’-]+$/u.test(normalized))return "";
- if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FFA-Za-z]/u.test(normalized))return "";
+ // 漢字・絵文字などは受け付けない。数字は単独・かなやローマ字との組み合わせの両方を許可する。
+ if(!/^[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FC\u30FD-\u30FFA-Za-z0-9\s・_.'’-]+$/u.test(normalized))return "";
+ if(!/[\u3041-\u3096\u309D-\u309F\u30A1-\u30F6\u30FD-\u30FFA-Za-z0-9]/u.test(normalized))return "";
  return normalized.replace(/[\u30A1-\u30F6]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0x60));
 }
 function collectNameKanaCandidates(raw){
@@ -477,8 +474,7 @@ function bindKanaButtons(){
       const id=btn.dataset.authorId,type=btn.dataset.authorType,dk=type+"_"+id.replace(/[^a-z0-9_-]/gi,"_"),input=document.getElementById("manageName_"+dk),status=document.getElementById("manageNameStatus_"+dk);      btn.disabled=true;
       try{await saveAuthorManageName(id,type,input?.value||"");status.textContent="✓ 保存しました";await render();}
       catch(e){status.textContent="⚠️ "+e.message;}
-      finally{btn.disabled=false}
-    };
+      finally{btn.disabled=false}    };
   });
   const saveAndMove=async(btn,moveNext)=>{
     const id=btn.dataset.authorId,type=btn.dataset.authorType,dk=type+"_"+id.replace(/[^a-z0-9_-]/gi,"_"),input=document.getElementById("kana_"+dk),status=document.getElementById("kanaStatus_"+dk);
@@ -597,8 +593,7 @@ async function processAuthor(authorUrl){
   diag.push("Nコード照合："+hits.length+"件","本棚に存在しない："+notInShelf+"件","全年齢/R18種別不一致："+typeMismatch+"件","既に同じ作者ID："+alreadyLinked+"件");
   if(unmatched.length)diag.push("照合できなかったNコード例："+unmatched.join("、"));
   if(!hits.length)throw Object.assign(new Error("新worksと照合できる作品がありません。"),{diagnostic:[...diag,"考えられる原因：作品が本棚に未登録／API取得結果に含まれない／作品種別の判定不一致"]});
-  const authorName=String(apiWorks.find(w=>w.writer)?.writer||"");
-  diag.push("段階：新worksへ作者情報を保存","保存対象："+hits.length+"件");
+  const authorName=String(apiWorks.find(w=>w.writer)?.writer||"");  diag.push("段階：新worksへ作者情報を保存","保存対象："+hits.length+"件");
   try{await saveAuthorToIndexedDB(info,apiWorks,hits,authorName)}catch(e){throw Object.assign(new Error("作者情報の保存に失敗："+e.message),{diagnostic:diag})}
   diag.push("結果：保存成功");
   return {info,authorName,apiCount:apiWorks.length,hitCount:hits.length,added:hits.length,diagnostic:diag};
