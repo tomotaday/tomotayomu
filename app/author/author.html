@@ -32,8 +32,8 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <a href="#r18Section">R18の未登録 <span id="r18JumpCount">--</span></a>
 <a href="kakuyomu-author-kana.html">カクヨムふりがな</a>
 <a href="note-author-kana.html">noteふりがな</a>
-<a href="#kakuyomuSection">カクヨム未登録 <span id="kakuyomuUnlinkedCount">--</span></a>
-<a href="#noteSection">note未登録 <span id="noteUnlinkedCount">--</span></a>
+<a href="#kakuyomuSection">カクヨムふりがな未登録 <span id="kakuyomuUnlinkedCount">--</span></a>
+<a href="#noteSection">noteふりがな未登録 <span id="noteUnlinkedCount">--</span></a>
 </nav>
 </div>
 
@@ -205,11 +205,13 @@ async function render(){
   renderList("r18List",r18,linkedSet);
   const allDb=await openDB();let allWorks;try{allWorks=await readAll(allDb,"works")}finally{allDb.close()}
   const kakuyomu=allWorks.filter(w=>w.site==="kakuyomu"&&!w.deletedAt),note=allWorks.filter(w=>w.site==="note"&&!w.deletedAt);
-  const kakuyomuUnlinked=kakuyomu.filter(w=>!String(w.authorId||"").trim()),noteUnlinked=note.filter(w=>!String(w.authorId||"").trim());
-  document.getElementById("kakuyomuUnlinkedCount").textContent=kakuyomuUnlinked.length;
-  document.getElementById("noteUnlinkedCount").textContent=noteUnlinked.length;
-  renderSiteUnlinked("kakuyomuList",kakuyomuUnlinked);
-  renderSiteUnlinked("noteList",noteUnlinked);
+  const kakuyomuUnlinked=countKanaUnregisteredAuthors(kakuyomu),noteUnlinked=countKanaUnregisteredAuthors(note);
+  document.getElementById("kakuyomuUnlinkedCount").textContent=kakuyomuUnlinked;
+  document.getElementById("noteUnlinkedCount").textContent=noteUnlinked;
+  document.getElementById("kakuyomuSection").textContent="ふりがな未登録作者｜カクヨム："+kakuyomuUnlinked+"人";
+  document.getElementById("noteSection").textContent="ふりがな未登録作者｜note："+noteUnlinked+"人";
+  document.getElementById("kakuyomuList").innerHTML='<div class="notice">未登録作者は「カクヨムふりがな」から確認・登録できます。</div>';
+  document.getElementById("noteList").innerHTML='<div class="notice">未登録作者は「noteふりがな」から確認・登録できます。</div>';
   bindKanaButtons();
 }
 async function saveAuthorManageName(authorId,authorType,name){
@@ -554,6 +556,7 @@ async function fetchNormalKanas(){
  db.close();if(errors.length)throw new Error("API取得に失敗した作者 "+errors.length+"人："+errors.slice(0,3).join(" / "));
  return {target:targets.length,updated,missing};
 }
+function countKanaUnregisteredAuthors(works){const map=new Map();for(const w of works){const id=String(w.authorId||"").trim();if(!id)continue;if(!map.has(id))map.set(id,[]);map.get(id).push(w)}return [...map.values()].filter(rows=>rows.some(w=>!String(w.authorKana||"").trim())).length}
 function renderSiteUnlinked(id,works){
  const box=document.getElementById(id);
  if(!works.length){box.innerHTML='<div class="notice">🎉 未登録作品はありません。</div>';return;}
