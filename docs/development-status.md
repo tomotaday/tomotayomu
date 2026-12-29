@@ -1261,3 +1261,11 @@ R18作者はShortcutを2回に分けて実行する。実行ページを取り�
 - 他サイトの作品は保存対象外。既存値の変更・作品間不一致の統一は確認ダイアログを出す。
 - GitHubコミット：ページ追加 `e136b8cc435c32220510f184081d25b051f3b0db`、作者管理リンク `5dccba1c257335ede83446bc0afa02bd1e399040`、設計資料 `85d9ae100a5b26ef14912cc5ee3ed1b231aafa36`。
 - 状態：GitHub main反映済み。iPhoneでの入力・保存・再読込確認は未実施。
+
+
+## 2026-12-29追記：カクヨムふりがなの作品別DB読戻し確認
+
+- ともたの実機確認で作者単位の登録値が画面に残ることを確認済み。
+- 追加で `app/author/kakuyomu-author-kana.html` に作品ごとの確認欄を追加。各作品タイトル、`authorKana`、`authorKanaChecked` の読戻し状態を表示する。
+- 保存後はDB transaction完了後に正本DBを再読込し、対象作品それぞれの `authorKana` / `authorKanaFirst` / `authorKanaChecked` を照合して件数を表示する。
+- コミット：`cae0b89592b455ff48ea16a18e64e84ecde50ea5`。iPhone実機での作品別表示確認はこれから。
