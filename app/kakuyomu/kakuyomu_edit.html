@@ -22,10 +22,8 @@ button{display:block;width:100%;min-height:50px;margin-top:16px;padding:12px;bor
 <label for="author">作者名</label><input id="author">
 <label for="handle">作者ハンドル</label><input id="handle">
 <label for="synopsis">あらすじ</label><textarea id="synopsis" rows="6"></textarea>
-<label for="tags">タグ（改行区切り）</label><textarea id="tags" rows="3"></textarea>
 <label for="workStatus">作品状態</label><input id="workStatus" placeholder="完結済・連載中など">
 <label for="episodes">総話数</label><input id="episodes" inputmode="numeric">
-<label for="characters">文字数</label><input id="characters" inputmode="numeric">
 <label for="updated">最新話更新日</label><input id="updated" placeholder="YYYY-MM-DD または YYYY/MM/DD">
 <div class="muted" id="workId"></div>
 <button id="save">変更を保存する</button>
@@ -39,7 +37,6 @@ const canonicalId="kakuyomu:"+workId;
 const $=x=>document.getElementById(x);
 let item=null;
 function openDB(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB_NAME);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error("新DBが未作成です"))};r.onsuccess=()=>{const db=r.result;if(db.version<3||!db.objectStoreNames.contains("works")){db.close();reject(new Error("新DB構造が想定外です"));return}resolve(db)};r.onerror=()=>reject(r.error||new Error("新DBを開けません"))})}
-function num(v){const n=Number(String(v||"").replace(/,/g,""));return Number.isFinite(n)&&n>=0?Math.floor(n):0}
 function say(t,bad=false){$("saveStatus").textContent=t;$("saveStatus").style.color=bad?"#9b3d32":""}
 async function init(){
  let db;
@@ -51,9 +48,8 @@ async function init(){
   if(item.deletedAt)throw new Error("ごみばこ内の作品は編集できません。先に本棚へ復元してください");
   $("title").value=item.title||"";$("author").value=item.authorName||"";$("handle").value=item.authorId||"";
   $("synopsis").value=item.synopsis||"";
-  $("tags").value=(Array.isArray(item.siteData?.tags)?item.siteData.tags:[]).join("\n");
   $("workStatus").value=item.status||"";$("episodes").value=Number(item.episodeCount)||0;
-  $("characters").value=Number(item.siteData?.characterCount)||0;$("updated").value=item.lastPublishedAt||"";
+$("updated").value=item.lastPublishedAt||"";
   $("workId").textContent="作品ID："+item.workId;
  }catch(e){say("読み込み失敗："+e.message,true);$("save").disabled=true}
  finally{if(db)db.close()}
@@ -61,7 +57,7 @@ async function init(){
 $("save").addEventListener("click",async()=>{
  if(!item)return;const btn=$("save");btn.disabled=true;let db;
  try{
-  const siteData={...(item.siteData||{}),tags:$("tags").value.split(/[\n,、]+/).map(x=>x.trim()).filter(Boolean),characterCount:num($("characters").value)};
+  const siteData={...(item.siteData||{})};
   delete siteData.legacyFields;
   delete siteData.synopsis;
   delete siteData.kakuyomuToc;
