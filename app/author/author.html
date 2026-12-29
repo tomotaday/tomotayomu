@@ -32,6 +32,8 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 <a href="#r18Section">R18の未登録 <span id="r18JumpCount">--</span></a>
 <a href="kakuyomu-author-kana.html">カクヨムふりがな</a>
 <a href="note-author-kana.html">noteふりがな</a>
+<a href="#kakuyomuSection">カクヨム未登録 <span id="kakuyomuUnlinkedCount">--</span></a>
+<a href="#noteSection">note未登録 <span id="noteUnlinkedCount">--</span></a>
 </nav>
 </div>
 
@@ -77,6 +79,8 @@ summary{cursor:pointer;font-weight:600;padding:4px 0}.stat{display:flex;gap:8px;
 </div>
 <h2 id="normalSection">未登録作品｜全年齢</h2><div id="normalList"></div>
 <h2 id="r18Section">未登録作品｜R18</h2><div id="r18List"></div>
+<h2 id="kakuyomuSection">未登録作品｜カクヨム</h2><div id="kakuyomuList"></div>
+<h2 id="noteSection">未登録作品｜note</h2><div id="noteList"></div>
 
 <details>
 <summary>📚 整理状況を見る</summary>
@@ -148,7 +152,7 @@ function openDB(){
 function readAll(db,name){return new Promise((resolve,reject)=>{const st=db.transaction(name,"readonly").objectStore(name),out=[],r=st.openCursor();r.onsuccess=()=>{const c=r.result;if(c){out.push(c.value);c.continue()}else resolve(out)};r.onerror=()=>reject(r.error||new Error(name+"読込失敗"))})}
 function workCode(w){return ncode(w?.workId||w?.ncode||"").replace(/^NAROU:/,"")}
 function adaptWork(w){const isR18=w.siteData?.isR18===true;return {...w,ncode:workCode(w),writer:w.authorName||"",__r18:isR18,title:w.title||"",authorType:isR18?"r18":"normal"}}
-async function getWorksAndAuthors(){const db=await openDB(),raw=await readAll(db,"works"),works=raw.filter(w=>w.site==="narou"&&!w.deletedAt).map(adaptWork);return {db,works,authors:works.filter(w=>String(w.authorId||"").trim())}}
+async function getWorksAndAuthors(){const db=await openDB();try{const raw=await readAll(db,"works"),works=raw.filter(w=>w.site==="narou"&&!w.deletedAt).map(adaptWork);return {works,authors:works.filter(w=>String(w.authorId||"").trim())}}finally{db.close()}}
 async function readIndexed(){return getWorksAndAuthors()}
 async function writeAuthorFields(authorId,authorType,patch){const id=String(authorId||"").trim(),type=String(authorType||"");if(!id||!["normal","r18"].includes(type))throw new Error("作者IDまたは作者種別が不正です。");const db=await openDB(),raw=await readAll(db,"works"),targets=raw.filter(w=>w.site==="narou"&&!w.deletedAt&&String(w.authorId||"").trim()===id&&(w.siteData?.isR18===true?"r18":"normal")===type);if(!targets.length){db.close();throw new Error("対象作者の作品紐付けが見つかりません。作者IDと種別を確認してください。")}await new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),st=tx.objectStore("works");targets.forEach(w=>st.put({...w,...patch}));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error("作者情報保存失敗"));tx.onabort=()=>reject(tx.error||new Error("作者情報保存中止"))});db.close()}
 async function render(){
@@ -199,6 +203,13 @@ async function render(){
   }
   renderList("normalList",normal,linkedSet);
   renderList("r18List",r18,linkedSet);
+  const allDb=await openDB();let allWorks;try{allWorks=await readAll(allDb,"works")}finally{allDb.close()}
+  const kakuyomu=allWorks.filter(w=>w.site==="kakuyomu"&&!w.deletedAt),note=allWorks.filter(w=>w.site==="note"&&!w.deletedAt);
+  const kakuyomuUnlinked=kakuyomu.filter(w=>!String(w.authorId||"").trim()),noteUnlinked=note.filter(w=>!String(w.authorId||"").trim());
+  document.getElementById("kakuyomuUnlinkedCount").textContent=kakuyomuUnlinked.length;
+  document.getElementById("noteUnlinkedCount").textContent=noteUnlinked.length;
+  renderSiteUnlinked("kakuyomuList",kakuyomuUnlinked);
+  renderSiteUnlinked("noteList",noteUnlinked);
   bindKanaButtons();
 }
 async function saveAuthorManageName(authorId,authorType,name){
@@ -542,6 +553,11 @@ async function fetchNormalKanas(){
  }
  db.close();if(errors.length)throw new Error("API取得に失敗した作者 "+errors.length+"人："+errors.slice(0,3).join(" / "));
  return {target:targets.length,updated,missing};
+}
+function renderSiteUnlinked(id,works){
+ const box=document.getElementById(id);
+ if(!works.length){box.innerHTML='<div class="notice">🎉 未登録作品はありません。</div>';return;}
+ box.innerHTML=works.map(w=>'<div class="card"><div class="title">'+esc(w.title||"作品名なし")+'</div><div class="writer">作者：'+esc(w.authorName||"作者名なし")+'　<span class="small">未登録</span></div><div class="small">作者ID未登録｜'+esc(w.workId||w.id||"")+'</div></div>').join("");
 }
 function renderList(id,arr,linkedSet){
   const box=document.getElementById(id), works0=arr.filter(w=>!linkedSet.has(ncode(w.ncode)));
