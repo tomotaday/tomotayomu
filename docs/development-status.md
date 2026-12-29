@@ -1269,3 +1269,13 @@ R18作者はShortcutを2回に分けて実行する。実行ページを取り�
 - 追加で `app/author/kakuyomu-author-kana.html` に作品ごとの確認欄を追加。各作品タイトル、`authorKana`、`authorKanaChecked` の読戻し状態を表示する。
 - 保存後はDB transaction完了後に正本DBを再読込し、対象作品それぞれの `authorKana` / `authorKanaFirst` / `authorKanaChecked` を照合して件数を表示する。
 - コミット：`cae0b89592b455ff48ea16a18e64e84ecde50ea5`。iPhone実機での作品別表示確認はこれから。
+
+
+## 2026-12-30追記：note作者ふりがな手入力ページを追加
+
+- `app/author/note-author-kana.html` を追加し、作者管理ページから開けるようにした。
+- noteマガジン登録処理ではURLパス由来のクリエイターIDを `authorId` に保存しているため、note作者は `site === "note"` + `authorId` で集約する。
+- 保存先は既存の `works` レコードの `authorKana` / `authorKanaFirst` / `authorKanaChecked`。他サイトの作品には触れない。
+- 作品別の保存内容とDB読戻し確認を表示する。既存値変更・作品間不一致の統一は確認ダイアログを出す。
+- GitHubコミット：ページ追加 `fd04bc9fc8c141b0ef5de6f3661c4ab38ac46d2e`、作者管理リンク `460d616dff9ae5d1cc1402b2f7bb647c508c1cff`、設計資料 `4cafdea2037428e07d4dbab8dbe62d46e770f3c2`。
+- 状態：GitHub main反映済み。note作者の実データ件数・作者別集約・入力保存のiPhone実機確認は未実施。
