@@ -1855,12 +1855,42 @@ function buildShelfFolders(){
     if(a.kana)return -1;if(b.kana)return 1;
     return compareText(a.name,b.name);
    });
-   let missingHeadingAdded=false;
-   displayEntries.forEach(item=>{
-    if(!item.kana&&!missingHeadingAdded){
-     const marker=document.createElement("div");marker.className="allWorksAuthorUnregistered";marker.textContent="かな未登録";aw.appendChild(marker);missingHeadingAdded=true;
-    }
-    aw.appendChild(item.kind==="parent"?renderParent(item.entry):renderAuthorGroup(item.entry));
+   const kanaRows=[
+    {label:"あ〜",chars:"あいうえお"},
+    {label:"か〜",chars:"かきくけこがぎぐげご"},
+    {label:"さ〜",chars:"さしすせそざじずぜぞ"},
+    {label:"た〜",chars:"たちつてとだぢづでど"},
+    {label:"な〜",chars:"なにぬねの"},
+    {label:"は〜",chars:"はひふへほばびぶべぼぱぴぷぺぽ"},
+    {label:"ま〜",chars:"まみむめも"},
+    {label:"や〜",chars:"やゆよ"},
+    {label:"ら〜",chars:"らりるれろ"},
+    {label:"わ〜",chars:"わをん"}
+   ];
+   const kanaBucket=value=>{
+    const first=String(value||"").trim().charAt(0);
+    if(!first)return "ほか〜";
+    const code=first.charCodeAt(0);
+    const hira=code>=0x30a1&&code<=0x30f6?String.fromCharCode(code-0x60):first;
+    const row=kanaRows.find(x=>x.chars.includes(hira));
+    return row?row.label:"ほか〜";
+   };
+   const buckets=new Map(kanaRows.map(row=>[row.label,[]]));
+   buckets.set("ほか〜",[]);
+   displayEntries.forEach(item=>buckets.get(kanaBucket(item.kana)).push(item));
+   kanaRows.concat([{label:"ほか〜"}]).forEach(row=>{
+    const entries=buckets.get(row.label)||[];
+    if(!entries.length)return;
+    const details=document.createElement("details");
+    details.className="allWorksAuthorGroup allWorksAuthorKanaBucket";
+    const works=entries.reduce((sum,item)=>sum+(item.kind==="parent"?item.entry.children.reduce((n,g)=>n+g.items.length,0):item.entry.items.length),0);
+    const heading=document.createElement("summary");
+    heading.className="allWorksAuthorHeading";
+    heading.textContent=row.label+"（"+entries.length+"名義・"+works+"作品）";
+    const body=document.createElement("div");body.className="allWorksAuthorWorks";
+    entries.forEach(item=>body.appendChild(item.kind==="parent"?renderParent(item.entry):renderAuthorGroup(item.entry)));
+    details.append(heading,body);
+    aw.appendChild(details);
    });
   }else if(sortSelect.value==="workStatus"){
    ["短編","完結","連載中"].forEach(status=>{
