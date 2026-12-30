@@ -11,7 +11,7 @@
 
 | 保存領域 | 主な用途 | 現行コードでの扱い |
 |---|---|---|
-| IndexedDB `tomotaYomuWorksDB` v2 | 3サイト共通の作品・棚マスター | 本棚・登録・編集・作者管理の正本 |
+| IndexedDB `tomotaYomuWorksDB` v3（現行実機確認） | 3サイト共通の作品・棚マスター | 本棚・登録・編集・作者管理の正本 |
 | IndexedDB `tomotaYomuAtomDB` v1 | 作者Atomの取得結果・既読状態 | 作品DBから独立 |
 | IndexedDB `tomotaMemoDB` v1 | ともためものフォルダ・テキスト | 作品DBから独立 |
 | localStorage | 更新検知、閲覧履歴、表示設定、検索除外、受信待ちURL | 用途ごとに独立管理 |
@@ -212,3 +212,10 @@ Object Store：`items`（keyPath `id`、index `parentId`）
 - iPhone実機上の現在のDB一覧・件数・バックアップファイルの保存状態。
 - 現行コードの直接参照が見つからないことだけを根拠に、旧DBを削除してよいとは判断しない。
 
+
+
+## 2026-12-31更新：WorksDBバージョンの現行基準
+
+- 現行の正本DBは `tomotaYomuWorksDB` v3。`works` が作品データの正本であり、`shelves`、`authorGroups`、`authorGroupMembers` を同じDB内に持つ。
+- 本資料中に残る「v2」は、v2時点の監査・移行履歴・当時のコード条件を示す歴史的記録として読む。現行DBバージョンを示す箇所ではない。
+- 新ともたよむは v3 を現行の既存DB基準として扱う。v4以上は、サイト別データ構成の再設計でDB構造変更が必要と確定した場合の候補であり、まだ実施決定ではない。
