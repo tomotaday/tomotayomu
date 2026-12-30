@@ -61,7 +61,7 @@ flowchart TD
 
 | データ領域 | 正本DB・store | 流入させるデータ | 混在禁止 |
 |---|---|---|---|
-| 作品・棚 | `tomotaYomuWorksDB` v2 / `works`・`shelves` | 確定した作品正規レコード・棚設定 | Atom・Memo・旧DBのデータ |
+| 作品・棚 | `tomotaYomuWorksDB` v3 / `works`・`shelves`・`authorGroups`・`authorGroupMembers` | 確定した作品正規レコード・棚設定 | Atom・Memo・旧DBのデータ |
 | 作者Atom | `tomotaYomuAtomDB` v1 / `entries`・`meta` | Atom機能用に定義した正規レコード | Works・Memoのレコード |
 | ともためも | `tomotaMemoDB` v1 / `items` | Memo機能用に定義した正規レコード | Works・Atomのレコード |
 
@@ -145,3 +145,11 @@ DB名・version・storeは既存のものを利用する。DB構造の変更は�
 - 正規作品スキーマと各サイト別 `siteData` 許可項目一覧。
 
 詳細化時も、上記の一方向・明示的正規化・許可項目のみ保存という原則は変更しない。各フロー図には入力・出力・担当ファイル/関数・DB境界・エラー出口を併記する。
+
+
+## 2026-12-31追記：既存WorksDBのバージョン基準
+
+- 本設計の「既存の正本DB」は `tomotaYomuWorksDB` v3を指す。作品データの正本ストアは `works`。
+- v2と記載された初期調査結果は2026-12-05時点のスナップショットであり、現行のDBバージョンではない。
+- サイト別データ構成・正規スキーマの再設計は、まずv3の既存データとストアを読み取り監査してから行う。DB構造変更の必要性が確定するまではv3を維持する。
+- v4以上へのアップグレードは選択肢として残すが、必要性・影響・移行手順を別途設計・承認する。既存DBを共有する場合、DBバージョンは現行版と新版で共通となる。
