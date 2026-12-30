@@ -8,7 +8,7 @@
 
 | 用途 | 正本 | 方針 |
 |---|---|---|
-| 作品 | 既存 `tomotaYomuWorksDB` v2 / `works` | 作品共通情報・読書状態・しおりとサイト別情報を定義済みフィールドで管理 |
+| 作品 | 既存 `tomotaYomuWorksDB` v3 / `works` | 作品共通情報・読書状態・しおりとサイト別情報を定義済みフィールドで管理 |
 | 棚 | 同DB / `shelves` | 棚マスター |
 | 作者Atom | 既存 `tomotaYomuAtomDB` v1 | 作品DBと分離 |
 | ともためも | 既存 `tomotaMemoDB` v1 | 作品DBと分離 |
@@ -181,3 +181,11 @@ Braveの実機で new/diagnostics/indexeddb-profile.html v1.0.0 を実行した�
 この節は標準作品カードの現時点の設計基準。具体的な項目一覧や各サイトの差分は別途確定する。
 
 標準作品カードとWorksDB項目の対応は [標準作品カード対応DB項目一覧](standard-work-card-fields.md) を参照する。
+
+## 2026-12-31追記：WorksDBの現行バージョンと将来拡張
+
+- 現行の正本DBは `tomotaYomuWorksDB` v3。作品データの正本は `works`。同じDB内に `shelves`、`authorGroups`、`authorGroupMembers` が存在する。
+- 本文中の初期監査結果（v2・works 4,066件等）は2026-12-05時点の履歴。現行DBバージョンを示すものではない。
+- 新版は現行v3を既存DBの基準として扱い、サイト別取得アダプターと正規化スキーマを再設計する。v3のストアや既存レコードを、合意なく変更・削除しない。
+- v4以上は将来候補。カクヨム・note・アルファポリスの構成再設計の結果、Object Store/index等のDB構造変更が本当に必要な場合に限り、v4以降の設計と移行計画を別途合意する。サイト追加のみを理由にバージョンを上げない。
+- 同じ `tomotaYomuWorksDB` を現行版と新版で共有する間は、IndexedDBのversionも共有される。現行版と新版で異なるversionを並行運用できない。
