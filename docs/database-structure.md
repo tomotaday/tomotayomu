@@ -11,8 +11,10 @@
 
 | DB名 | version | Object Store | 主キー・index | 用途・状態 |
 |---|---:|---|---|---|
-| `tomotaYomuWorksDB` | 2 | `works` | keyPath `id`。index `site` / `workId` / `authorId` / `shelfId`（非unique） | なろう・note・カクヨム共通の作品データ正本 |
-| 同上 | 2 | `shelves` | keyPath `shelf_id` | 共通棚マスター |
+| `tomotaYomuWorksDB` | 3以上（現行実機確認：v3） | `works` | keyPath `id`。index `site` / `workId` / `authorId` / `shelfId`（非unique） | なろう・note・カクヨム共通の作品データ正本 |
+| 同上 | 3以上（現行実機確認：v3） | `shelves` | keyPath `shelf_id` | 共通棚マスター |
+| 同上 | 3以上（現行実機確認：v3） | `authorGroups` | keyPath `groupId` | 親作者マスター |
+| 同上 | 3以上（現行実機確認：v3） | `authorGroupMembers` | keyPath `memberKey`。index `groupId` | 子作者の所属関係 |
 | `tomotaYomuAtomDB` | 1 | `entries` | keyPath `entryId` | 作者Atom取得結果・既読状態 |
 | 同上 | 1 | `meta` | keyPath `key` | 作者Atom取得時刻等の補助情報 |
 | `tomotaMemoDB` | 1 | `items` | keyPath `id`。index `parentId`（非unique） | ともためも。作品DBとは独立 |
@@ -168,7 +170,7 @@
 - 現在の作業状況：`development-status.md`
 
 
-## 2026-12-26追記：作者の親子管理に伴うDB v3（公開・実機移行前）
+## 2026-12-26追記：作者の親子管理に伴うDB v3（当時の移行計画・履歴）
 
 - 対象DB：`tomotaYomuWorksDB`。既存version 2からversion 3への更新を予定。
 - v3で追加するObject Store：
@@ -177,9 +179,20 @@
 - 既存の `works` / `shelves` のストア定義・レコードは移行処理から読み書きしない。
 - 更新ページ：`tools/author/author-db-upgrade-v3.html`。既存DBの存在、version 2、`works` / `shelves` の存在を確認してからversion 3を開く。既存DBがない場合は新規作成せず停止する。
 - 更新後は4ストアの存在を確認する。すでにv3で必要ストアが存在する場合は再実行可能。
-- **状態：コード確認済み・実ブラウザ未確認・本番DB未更新。** version 3の設計・コードを、iPhone端末の実データ更新済みと混同しない。
+- **当時の状態記録。** この追記時点では本番DB未更新だった。その後の実機移行完了は `development-status.md` の「2026-12-26追記：作者親子管理の公開・実機確認」を正とする。
 - INDEXと作者管理関連ページはv3を要求するため、公開時は更新ページを先に案内し、他のともたよむタブを閉じてから更新する手順を明示する。
 
 ### 2026-12-26 追加検証
 - Playwright Chromiumの隔離IndexedDBテストでv2→v3更新を実行し、works 2件・shelves 1件のテストレコードが完全一致すること、追加2ストアとindex、再実行、DB未存在時の新規作成防止を確認。GitHub Actions run `51942359228` はsuccess。
 - この結果は代表テストデータでの自動ブラウザ検証であり、利用者端末の本番DB更新・全件保持確認を意味しない。
+
+
+## 2026-12-31更新：正本WorksDBの現行バージョンと今後の変更方針
+
+- 現行の正本DBは `tomotaYomuWorksDB`。正本作品ストアは引き続き `works`。**現行の実機DBバージョンは v3** であり、v2ではない。
+- v3には既存の `works` / `shelves` に加えて、`authorGroups`（親作者マスター）と `authorGroupMembers`（子作者所属関係）がある。v3への実機移行完了は `development-status.md` に記録済み。
+- 本表の「3以上」は、現行アプリが v3以上を受け入れるコード条件を表す。v4以上へ既に移行したという意味ではない。
+- 新ともたよむの構成組み直しで、現行の正本DBをそのまま利用する場合は v3 を前提に監査・設計する。v2を現行仕様として参照しない。
+- v4以上への変更可能性はある。カクヨム・note・アルファポリスのサイト別データ構造や共通スキーマの再設計により、Object Store・index・スキーマ管理等のDB構造変更が必要と判断された場合は、v4以降を候補とする。ただし、サイト追加や画面再構築だけを理由に機械的にバージョンを上げない。
+- DBバージョンは同一DB名・同一オリジンで共有される。現行版と新ともたよむが同じ `tomotaYomuWorksDB` を使う限り、両者が別々のバージョン番号を持つことはできない。
+- v4以上を実施する場合は、事前バックアップ、旧v3からの明示的アップグレード、既存 `works` / `shelves` / 作者ストアの保持検証、現行版との互換性、ロールバック／復旧方針、iPhone実機検証を別途設計・合意する。合意前に本番DBの構造変更を行わない。
