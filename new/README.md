@@ -10,7 +10,7 @@
 - 新版は旧DB `tomotaYomuDB` に接続しない。旧DBから取得・移行するデータは0件とし、移行ページ・取り込み処理・旧DB向け互換処理も作らない。
 - `tomotaYomuWorksDB`・`tomotaYomuAtomDB`・`tomotaMemoDB` は現在利用中の既存正本DBとして、そのまま新版から利用する。
 - `siteData.legacyFields` を新設・読み書きしない。
-- 作品の正本は既存 `tomotaYomuWorksDB` v2 の `works`、棚の正本は同DBの `shelves` とする。
+- 作品の正本は既存 `tomotaYomuWorksDB` v3 の `works`、棚の正本は同DBの `shelves` とする。作者親子管理ストア `authorGroups` / `authorGroupMembers` も同じDBに存在する。
 - Atomとともためもは既存の独立DBを利用し、それぞれの責務を分離する。
 - 既存DBのversion・store・index・レコードを、合意なく変更しない。
 
@@ -47,3 +47,11 @@
 7. 公開切替判断
 
 設計・実装・コード検査・データ比較・実機確認を別々に記録し、未確認の項目を完了扱いにしない。
+
+
+## 正本DBバージョンの現行基準（2026-12-31）
+
+- 現行の正本は `tomotaYomuWorksDB` v3 / `works`。本README内や初期資料に残るv2は、2026-12-05の初期監査時点の歴史的記録であり、現行バージョンではない。
+- 新ともたよむの設計・実装担当はv3を既存DBの基準とする。v4以上は、サイト別構成の再設計によりDB構造変更が必要と確定した場合の候補であり、未決定。
+- 現行版と同じDB名・オリジンを共有する場合、DBバージョンも共有する。新版だけ独立した番号にはできない。
+- 詳細な共通方針は `../docs/database-structure.md` と `../docs/new-app-development-record.md` の2026-12-31追記を参照。
