@@ -1306,3 +1306,14 @@ R18作者はShortcutを2回に分けて実行する。実行ページを取り�
 - 作者管理ページにカクヨム・noteの「ふりがな未登録作者数」を追加。作品数ではなく、サイト別authorId単位で集約し、作品群のいずれかにauthorKanaがない作者を未登録として数える。
 - 既存のなろう作者読み込み処理でIndexedDB接続を閉じるよう修正。
 - GitHub main反映済み。PagesデプロイおよびiPhone再確認はこれから。
+
+
+## 2026-12-30追記：作者親子管理とINDEX作者一覧の連携修正
+
+- 作者管理のクイックメニューに、カクヨム・noteのふりがな導線が重複表示されていたため、既存リンクに未登録数を統合。
+- INDEXの作者一覧で、親子所属の照合キーをなろう専用から全サイト共通のサイト＋作者区分＋作者ID形式へ修正。カクヨム・noteも authorGroupMembers.memberKey と一致するようにした。
+- 作者かなマップをなろう限定から、なろう・カクヨム・noteの authorKana を扱う形式へ変更。
+- 親作者にふりがながある場合、INDEX作者一覧の未登録人数判定では親作者のふりがなを代表値として利用。子作者の authorKana は変更しない。
+- 親作者配下の子作者の並び替えでも、子作者自身のふりがながない場合は親作者のふりがなを補助キーとして使用。
+- index.html、app/author/author.html、tools/author/author-group-manager.html のインラインJavaScript構文検査はすべて通過。
+- GitHub main反映済み。PagesデプロイとiPhone実機確認は未完了。
