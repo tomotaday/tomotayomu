@@ -403,6 +403,11 @@ body[data-font-size="large"] .tomotaTabPanel .catalogTitleName,
 body[data-font-size="large"] .tomotaTabPanel .folderCatalogLabel{font-size:22px!important}
 body[data-font-size="large"] .tomotaTabPanel .folderCatalogCount,
 body[data-font-size="large"] .tomotaTabPanel .catalogTitleCount{font-size:22px!important}
+/* 作者棚のタイトルはID指定の固定サイズを解除し、全サイズ設定に追従 */
+body[data-font-size="small"] .tomotaTabPanel>#authorFeedDetails>summary .catalogTitleName{font-size:15px!important}
+body[data-font-size="standard"] .tomotaTabPanel>#authorFeedDetails>summary .catalogTitleName{font-size:17px!important}
+body[data-font-size="medium"] .tomotaTabPanel>#authorFeedDetails>summary .catalogTitleName{font-size:19px!important}
+body[data-font-size="large"] .tomotaTabPanel>#authorFeedDetails>summary .catalogTitleName{font-size:22px!important}
 /* 作者・新着は件数だけを右寄せ、矢印は件数の直後に固定 */
 .tomotaTabPanel>.updateDetails>summary::after,
 .tomotaTabPanel>.managementSettingsDetails>summary::after{margin-left:0!important}
