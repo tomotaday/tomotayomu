@@ -46,8 +46,8 @@ summary{cursor:pointer}
 .allWorksSortLabel select{flex:1}
 .allWorksDirectionSelect{flex:0 1 145px}
 .allWorksViewTabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:9px 10px 0;border-bottom:1px solid var(--shelf-line);align-items:end}
-.allWorksViewTabs .tomotaTabButton{min-width:0;min-height:40px;padding:6px 3px;border:1px solid var(--tab-inactive-line,var(--shelf-line));border-radius:12px 12px 0 0;background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap}
-.allWorksViewTabs .tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:44px;margin-top:-3px;margin-bottom:-1px;padding-top:7px;background:var(--card);color:var(--tab-active-ink,var(--shelf-ink));border:1px solid var(--shelf-line);border-bottom-color:var(--card);box-shadow:none}
+ .allWorksViewTabs .tomotaTabButton{min-width:0;min-height:34px;padding:4px 3px;border:1px solid var(--tab-inactive-line,var(--shelf-line));border-radius:12px 12px 0 0;background:var(--tab-inactive-bg,var(--shelf-tab-bg,var(--shelf-card)));color:var(--tab-inactive-ink,var(--shelf-ink));font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap}
+.allWorksViewTabs .tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:38px;margin-top:-3px;margin-bottom:-1px;padding-top:4px;background:var(--card);color:var(--tab-active-ink,var(--shelf-ink));border:1px solid var(--shelf-line);border-bottom-color:var(--card);box-shadow:none}
 .allWorksAuthorSearch{display:flex;flex-direction:column;gap:5px;padding:9px 10px 0;font-size:13px;color:var(--muted)}
 .allWorksAuthorSearch input{width:100%;min-height:40px;padding:8px 11px;border:1px solid var(--shelf-line);border-radius:9px;background:var(--card);color:var(--ink);font:inherit;font-size:15px}
 .allWorksAuthorCount{font-size:12px}
@@ -100,12 +100,12 @@ summary{cursor:pointer}
 /* v4.2.3 INDEX三タブの器：棚の生成・データ処理は既存のまま */
 .tomotaTabShell{margin:0;min-width:0}
 .tomotaTabNav{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:6px 0 0;margin:0 0 0;background:var(--bg);}
-.tomotaTabButton{min-width:0;min-height:46px;padding:8px 3px;border:1px solid var(--shelf-line);border-bottom:0;border-radius:13px 13px 0 0;background:var(--shelf-tab-bg,var(--shelf-card));color:var(--shelf-ink);font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap;}
-.tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:50px;margin-top:-4px;padding-top:10px;background:var(--shelf-card);color:var(--shelf-ink);border-color:var(--shelf-line);}
+ .tomotaTabButton{min-width:0;min-height:40px;padding:5px 3px;border:1px solid var(--shelf-line);border-bottom:0;border-radius:13px 13px 0 0;background:var(--shelf-tab-bg,var(--shelf-card));color:var(--shelf-ink);font:inherit;font-size:clamp(13px,3.8vw,16px);font-weight:800;white-space:nowrap;}
+.tomotaTabButton[aria-selected="true"]{position:relative;z-index:1;min-height:44px;margin-top:-4px;padding-top:6px;background:var(--shelf-card);color:var(--shelf-ink);border-color:var(--shelf-line);}
 .tomotaTabPanels{background:var(--shelf-card);color:var(--shelf-ink);border:1px solid var(--shelf-line);border-radius:0 0 14px 14px;padding:7px 9px 10px;min-width:0;}
 .tomotaTabPanel[hidden]{display:none!important}
 .tomotaTabPanel{min-width:0}
-@media(max-width:360px){.tomotaTabButton{font-size:12px;min-height:43px}.tomotaTabButton[aria-selected="true"]{min-height:47px}}
+@media(max-width:360px){ .tomotaTabButton{font-size:12px;min-height:38px}.tomotaTabButton[aria-selected="true"]{min-height:42px}}
 
 /* v4.2.7 棚見出しのUPを赤い傾きスタンプに統一 */
 .tomotaTabPanel .catalogTitleName{min-width:0}
@@ -2054,7 +2054,7 @@ function buildShelfFolders(){
  const tabNav=document.createElement("div");tabNav.className="tomotaTabNav";tabNav.setAttribute("role","tablist");tabNav.setAttribute("aria-label","本棚の表示切替");
  const tabPanels=document.createElement("div");tabPanels.className="tomotaTabPanels";
  const tabDefinitions=[
-  {id:"today",label:"今日読む",keys:new Set(displayLayout?.today||[])},
+  {id:"today",label:"今日よむ",keys:new Set(displayLayout?.today||[])},
   {id:"bookshelf",label:"本棚",keys:new Set(displayLayout?.bookshelf||[])},
   {id:"management",label:"管理",keys:new Set(displayLayout?.management||[])}
  ];
