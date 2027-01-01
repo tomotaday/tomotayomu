@@ -145,7 +145,7 @@ document.querySelectorAll('[data-color-preset]').forEach(button=>button.addEvent
 }));
 const fontSizeChoice=document.getElementById('fontSizeChoice');
 const savedFontSize=localStorage.getItem(FONT_SIZE)||'standard';
-fontSizeChoice.value=['small','standard','large'].includes(savedFontSize)?savedFontSize:'standard';
+fontSizeChoice.value=['small','standard','medium','large'].includes(savedFontSize)?savedFontSize:'standard';
 const fontFamilyChoice=document.getElementById('fontFamilyChoice');
 const savedFontFamily=localStorage.getItem(FONT_FAMILY)||'standard';
 const FONT_OPTIONS=[...fontFamilyChoice.options].map(option=>option.value);
