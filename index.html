@@ -1475,6 +1475,12 @@ function renderResumeLink(card,current,total,workUrl,isShortStory){
     resumeLink.href=current>0 ? workUrl+String(current)+"/" : workUrl;
   }
 }
+function decodeHtmlEntitiesOnce(value){
+  const source=String(value??"");
+  const box=document.createElement("textarea");
+  box.innerHTML=source;
+  return box.value;
+}
 async function refreshNarouWorkFromApi(card){
   const n=String(card?.dataset?.ncode||"").trim().toUpperCase();
   if(!/^N[0-9A-Z]+$/.test(n))throw new Error("Nコードを確認できません");
@@ -1534,7 +1540,7 @@ async function refreshNarouWorkFromApi(card){
         }
         nextRecord=structuredClone(existing);
         Object.assign(nextRecord,{
-          title:raw.title,synopsis:raw.story,authorName:raw.writer,
+          title:decodeHtmlEntitiesOnce(raw.title),synopsis:decodeHtmlEntitiesOnce(raw.story),authorName:decodeHtmlEntitiesOnce(raw.writer),
           authorId:isR18?(existing.authorId??null):raw.userid,
           status,episodeCount:Number(raw.general_all_no),
           publishedAt:firstup,lastPublishedAt:lastup,
