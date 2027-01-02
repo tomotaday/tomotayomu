@@ -47,7 +47,7 @@ main{max-width:760px;margin:auto;padding:22px 15px 54px}h1{font-size:1.5rem;marg
 <p class="warning">承認した項目だけを保存します。スキップした項目や、他の作品・他の項目には触れません。</p>
 </section>
 </main>
-<script>\n// build: 2027-01-02-debug-3\n
+<script>
 (() => {
 "use strict";
 const DB_NAME="tomotaYomuWorksDB";
@@ -58,9 +58,49 @@ let db=null,queue=[],index=0,approved=0,skipped=0,current=null;
 function status(msg,kind=""){$("status").textContent=msg;$("status").className="status"+(kind?" "+kind:"")}
 function decodeOnce(s){const box=document.createElement("textarea");box.innerHTML=s;return box.value}
 function openDB(){return new Promise((resolve,reject)=>{let done=false;const req=indexedDB.open(DB_NAME);req.onupgradeneeded=()=>{try{req.transaction.abort()}catch{}if(!done){done=true;reject(new Error("既存DBがありません。新しいDBは作成していません。"))}};req.onerror=()=>{if(!done){done=true;reject(req.error||new Error("DBを開けませんでした"))}};req.onsuccess=()=>{const d=req.result;if(done){d.close();return}if(d.version<3||!d.objectStoreNames.contains("works")){d.close();done=true;reject(new Error("DB v3以上、worksストアが必要です"))}else{done=true;resolve(d)}}})}
-function readWorks(d){return new Promise((resolve,reject)=>{const rows=[];const tx=d.transaction("works","readonly");const req=tx.objectStore("works").openCursor();req.onsuccess=()=>{const c=req.result;if(c){const w=c.value;if(w&&!w.deletedAt){const walk=(value,path)=>{if(typeof value==="string"){ENTITY.lastIndex=0;if(ENTITY.test(value)){ENTITY.lastIndex=0;const replacement=decodeOnce(value);if(replacement!==value)rows.push({id:c.primaryKey,path,original:value,replacement,title:w.title||"(タイトルなし)",workId:w.workId||w.ncode||w.id||"",site:w.site||"不明"})}}else if(Array.isArray(value)){value.forEach((v,i)=>walk(v,path.concat(i)))}else if(value&&typeof value==="object"){for(const [k,v] of Object.entries(value)){if(!SKIP_KEYS.has(k))walk(v,path.concat(k))}}};walk(w,[])}c.continue()}else resolve(rows)}};req.onerror=()=>reject(req.error||new Error("読み取り失敗"));tx.onerror=()=>reject(tx.error||new Error("読み取りトランザクション失敗"))})}
+function readWorks(d){
+  return new Promise((resolve,reject)=>{
+    const rows=[];
+    const tx=d.transaction("works","readonly");
+    const req=tx.objectStore("works").openCursor();
+    req.onsuccess=()=>{
+      const cursor=req.result;
+      if(!cursor){resolve(rows);return;}
+      const work=cursor.value;
+      if(work&&!work.deletedAt){
+        const walk=(value,path)=>{
+          if(typeof value==="string"){
+            ENTITY.lastIndex=0;
+            if(ENTITY.test(value)){
+              ENTITY.lastIndex=0;
+              const decoded=decodeOnce(value);
+              if(decoded!==value){
+                rows.push({
+                  id:cursor.primaryKey,path,original:value,replacement:decoded,
+                  title:work.title||"(タイトルなし)",
+                  workId:work.workId||work.ncode||work.id||"",
+                  site:work.site||"不明"
+                });
+              }
+            }
+          }else if(Array.isArray(value)){
+            value.forEach((v,i)=>walk(v,path.concat(i)));
+          }else if(value&&typeof value==="object"){
+            for(const [key,child] of Object.entries(value)){
+              if(!SKIP_KEYS.has(key))walk(child,path.concat(key));
+            }
+          }
+        };
+        walk(work,[]);
+      }
+      cursor.continue();
+    };
+    req.onerror=()=>reject(req.error||new Error("読み取り失敗"));
+    tx.onerror=()=>reject(tx.error||new Error("読み取りトランザクション失敗"));
+  });
+}
 function updateStats(){$("total").textContent=queue.length.toLocaleString("ja-JP");$("approved").textContent=approved.toLocaleString("ja-JP");$("skipped").textContent=skipped.toLocaleString("ja-JP");$("remaining").textContent=Math.max(0,queue.length-index).toLocaleString("ja-JP");$("bar").style.width=(queue.length?Math.min(100,index/queue.length*100):0)+"%"}
-function show(){updateStats();if(index>=queue.length){current=null;$("review").hidden=true;status("確認完了。承認 "+approved+"件、スキップ "+skipped+"件です。","good");return}current=queue[index];$("review").hidden=false;$("position").textContent=(index+1)+" / "+queue.length+" 件目 ・ "+current.label;$("workTitle").textContent=current.title;$("workMeta").textContent="サイト："+current.site+" ／ 作品ID："+current.workId+" ／ 項目："+current.path.join(".");$("before").textContent=current.original;$("after").textContent=current.replacement;$("explain").textContent="この文字列だけを1回変換します。内容を見て判断してください。";$("approve").disabled=false;$("skip").disabled=false}
+function show(){updateStats();if(index>=queue.length){current=null;$("review").hidden=true;status("確認完了。承認 "+approved+"件、スキップ "+skipped+"件です。","good");return}current=queue[index];$("review").hidden=false;$("position").textContent=(index+1)+" / "+queue.length+" 件目 ・ "+current.path.join(".");$("workTitle").textContent=current.title;$("workMeta").textContent="サイト："+current.site+" ／ 作品ID："+current.workId+" ／ 項目："+current.path.join(".");$("before").textContent=current.original;$("after").textContent=current.replacement;$("explain").textContent="この文字列だけを1回変換します。内容を見て判断してください。";$("approve").disabled=false;$("skip").disabled=false}
 async function saveOne(item){return new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(item.id);let message="";req.onsuccess=()=>{const w=req.result;let target=w;for(let i=0;i<item.path.length-1;i++)target=target?.[item.path[i]];const key=item.path[item.path.length-1];if(!target||target[key]!==item.original){message="作品データが読み込み後に変わっていたため、上書きせずスキップしました。";return}target[key]=item.replacement;store.put(w)};req.onerror=()=>reject(req.error||new Error("作品の確認に失敗"));tx.oncomplete=()=>resolve(message);tx.onerror=()=>reject(tx.error||new Error("保存に失敗"));tx.onabort=()=>reject(tx.error||new Error("保存を中止"))})}
 window.addEventListener("error",e=>status("画面の処理でエラーが発生しました："+(e.message||"詳細不明"),"bad"));
 status("画面の準備ができました。「DBを読み取り、候補を探す」を押してください。","good");
