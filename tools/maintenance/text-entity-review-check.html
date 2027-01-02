@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f6f3ed">
+<title>文字参照置き換え工房（新ページ） | ともたよむ</title>
+<style>
+:root{color-scheme:light;--bg:#f6f3ed;--paper:#fffdf9;--ink:#292722;--muted:#746e65;--line:#d8d0c5;--accent:#526b59;--blue:#356bc5;--red:#a33b32}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;line-height:1.6}
+main{max-width:760px;margin:auto;padding:22px 15px 54px}h1{font-size:1.5rem;margin:0 0 5px}h2{font-size:1.08rem;margin:0 0 10px}.lead,.muted,.hint{color:var(--muted)}.lead{margin:0 0 16px}.panel{background:var(--paper);border:1px solid var(--line);border-radius:15px;padding:15px;margin:13px 0}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{background:#edf1ec;border-radius:11px;padding:11px}.stat strong{display:block;font-size:1.55rem;font-variant-numeric:tabular-nums}.stat span{font-size:.86rem;color:var(--muted)}.status{padding:10px 12px;border-radius:9px;background:#eee9df;color:var(--muted);white-space:pre-wrap}.status.good{background:#e7efe7;color:#31553a}.status.bad{background:#f7e7e4;color:#8b3029}.fieldlabel{font-size:.86rem;color:var(--muted);font-weight:700;margin:12px 0 5px}.sample{background:#f0eee9;border-radius:10px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto}.sample.after{background:#edf2ed}.worktitle{font-size:1.12rem;font-weight:800;overflow-wrap:anywhere}.meta{font-size:.86rem;color:var(--muted);margin:4px 0}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:14px}button{border:0;border-radius:10px;padding:13px 10px;font-size:1rem;font-weight:750}button:disabled{opacity:.42}.approve{background:var(--accent);color:white}.skip{background:#e9e5de;color:var(--ink);border:1px solid var(--line)}.secondary{background:var(--paper);border:1px solid var(--line);color:var(--ink);width:100%;margin-top:10px}.progress{height:8px;background:#e7e1d8;border-radius:9px;overflow:hidden;margin:9px 0}.progress>div{height:100%;background:var(--accent);width:0}.warning{font-size:.9rem;color:var(--muted)}a{color:var(--blue)}@media(max-width:380px){main{padding-left:11px;padding-right:11px}.buttons{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<h1>文字参照置き換え工房</h1>
+<p class="lead">正本DBの作品データ全体からHTML文字参照を探し、内容を見ながら1件ずつ確認して置き換えます。</p>
+<section class="panel">
+<h2>進み具合</h2>
+<div class="stats">
+<div class="stat"><span>候補</span><strong id="total">—</strong></div>
+<div class="stat"><span>承認済み</span><strong id="approved">0</strong></div>
+<div class="stat"><span>スキップ</span><strong id="skipped">0</strong></div>
+<div class="stat"><span>残り</span><strong id="remaining">—</strong></div>
+</div>
+<div class="progress"><div id="bar"></div></div>
+<div id="status" class="status">この端末の作品DBを読み取ります。作品データは端末外へ送信しません。</div>
+<button id="start" class="secondary" type="button">DBを読み取り、候補を探す</button>
+</section>
+<section id="review" class="panel" hidden>
+<div class="meta" id="position"></div>
+<div class="worktitle" id="workTitle"></div>
+<div class="meta" id="workMeta"></div>
+<div class="fieldlabel">現在の内容</div>
+<div class="sample" id="before"></div>
+<div class="fieldlabel">置き換え後の内容（プレビュー）</div>
+<div class="sample after" id="after"></div>
+<p class="warning" id="explain"></p>
+<div class="buttons">
+<button id="approve" class="approve" type="button">はい、置き換える</button>
+<button id="skip" class="skip" type="button">今回はスキップ</button>
+</div>
+</section>
+<section class="panel">
+<h2>置き換えルール</h2>
+<p class="warning">HTML文字参照を1回だけ文字に戻します。例：<code>&amp;quot;</code> → <code>"</code>、<code>&amp;amp;</code> → <code>&amp;</code>。二重にエスケープされた文字列を連続して何度も変換することはありません。</p>
+<p class="warning">承認した項目だけを保存します。スキップした項目や、他の作品・他の項目には触れません。</p>
+</section>
+</main>
+<script>\n// build: 2027-01-02-debug-3\n
+(() => {
+"use strict";
+const DB_NAME="tomotaYomuWorksDB";
+const SKIP_KEYS=new Set(["url","workUrl","authorUrl","id","workId","ncode","authorId","episodeId","bookmarkUrl"]);
+const ENTITY=/&(?:#(?:[0-9]{1,7}|x[0-9a-fA-F]{1,6})|[A-Za-z][A-Za-z0-9]{1,31});/g;
+const $=id=>document.getElementById(id);
+let db=null,queue=[],index=0,approved=0,skipped=0,current=null;
+function status(msg,kind=""){$("status").textContent=msg;$("status").className="status"+(kind?" "+kind:"")}
+function decodeOnce(s){const box=document.createElement("textarea");box.innerHTML=s;return box.value}
+function openDB(){return new Promise((resolve,reject)=>{let done=false;const req=indexedDB.open(DB_NAME);req.onupgradeneeded=()=>{try{req.transaction.abort()}catch{}if(!done){done=true;reject(new Error("既存DBがありません。新しいDBは作成していません。"))}};req.onerror=()=>{if(!done){done=true;reject(req.error||new Error("DBを開けませんでした"))}};req.onsuccess=()=>{const d=req.result;if(done){d.close();return}if(d.version<3||!d.objectStoreNames.contains("works")){d.close();done=true;reject(new Error("DB v3以上、worksストアが必要です"))}else{done=true;resolve(d)}}})}
+function readWorks(d){return new Promise((resolve,reject)=>{const rows=[];const tx=d.transaction("works","readonly");const req=tx.objectStore("works").openCursor();req.onsuccess=()=>{const c=req.result;if(c){const w=c.value;if(w&&!w.deletedAt){const walk=(value,path)=>{if(typeof value==="string"){ENTITY.lastIndex=0;if(ENTITY.test(value)){ENTITY.lastIndex=0;const replacement=decodeOnce(value);if(replacement!==value)rows.push({id:c.primaryKey,path,original:value,replacement,title:w.title||"(タイトルなし)",workId:w.workId||w.ncode||w.id||"",site:w.site||"不明"})}}else if(Array.isArray(value)){value.forEach((v,i)=>walk(v,path.concat(i)))}else if(value&&typeof value==="object"){for(const [k,v] of Object.entries(value)){if(!SKIP_KEYS.has(k))walk(v,path.concat(k))}}};walk(w,[])}c.continue()}else resolve(rows)}};req.onerror=()=>reject(req.error||new Error("読み取り失敗"));tx.onerror=()=>reject(tx.error||new Error("読み取りトランザクション失敗"))})}
+function updateStats(){$("total").textContent=queue.length.toLocaleString("ja-JP");$("approved").textContent=approved.toLocaleString("ja-JP");$("skipped").textContent=skipped.toLocaleString("ja-JP");$("remaining").textContent=Math.max(0,queue.length-index).toLocaleString("ja-JP");$("bar").style.width=(queue.length?Math.min(100,index/queue.length*100):0)+"%"}
+function show(){updateStats();if(index>=queue.length){current=null;$("review").hidden=true;status("確認完了。承認 "+approved+"件、スキップ "+skipped+"件です。","good");return}current=queue[index];$("review").hidden=false;$("position").textContent=(index+1)+" / "+queue.length+" 件目 ・ "+current.label;$("workTitle").textContent=current.title;$("workMeta").textContent="サイト："+current.site+" ／ 作品ID："+current.workId+" ／ 項目："+current.path.join(".");$("before").textContent=current.original;$("after").textContent=current.replacement;$("explain").textContent="この文字列だけを1回変換します。内容を見て判断してください。";$("approve").disabled=false;$("skip").disabled=false}
+async function saveOne(item){return new Promise((resolve,reject)=>{const tx=db.transaction("works","readwrite"),store=tx.objectStore("works"),req=store.get(item.id);let message="";req.onsuccess=()=>{const w=req.result;let target=w;for(let i=0;i<item.path.length-1;i++)target=target?.[item.path[i]];const key=item.path[item.path.length-1];if(!target||target[key]!==item.original){message="作品データが読み込み後に変わっていたため、上書きせずスキップしました。";return}target[key]=item.replacement;store.put(w)};req.onerror=()=>reject(req.error||new Error("作品の確認に失敗"));tx.oncomplete=()=>resolve(message);tx.onerror=()=>reject(tx.error||new Error("保存に失敗"));tx.onabort=()=>reject(tx.error||new Error("保存を中止"))})}
+window.addEventListener("error",e=>status("画面の処理でエラーが発生しました："+(e.message||"詳細不明"),"bad"));
+status("画面の準備ができました。「DBを読み取り、候補を探す」を押してください。","good");
+$("start").addEventListener("click",async()=>{$("start").disabled=true;$("start").textContent="読み取り中…";status("ボタンを確認しました。作品DBを読み取り中…");try{db=await openDB();queue=await readWorks(db);index=0;approved=0;skipped=0;updateStats();if(!queue.length){status("置き換え候補は見つかりませんでした。","good");$("review").hidden=true}else{status(queue.length+"件の候補が見つかりました。1件ずつ確認できます。","good");show()}}catch(e){status("中止しました："+e.message,"bad");if(db){db.close();db=null}}finally{$("start").disabled=false;$("start").textContent="もう一度、DBを読み取る"}});
+$("approve").addEventListener("click",async()=>{if(!current||!db)return;$("approve").disabled=true;$("skip").disabled=true;try{const msg=await saveOne(current);if(msg){skipped++;status(msg,"bad")}else{approved++;status("保存しました。","good")}index++;show()}catch(e){status("保存できませんでした："+e.message+" この候補はスキップ扱いにします。","bad");skipped++;index++;show()}});
+$("skip").addEventListener("click",()=>{if(!current)return;skipped++;index++;show()});
+window.addEventListener("pagehide",()=>{if(db)db.close()});
+})();
+</script>
+</body>
+</html>
