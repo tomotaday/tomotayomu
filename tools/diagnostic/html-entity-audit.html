@@ -7,11 +7,11 @@ body{margin:0;padding:20px 14px 45px;background:#f5f3ee;color:#292824;font:16px/
 <p>正本DBのタイトル・あらすじに、HTML文字参照らしき文字列が保存されているかを調べます。</p>
 <div class="box warn"><b>読み取り専用です。</b><br>DBへの書き込み・修正・削除は一切行いません。調査結果はこの端末の画面内だけに表示し、外部へ送信しません。</div>
 <div class="box"><button id="scan">正本DBを読み取り調査</button><p id="status" role="status">ボタンを押すと調査を開始します。</p></div>
-<section id="results" hidden><h2>調査結果</h2><div class="stats" id="stats"></div><p id="summary"></p><h2>該当作品</h2><p class="muted">保存値をそのまま表示します。変換・置換はしていません。</p><div id="items"></div></section>
+<section id="results" hidden><h2>調査結果</h2><div class="stats" id="stats"></div><p id="summary"></p><h2>文字参照の種類別集計</h2><p class="muted">文字参照ごとの出現回数と該当作品数です。</p><div id="entityStats"></div><h2>代表例（最大8作品）</h2><p class="muted">保存値をそのまま表示します。全件一覧は表示せず、代表例に絞っています。</p><div id="items"></div></section>
 <p class="muted">tomotaYomuWorksDB / works / 読み取り専用</p></main>
 <script>
 (()=>{'use strict';
-const DB='tomotaYomuWorksDB',button=document.getElementById('scan'),status=document.getElementById('status'),results=document.getElementById('results'),stats=document.getElementById('stats'),items=document.getElementById('items'),summary=document.getElementById('summary');
+const DB='tomotaYomuWorksDB',button=document.getElementById('scan'),status=document.getElementById('status'),results=document.getElementById('results'),stats=document.getElementById('stats'),items=document.getElementById('items'),entityStats=document.getElementById('entityStats'),summary=document.getElementById('summary');
 const pattern=/&(?:#[0-9]{1,8}|#x[0-9a-f]{1,8}|[a-z][a-z0-9]{1,31});/i;
 function openExisting(){return new Promise((resolve,reject)=>{
  if(!indexedDB.databases){reject(Error('このブラウザではDB存在確認に対応していません。安全のため中止しました。'));return;}
@@ -25,13 +25,32 @@ function openExisting(){return new Promise((resolve,reject)=>{
 });}
 function addStat(label,value){const d=document.createElement('div');d.className='stat';const s=document.createElement('span');s.textContent=label;const b=document.createElement('strong');b.textContent=value;d.append(s,b);stats.append(d);}
 function addItem(w,fields){const d=document.createElement('article');d.className='item';const h=document.createElement('h3');h.textContent=w.title||'（タイトルなし）';d.append(h);const meta=document.createElement('p');meta.textContent=(w.site||'site不明')+' / '+(w.workId||w.id||'ID不明');d.append(meta);for(const f of fields){const label=document.createElement('b');label.textContent=f.name;const raw=document.createElement('code');raw.className='raw';raw.textContent=f.value;d.append(label,raw);}items.append(d);}
-button.addEventListener('click',async()=>{button.disabled=true;results.hidden=true;stats.replaceChildren();items.replaceChildren();status.textContent='正本DBを読み取り中…';let db;
+button.addEventListener('click',async()=>{button.disabled=true;results.hidden=true;stats.replaceChildren();items.replaceChildren();entityStats.replaceChildren();status.textContent='正本DBを読み取り中…';let db;
 try{db=await openExisting();const rows=await new Promise((resolve,reject)=>{const tx=db.transaction('works','readonly'),req=tx.objectStore('works').getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error||Error('読み取り失敗'));tx.onerror=()=>reject(tx.error||Error('読み取り処理失敗'));});
-let narou=0,titleCount=0,synopsisCount=0,deleted=0;const found=[];
-for(const w of rows){if(w.site==='narou')narou++;if(w.deletedAt)deleted++;const fields=[];for(const [key,name] of [['title','タイトル'],['synopsis','あらすじ']]){const value=typeof w[key]==='string'?w[key]:'';if(pattern.test(value)){fields.push({name,value});if(key==='title')titleCount++;else synopsisCount++;}}if(fields.length)found.push({w,fields});}
+let narou=0,titleCount=0,synopsisCount=0,deleted=0;const found=[],entityMap=new Map();
+for(const w of rows){
+ if(w.site==='narou')narou++;if(w.deletedAt)deleted++;
+ const fields=[];
+ for(const [key,name] of [['title','タイトル'],['synopsis','あらすじ']]){
+  const value=typeof w[key]==='string'?w[key]:'';
+  if(pattern.test(value)){
+   fields.push({name,value});
+   if(key==='title')titleCount++;else synopsisCount++;
+   const matches=value.match(/&(?:#[0-9]{1,8}|#x[0-9a-f]{1,8}|[a-z][a-z0-9]{1,31});/gi)||[];
+   for(const token of matches){const k=token.toLowerCase();if(!entityMap.has(k))entityMap.set(k,{token,count:0,works:new Set(),title:0,synopsis:0});const e=entityMap.get(k);e.count++;e.works.add(String(w.id||w.workId||w.title||'unknown'));if(key==='title')e.title++;else e.synopsis++;}
+  }
+ }
+ if(fields.length)found.push({w,fields});
+}
 addStat('全作品',String(rows.length));addStat('なろう作品',String(narou));addStat('該当作品',String(found.length));addStat('タイトル該当',String(titleCount));addStat('あらすじ該当',String(synopsisCount));addStat('削除済み',String(deleted));
-summary.textContent=found.length?'該当作品を '+found.length+' 件確認しました。削除済み作品も含みます。':'タイトル・あらすじにHTML文字参照らしき文字列は見つかりませんでした。';
-if(found.length)found.forEach(x=>addItem(x.w,x.fields));else{const d=document.createElement('div');d.className='item';d.textContent='該当データはありません。';items.append(d);}
+summary.textContent=found.length?'該当作品 '+found.length+' 件。全件を並べず、文字参照の種類別集計と代表例を表示します。':'タイトル・あらすじにHTML文字参照らしき文字列は見つかりませんでした。';
+const entities=[...entityMap.values()].sort((a,b)=>b.count-a.count);
+if(entities.length){
+ const table=document.createElement('div');table.className='box';
+ for(const e of entities){const row=document.createElement('p');row.textContent=e.token+'：'+e.count+' 回 / '+e.works.size+' 作品（タイトル '+e.title+'、あらすじ '+e.synopsis+'）';table.append(row);}
+ entityStats.append(table);
+}else{const none=document.createElement('p');none.textContent='文字参照の種類はありません。';entityStats.append(none);}
+if(found.length)found.slice(0,8).forEach(x=>addItem(x.w,x.fields));else{const d=document.createElement('div');d.className='item';d.textContent='該当データはありません。';items.append(d);}
 results.hidden=false;status.textContent='調査完了。DBへの書き込みは行っていません。';
 }catch(e){status.textContent='調査できませんでした：'+(e.message||String(e));}finally{if(db)db.close();button.disabled=false;}
 });
